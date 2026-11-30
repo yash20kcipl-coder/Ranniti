@@ -1,5 +1,6 @@
 import { logger } from '../utils/logger';
 import { query } from '../queries/dbPool';
+import { config } from '../config';
 import { CacheService } from '../services/cache.service';
 import { MasterCacheInvalidator } from '../services/cacheInvalidation.service';
 import { formatTitleCase } from '../utils/textUtils';
@@ -233,7 +234,7 @@ export class LookupResolverService {
     missingCasteEntries.forEach((entry, idx) => {
       const offset = idx * 3;
       valueTuples.push(`($${offset + 1}, $${offset + 2}, $${offset + 3})`);
-      paramValues.push(entry.name, entry.category, entry.religionId);
+      paramValues.push(formatTitleCase(entry.name), entry.category, entry.religionId);
     });
 
     const bulkInsertSql = `
@@ -340,6 +341,17 @@ export class LookupResolverService {
 
     if (missingNames.size === 0) return partyMap;
 
+    // Never auto-create unassigned political parties inside a Tenant DB
+    const dbCheck = await query(`SELECT current_database() AS db`);
+    const currentDb = dbCheck.rows[0]?.db;
+    const masterDb = config.dbName || 'ranniti_db';
+    if (currentDb && currentDb !== masterDb) {
+      logger.warn(
+        `[LookupResolverService] Skipping auto-creation of ${missingNames.size} unassigned parties in tenant DB '${currentDb}': ${Array.from(missingNames).join(', ')}`
+      );
+      return partyMap;
+    }
+
     const missingList = Array.from(missingNames);
     const paramValues: any[] = [];
     const valueTuples: string[] = [];
@@ -348,7 +360,7 @@ export class LookupResolverService {
       const offset = idx * 2;
       const abbr = name.length <= 10 ? name.toUpperCase() : name.split(/\s+/).map((w) => w[0]).join('').toUpperCase().substring(0, 10);
       valueTuples.push(`($${offset + 1}, $${offset + 2})`);
-      paramValues.push(name, abbr);
+      paramValues.push(formatTitleCase(name), abbr);
     });
 
     const bulkInsertSql = `
@@ -873,7 +885,7 @@ export class LookupResolverService {
       missingEntries.forEach((entry, idx) => {
         const offset = idx * 3;
         valueTuples.push(`($${offset + 1}, $${offset + 2}, $${offset + 3})`);
-        paramValues.push(entry.acId, entry.wardNumber, entry.name);
+        paramValues.push(entry.acId, entry.wardNumber, formatTitleCase(entry.name));
       });
 
       const bulkInsertSql = `
@@ -972,7 +984,7 @@ export class LookupResolverService {
       missingEntries.forEach((entry, idx) => {
         const offset = idx * 4;
         valueTuples.push(`($${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4}, 0, NOW(), NOW())`);
-        paramValues.push(entry.acId, entry.wardId, entry.boothNumber, entry.name);
+        paramValues.push(entry.acId, entry.wardId, entry.boothNumber, formatTitleCase(entry.name));
       });
 
       const bulkInsertSql = `

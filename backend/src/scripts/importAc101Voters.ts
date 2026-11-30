@@ -6,6 +6,7 @@ import { query, closeDbPool } from '../queries/dbPool';
 import { CacheService } from '../services/cache.service';
 import { BatchInsertQuery } from '../queries/batchInsert.query';
 import { normalizeRelation } from '../utils/relationNormalizer';
+import { formatTitleCase, formatPersonName, formatAddressCase, normalizeVoterStatus } from '../utils/textUtils';
 
 const sourceFile = path.resolve(__dirname, '../../../xlsx/voters_ac_101_formatted.xlsx');
 
@@ -147,7 +148,7 @@ export const importAc101Voters = async (): Promise<void> => {
       const boothNo = Number(r['Booth No'] || r['BoothNo'] || 1);
       const boothId = existingBoothMap.get(boothNo) || null;
       const relation = normalizeRelation(r['Relation'] || r['relation']);
-      const guardianName = truncateStr(r['Guardian Name'], 255);
+      const guardianName = truncateStr(formatPersonName(r['Guardian Name']), 255);
 
       return {
         epic_no: r['EPIC No'] ? String(r['EPIC No']).trim().toUpperCase() : '',
@@ -159,25 +160,25 @@ export const importAc101Voters = async (): Promise<void> => {
         booth_id: boothId,
         serial_no: r['Serial No'] ? Number(r['Serial No']) : null,
         section_no: r['Section No'] ? Number(r['Section No']) : null,
-        house_no: truncateStr(r['House No'], 100),
+        house_no: truncateStr(formatAddressCase(r['House No']), 100),
         first_name: truncateStr(r['First Name (Local)'], 150),
         middle_name: truncateStr(r['Middle Name (Local)'], 150),
         surname: truncateStr(r['Surname (Local)'], 150),
-        eng_first_name: truncateStr(r['First Name (Eng)'], 150),
-        eng_middle_name: truncateStr(r['Middle Name (Eng)'], 150),
-        eng_surname: truncateStr(r['Surname (Eng)'], 150),
+        eng_first_name: truncateStr(formatPersonName(r['First Name (Eng)']), 150),
+        eng_middle_name: truncateStr(formatPersonName(r['Middle Name (Eng)']), 150),
+        eng_surname: truncateStr(formatPersonName(r['Surname (Eng)']), 150),
         relation,
         guardian_name: guardianName,
-        gender: r['Gender'] ? String(r['Gender']).trim() : 'Other',
+        gender: r['Gender'] ? formatTitleCase(String(r['Gender']).trim()) : 'Other',
         age: r['Age'] ? Number(r['Age']) : null,
         dob: r['DOB'] || null,
         mobile_no: truncateStr(r['Mobile No'], 15),
-        status: truncateStr(r['Status'], 20) || 'ACTIVE',
+        status: truncateStr(normalizeVoterStatus(r['Status']), 20),
         is_dead: String(r['Is Dead'] || '').trim().toUpperCase() === 'YES',
-        taluka: truncateStr(r['Taluka'], 150) || 'Gariyadhar',
-        village: truncateStr(r['Village'], 150),
+        taluka: truncateStr(formatTitleCase(r['Taluka']), 150) || 'Gariyadhar',
+        village: truncateStr(formatTitleCase(r['Village']), 150),
         full_address: null,
-        voter_address: r['Voter Address'] ? String(r['Voter Address']).trim() : null,
+        voter_address: r['Voter Address'] ? formatAddressCase(String(r['Voter Address'])) : null,
         is_family_influencer: false,
         is_social_influencer: false,
       };

@@ -717,7 +717,7 @@ export class MasterQueries {
       `INSERT INTO villages (taluka_id, name) 
        VALUES ($1, $2) 
        RETURNING id, taluka_id AS "talukaId", name, created_at AS "createdAt", updated_at AS "updatedAt"`,
-      [talukaId, name]
+      [talukaId, formatTitleCase(name)]
     );
     await MasterCacheInvalidator.invalidate('villages');
     return res.rows[0];
@@ -729,7 +729,7 @@ export class MasterQueries {
        SET taluka_id = COALESCE($2, taluka_id), name = COALESCE($3, name), updated_at = NOW() 
        WHERE id = $1 
        RETURNING id, taluka_id AS "talukaId", name, created_at AS "createdAt", updated_at AS "updatedAt"`,
-      [id, talukaId || null, name || null]
+      [id, talukaId || null, name ? formatTitleCase(name) : null]
     );
     await MasterCacheInvalidator.invalidate('villages');
     return res.rows[0] || null;
@@ -778,7 +778,7 @@ export class MasterQueries {
       `INSERT INTO parliamentary_constituencies (state_id, pc_number, name) 
        VALUES ($1, $2, $3) 
        RETURNING id, state_id AS "stateId", pc_number AS "pcNumber", name, created_at AS "createdAt", updated_at AS "updatedAt"`,
-      [stateId, pcNumber, name]
+      [stateId, pcNumber, formatTitleCase(name)]
     );
     await MasterCacheInvalidator.invalidate('pcs');
     return res.rows[0];
@@ -838,7 +838,7 @@ export class MasterQueries {
       `INSERT INTO assembly_constituencies (pc_id, ac_number, name, district_id) 
        VALUES ($1, $2, $3, $4) 
        RETURNING id, pc_id AS "pcId", district_id AS "districtId", ac_number AS "acNumber", name, created_at AS "createdAt", updated_at AS "updatedAt"`,
-      [pcId, acNumber, name, districtId || null]
+      [pcId, acNumber, formatTitleCase(name), districtId || null]
     );
     await MasterCacheInvalidator.invalidate('acs');
     return res.rows[0];
@@ -870,7 +870,7 @@ export class MasterQueries {
       `INSERT INTO parties (name, abbreviation, symbol_logo, alliance, color) 
        VALUES ($1, $2, $3, $4, $5) 
        RETURNING id, name, abbreviation, symbol_logo AS "symbolLogo", alliance, color, created_at AS "createdAt", updated_at AS "updatedAt"`,
-      [name, abbreviation, symbolLogo || null, alliance || null, color || null]
+      [formatTitleCase(name), abbreviation.trim().toUpperCase(), symbolLogo || null, alliance ? formatTitleCase(alliance) : null, color || null]
     );
     await MasterCacheInvalidator.invalidate('parties');
     return res.rows[0];
@@ -887,7 +887,7 @@ export class MasterQueries {
            updated_at = NOW() 
        WHERE id = $1 
        RETURNING id, name, abbreviation, symbol_logo AS "symbolLogo", alliance, color, created_at AS "createdAt", updated_at AS "updatedAt"`,
-      [id, name || null, abbreviation || null, symbolLogo || null, alliance || null, color || null]
+      [id, name ? formatTitleCase(name) : null, abbreviation ? abbreviation.trim().toUpperCase() : null, symbolLogo || null, alliance ? formatTitleCase(alliance) : null, color || null]
     );
     await MasterCacheInvalidator.invalidate('parties');
     return res.rows[0] || null;
@@ -1076,7 +1076,7 @@ export class MasterQueries {
       `INSERT INTO wards (ac_id, ward_number, name)
        VALUES ($1, $2, $3)
        RETURNING id, ac_id AS "acId", ward_number AS "wardNumber", name, created_at AS "createdAt", updated_at AS "updatedAt"`,
-      [data.acId, data.wardNumber, data.name]
+      [data.acId, data.wardNumber, formatTitleCase(data.name)]
     );
     await MasterCacheInvalidator.invalidate('wards');
     return res.rows[0];
@@ -1091,7 +1091,7 @@ export class MasterQueries {
            updated_at = NOW()
        WHERE id = $1
        RETURNING id, ac_id AS "acId", ward_number AS "wardNumber", name, created_at AS "createdAt", updated_at AS "updatedAt"`,
-      [id, data.acId || null, data.wardNumber || null, data.name || null]
+      [id, data.acId || null, data.wardNumber || null, data.name ? formatTitleCase(data.name) : null]
     );
     await MasterCacheInvalidator.invalidate('wards');
     return res.rows[0] || null;
@@ -1324,7 +1324,7 @@ export class MasterQueries {
       `INSERT INTO booths (ac_id, ward_id, booth_number, name, location_building, total_voters) 
        VALUES ($1, $2, $3, $4, $5, $6) 
        RETURNING id, ac_id AS "acId", ward_id AS "wardId", booth_number AS "boothNumber", name, location_building AS "locationBuilding", total_voters AS "totalVoters", created_at AS "createdAt", updated_at AS "updatedAt"`,
-      [data.acId, data.wardId || null, data.boothNumber, data.name, data.locationBuilding || null, data.totalVoters || 0]
+      [data.acId, data.wardId || null, data.boothNumber, formatTitleCase(data.name), data.locationBuilding ? formatTitleCase(data.locationBuilding) : null, data.totalVoters || 0]
     );
     await MasterCacheInvalidator.invalidate('booths');
     return res.rows[0];
@@ -1342,7 +1342,7 @@ export class MasterQueries {
            updated_at = NOW() 
        WHERE id = $1 
        RETURNING id, ac_id AS "acId", ward_id AS "wardId", booth_number AS "boothNumber", name, location_building AS "locationBuilding", total_voters AS "totalVoters", created_at AS "createdAt", updated_at AS "updatedAt"`,
-      [id, data.acId || null, data.wardId || null, data.boothNumber || null, data.name || null, data.locationBuilding || null, data.totalVoters || null]
+      [id, data.acId || null, data.wardId || null, data.boothNumber || null, data.name ? formatTitleCase(data.name) : null, data.locationBuilding ? formatTitleCase(data.locationBuilding) : null, data.totalVoters || null]
     );
     await MasterCacheInvalidator.invalidate('booths');
     return res.rows[0] || null;
@@ -1366,7 +1366,7 @@ export class MasterQueries {
            updated_at = NOW() 
        WHERE id = $1 
        RETURNING id, name, category, religion_id AS "religionId", parent_caste_id AS "parentCasteId", created_at AS "createdAt", updated_at AS "updatedAt"`,
-      [id, name || null, category || null, religionId || null, parentCasteId || null]
+      [id, name ? formatTitleCase(name) : null, category || null, religionId || null, parentCasteId || null]
     );
     await MasterCacheInvalidator.invalidate('castes');
     return res.rows[0] || null;
@@ -1432,7 +1432,7 @@ export class MasterQueries {
            updated_at = NOW() 
        WHERE id = $1 
        RETURNING id, state_id AS "stateId", pc_number AS "pcNumber", name, created_at AS "createdAt", updated_at AS "updatedAt"`,
-      [id, name || null, pcNumber || null, stateId || null]
+      [id, name ? formatTitleCase(name) : null, pcNumber || null, stateId || null]
     );
     await MasterCacheInvalidator.invalidate('pcs');
     return res.rows[0] || null;
@@ -1455,7 +1455,7 @@ export class MasterQueries {
            updated_at = NOW() 
        WHERE id = $1 
        RETURNING id, pc_id AS "pcId", district_id AS "districtId", ac_number AS "acNumber", name, created_at AS "createdAt", updated_at AS "updatedAt"`,
-      [id, name || null, acNumber || null, pcId || null, districtId || null]
+      [id, name ? formatTitleCase(name) : null, acNumber || null, pcId || null, districtId || null]
     );
     await MasterCacheInvalidator.invalidate('acs');
     return res.rows[0] || null;

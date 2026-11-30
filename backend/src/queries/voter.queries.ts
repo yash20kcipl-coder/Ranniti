@@ -2,6 +2,7 @@ import { query, dbPool } from './dbPool';
 import { logger } from '../utils/logger';
 import { getTenantDbPool } from '../utils/tenantDbProvisioner';
 import { normalizeRelation } from '../utils/relationNormalizer';
+import { formatTitleCase, formatPersonName, formatAddressCase, normalizeVoterStatus } from '../utils/textUtils';
 import { TenantPoolManager } from '../services/pool/tenantPoolManager';
 import { MasterAutoSyncService } from '../services/sync/masterAutoSync.service';
 import { syncBoothTotalVoters, syncTenantTotalVoters, invalidateTenantDashboardCache } from '../utils/boothCountSync';
@@ -28,6 +29,24 @@ function toNullableInt(val: any): number | null {
   if (val === undefined || val === null || val === '') return null;
   const num = parseInt(String(val), 10);
   return isNaN(num) ? null : num;
+}
+
+function toNullableUpper(val: any): string | null {
+  if (val === undefined || val === null) return null;
+  const s = String(val).trim().toUpperCase();
+  return s === '' ? null : s;
+}
+
+function toNullableLower(val: any): string | null {
+  if (val === undefined || val === null) return null;
+  const s = String(val).trim().toLowerCase();
+  return s === '' ? null : s;
+}
+
+function toNullableFormatted(val: any, formatter: (s?: string | null) => string): string | null {
+  if (val === undefined || val === null) return null;
+  const formatted = formatter(String(val));
+  return formatted === '' ? null : formatted;
 }
 
 function toNullableDate(val: any): string | null {
@@ -555,7 +574,7 @@ export class VoterQueries {
         family_id AS "familyId",
         created_at AS "createdAt", updated_at AS "updatedAt"`,
       [
-        data.epicNo,
+        toNullableUpper(data.epicNo),
         toNullableUuid(data.stateId),
         toNullableUuid(data.districtId),
         toNullableUuid(data.pcId),
@@ -563,35 +582,35 @@ export class VoterQueries {
         toNullableUuid(data.boothId),
         toNullableInt(data.serialNo ?? (data as any).serialNumber),
         toNullableInt(data.sectionNo ?? (data as any).sectionNumber),
-        toNullableString(data.houseNo || (data as any).houseNumber),
+        toNullableFormatted(data.houseNo || (data as any).houseNumber, formatAddressCase),
         toNullableString(data.firstName || (data as any).fullName),
-        toNullableString(data.engFirstName || (data as any).nameEn),
+        toNullableFormatted(data.engFirstName || (data as any).nameEn, formatPersonName),
         toNullableString(data.middleName),
-        toNullableString(data.engMiddleName),
+        toNullableFormatted(data.engMiddleName, formatPersonName),
         toNullableString(data.surname),
-        toNullableString(data.engSurname),
+        toNullableFormatted(data.engSurname, formatPersonName),
         toNullableString(data.relation ? normalizeRelation(data.relation) : ((data as any).relativeType ? normalizeRelation((data as any).relativeType) : null)),
-        toNullableString(data.guardianName || (data as any).relativeName),
+        toNullableFormatted(data.guardianName || (data as any).relativeName, formatPersonName),
         toNullableString(data.gender),
         toNullableDate(data.dob),
         toNullableInt(data.age),
         toNullableString(data.mobileNo || (data as any).mobileNumber),
-        toNullableString(data.email),
+        toNullableLower(data.email),
         toNullableString(data.aadhaarNo),
-        toNullableString(data.panNo),
-        toNullableString(data.professionType),
-        toNullableString(data.profession),
+        toNullableUpper(data.panNo),
+        toNullableFormatted(data.professionType, formatTitleCase),
+        toNullableFormatted(data.profession, formatTitleCase),
         toNullableUuid(data.religionId),
         toNullableUuid(data.casteId),
-        toNullableString(data.subcasteName),
-        toNullableString(data.status) || 'ACTIVE',
+        toNullableFormatted(data.subcasteName, formatTitleCase),
+        normalizeVoterStatus(data.status),
         toNullableBool(data.isDead) || false,
-        toNullableString(data.bloodGroup),
+        toNullableUpper(data.bloodGroup),
         toNullableString(data.avatar),
-        toNullableString(data.taluka),
-        toNullableString(data.village),
-        toNullableString(data.fullAddress),
-        toNullableString(data.voterAddress),
+        toNullableFormatted(data.taluka, formatTitleCase),
+        toNullableFormatted(data.village, formatTitleCase),
+        toNullableFormatted(data.fullAddress, formatAddressCase),
+        toNullableFormatted(data.voterAddress, formatAddressCase),
         toNullableUuid(data.partyId),
         toNullableUuid(data.familyInfluencerId),
         toNullableUuid(data.socialInfluencerId),
@@ -715,7 +734,7 @@ export class VoterQueries {
         family_id AS "familyId",
         created_at AS "createdAt", updated_at AS "updatedAt"`,
       [
-        data.epicNo,
+        toNullableUpper(data.epicNo),
         toNullableUuid(data.stateId),
         toNullableUuid(data.districtId),
         toNullableUuid(data.pcId),
@@ -723,35 +742,35 @@ export class VoterQueries {
         toNullableUuid(data.boothId),
         toNullableInt(data.serialNo ?? (data as any).serialNumber),
         toNullableInt(data.sectionNo ?? (data as any).sectionNumber),
-        toNullableString(data.houseNo || (data as any).houseNumber),
+        toNullableFormatted(data.houseNo || (data as any).houseNumber, formatAddressCase),
         toNullableString(data.firstName || (data as any).fullName),
-        toNullableString(data.engFirstName || (data as any).nameEn),
+        toNullableFormatted(data.engFirstName || (data as any).nameEn, formatPersonName),
         toNullableString(data.middleName),
-        toNullableString(data.engMiddleName),
+        toNullableFormatted(data.engMiddleName, formatPersonName),
         toNullableString(data.surname),
-        toNullableString(data.engSurname),
+        toNullableFormatted(data.engSurname, formatPersonName),
         toNullableString(data.relation ? normalizeRelation(data.relation) : ((data as any).relativeType ? normalizeRelation((data as any).relativeType) : null)),
-        toNullableString(data.guardianName || (data as any).relativeName),
+        toNullableFormatted(data.guardianName || (data as any).relativeName, formatPersonName),
         toNullableString(data.gender),
         toNullableDate(data.dob),
         toNullableInt(data.age),
         toNullableString(data.mobileNo || (data as any).mobileNumber),
-        toNullableString(data.email),
+        toNullableLower(data.email),
         toNullableString(data.aadhaarNo),
-        toNullableString(data.panNo),
-        toNullableString(data.professionType),
-        toNullableString(data.profession),
+        toNullableUpper(data.panNo),
+        toNullableFormatted(data.professionType, formatTitleCase),
+        toNullableFormatted(data.profession, formatTitleCase),
         toNullableUuid(data.religionId),
         toNullableUuid(data.casteId),
-        toNullableString(data.subcasteName),
-        toNullableString(data.status || 'ACTIVE'),
+        toNullableFormatted(data.subcasteName, formatTitleCase),
+        normalizeVoterStatus(data.status),
         toNullableBool(data.isDead) || false,
-        toNullableString(data.bloodGroup),
+        toNullableUpper(data.bloodGroup),
         toNullableString(data.avatar),
-        toNullableString(data.taluka),
-        toNullableString(data.village),
-        toNullableString(data.fullAddress),
-        toNullableString(data.voterAddress),
+        toNullableFormatted(data.taluka, formatTitleCase),
+        toNullableFormatted(data.village, formatTitleCase),
+        toNullableFormatted(data.fullAddress, formatAddressCase),
+        toNullableFormatted(data.voterAddress, formatAddressCase),
         toNullableUuid(data.partyId),
         toNullableUuid(data.familyInfluencerId),
         toNullableUuid(data.socialInfluencerId),
@@ -812,7 +831,7 @@ export class VoterQueries {
       valueTuples.push(`(${tuplePlaceholders})`);
 
       valuesParams.push(
-        data.epicNo,
+        toNullableUpper(data.epicNo),
         toNullableUuid(data.stateId),
         toNullableUuid(data.districtId),
         toNullableUuid(data.pcId),
@@ -820,35 +839,35 @@ export class VoterQueries {
         toNullableUuid(data.boothId),
         toNullableInt(data.serialNo ?? (data as any).serialNumber),
         toNullableInt(data.sectionNo ?? (data as any).sectionNumber),
-        toNullableString(data.houseNo || (data as any).houseNumber),
+        toNullableFormatted(data.houseNo || (data as any).houseNumber, formatAddressCase),
         toNullableString(data.firstName || (data as any).fullName),
-        toNullableString(data.engFirstName || (data as any).nameEn),
+        toNullableFormatted(data.engFirstName || (data as any).nameEn, formatPersonName),
         toNullableString(data.middleName),
-        toNullableString(data.engMiddleName),
+        toNullableFormatted(data.engMiddleName, formatPersonName),
         toNullableString(data.surname),
-        toNullableString(data.engSurname),
+        toNullableFormatted(data.engSurname, formatPersonName),
         toNullableString(data.relation ? normalizeRelation(data.relation) : ((data as any).relativeType ? normalizeRelation((data as any).relativeType) : null)),
-        toNullableString(data.guardianName || (data as any).relativeName),
+        toNullableFormatted(data.guardianName || (data as any).relativeName, formatPersonName),
         toNullableString(data.gender),
         toNullableDate(data.dob),
         toNullableInt(data.age),
         toNullableString(data.mobileNo || (data as any).mobileNumber),
-        toNullableString(data.email),
+        toNullableLower(data.email),
         toNullableString(data.aadhaarNo),
-        toNullableString(data.panNo),
-        toNullableString(data.professionType),
-        toNullableString(data.profession),
+        toNullableUpper(data.panNo),
+        toNullableFormatted(data.professionType, formatTitleCase),
+        toNullableFormatted(data.profession, formatTitleCase),
         toNullableUuid(data.religionId),
         toNullableUuid(data.casteId),
-        toNullableString(data.subcasteName),
-        toNullableString(data.status || 'ACTIVE'),
+        toNullableFormatted(data.subcasteName, formatTitleCase),
+        normalizeVoterStatus(data.status),
         toNullableBool(data.isDead) || false,
-        toNullableString(data.bloodGroup),
+        toNullableUpper(data.bloodGroup),
         toNullableString(data.avatar),
-        toNullableString(data.taluka),
-        toNullableString(data.village),
-        toNullableString(data.fullAddress),
-        toNullableString(data.voterAddress),
+        toNullableFormatted(data.taluka, formatTitleCase),
+        toNullableFormatted(data.village, formatTitleCase),
+        toNullableFormatted(data.fullAddress, formatAddressCase),
+        toNullableFormatted(data.voterAddress, formatAddressCase),
         toNullableUuid(data.partyId),
         toNullableUuid(data.familyInfluencerId),
         toNullableUuid(data.socialInfluencerId),
@@ -1043,7 +1062,7 @@ export class VoterQueries {
       fields.push(`${colName} = $${values.length}`);
     };
 
-    if (data.epicNo !== undefined) addField('epic_no', toNullableString(data.epicNo));
+    if (data.epicNo !== undefined) addField('epic_no', toNullableUpper(data.epicNo));
     if (data.stateId !== undefined) addField('state_id', toNullableUuid(data.stateId));
     if (data.districtId !== undefined) addField('district_id', toNullableUuid(data.districtId));
     if (data.pcId !== undefined) addField('pc_id', toNullableUuid(data.pcId));
@@ -1051,35 +1070,35 @@ export class VoterQueries {
     if (data.boothId !== undefined) addField('booth_id', toNullableUuid(data.boothId));
     if (data.serialNo !== undefined) addField('serial_no', toNullableInt(data.serialNo));
     if (data.sectionNo !== undefined) addField('section_no', toNullableInt(data.sectionNo));
-    if (data.houseNo !== undefined) addField('house_no', toNullableString(data.houseNo));
+    if (data.houseNo !== undefined) addField('house_no', toNullableFormatted(data.houseNo, formatAddressCase));
     if (data.firstName !== undefined) addField('first_name', toNullableString(data.firstName));
-    if (data.engFirstName !== undefined) addField('eng_first_name', toNullableString(data.engFirstName));
+    if (data.engFirstName !== undefined) addField('eng_first_name', toNullableFormatted(data.engFirstName, formatPersonName));
     if (data.middleName !== undefined) addField('middle_name', toNullableString(data.middleName));
-    if (data.engMiddleName !== undefined) addField('eng_middle_name', toNullableString(data.engMiddleName));
+    if (data.engMiddleName !== undefined) addField('eng_middle_name', toNullableFormatted(data.engMiddleName, formatPersonName));
     if (data.surname !== undefined) addField('surname', toNullableString(data.surname));
-    if (data.engSurname !== undefined) addField('eng_surname', toNullableString(data.engSurname));
+    if (data.engSurname !== undefined) addField('eng_surname', toNullableFormatted(data.engSurname, formatPersonName));
     if (data.gender !== undefined) addField('gender', toNullableString(data.gender));
     if (data.dob !== undefined) addField('dob', toNullableDate(data.dob));
     if (data.age !== undefined) addField('age', toNullableInt(data.age));
     if (data.mobileNo !== undefined) addField('mobile_no', toNullableString(data.mobileNo));
-    if (data.email !== undefined) addField('email', toNullableString(data.email));
+    if (data.email !== undefined) addField('email', toNullableLower(data.email));
     if (data.aadhaarNo !== undefined) addField('aadhaar_no', toNullableString(data.aadhaarNo));
-    if (data.panNo !== undefined) addField('pan_no', toNullableString(data.panNo));
-    if (data.professionType !== undefined) addField('profession_type', toNullableString(data.professionType));
-    if (data.profession !== undefined) addField('profession', toNullableString(data.profession));
+    if (data.panNo !== undefined) addField('pan_no', toNullableUpper(data.panNo));
+    if (data.professionType !== undefined) addField('profession_type', toNullableFormatted(data.professionType, formatTitleCase));
+    if (data.profession !== undefined) addField('profession', toNullableFormatted(data.profession, formatTitleCase));
     if (data.religionId !== undefined) addField('religion_id', toNullableUuid(data.religionId));
     if (data.casteId !== undefined) addField('caste_id', toNullableUuid(data.casteId));
-    if (data.subcasteName !== undefined) addField('subcaste_name', toNullableString(data.subcasteName));
-    if (data.status !== undefined) addField('status', toNullableString(data.status));
+    if (data.subcasteName !== undefined) addField('subcaste_name', toNullableFormatted(data.subcasteName, formatTitleCase));
+    if (data.status !== undefined) addField('status', normalizeVoterStatus(data.status));
     if (data.isDead !== undefined) addField('is_dead', toNullableBool(data.isDead));
-    if (data.bloodGroup !== undefined) addField('blood_group', toNullableString(data.bloodGroup));
+    if (data.bloodGroup !== undefined) addField('blood_group', toNullableUpper(data.bloodGroup));
     if (data.avatar !== undefined) addField('avatar', toNullableString(data.avatar));
-    if (data.taluka !== undefined) addField('taluka', toNullableString(data.taluka));
-    if (data.village !== undefined) addField('village', toNullableString(data.village));
-    if (data.fullAddress !== undefined) addField('full_address', toNullableString(data.fullAddress));
-    if (data.voterAddress !== undefined) addField('voter_address', toNullableString(data.voterAddress));
+    if (data.taluka !== undefined) addField('taluka', toNullableFormatted(data.taluka, formatTitleCase));
+    if (data.village !== undefined) addField('village', toNullableFormatted(data.village, formatTitleCase));
+    if (data.fullAddress !== undefined) addField('full_address', toNullableFormatted(data.fullAddress, formatAddressCase));
+    if (data.voterAddress !== undefined) addField('voter_address', toNullableFormatted(data.voterAddress, formatAddressCase));
     if (data.relation !== undefined) addField('relation', toNullableString(data.relation ? normalizeRelation(data.relation) : null));
-    if (data.guardianName !== undefined) addField('guardian_name', toNullableString(data.guardianName));
+    if (data.guardianName !== undefined) addField('guardian_name', toNullableFormatted(data.guardianName, formatPersonName));
     if (data.partyId !== undefined) addField('party_id', toNullableUuid(data.partyId));
 
     if (data.isFamilyInfluencer === true) {
@@ -1213,6 +1232,30 @@ export class VoterQueries {
     return res.rows;
   }
 
+  private static enqueueMasterSyncForVoterIds(voterIds: string[], influencerId?: string | null): void {
+    const ids = [...voterIds, ...(influencerId ? [influencerId] : [])].filter(Boolean);
+    if (ids.length === 0) return;
+
+    executeVoterQuery(
+      `SELECT DISTINCT ac_id FROM voters WHERE id = ANY($1::uuid[]) AND ac_id IS NOT NULL`,
+      [ids],
+      null
+    )
+      .then((res) => {
+        const acIds = (res.rows || []).map((r: any) => r.ac_id).filter(Boolean);
+        if (acIds.length === 0) return;
+        return import('../services/sync/masterVoterSyncQueue.service').then(({ MasterVoterSyncQueueService }) =>
+          MasterVoterSyncQueueService.enqueueVoterSyncForAcs({
+            acIds,
+            source: 'bulk_assign_influencer',
+          })
+        );
+      })
+      .catch((err) => {
+        logger.error('[VoterQueries] Master auto-sync queue error for bulkAssignInfluencer:', err);
+      });
+  }
+
   static async bulkAssignInfluencer(
     influencerId: string | null,
     influencerType: 'family' | 'social',
@@ -1286,6 +1329,9 @@ export class VoterQueries {
           );
         }
       }
+      if (!tenantDbName || !tenantDbName.trim()) {
+        this.enqueueMasterSyncForVoterIds(safeVoterIds, influencerId);
+      }
       return updatedCount;
     }
 
@@ -1329,6 +1375,9 @@ export class VoterQueries {
         }
 
         await client.query('COMMIT');
+        if (!tenantDbName || !tenantDbName.trim()) {
+          this.enqueueMasterSyncForVoterIds(safeVoterIds, influencerId);
+        }
         return res.rowCount || 0;
       }
 
@@ -1392,6 +1441,9 @@ export class VoterQueries {
       }
 
       await client.query('COMMIT');
+      if (!tenantDbName || !tenantDbName.trim()) {
+        this.enqueueMasterSyncForVoterIds(safeVoterIds, influencerId);
+      }
       return updatedCount;
     } catch (err: any) {
       await client.query('ROLLBACK');

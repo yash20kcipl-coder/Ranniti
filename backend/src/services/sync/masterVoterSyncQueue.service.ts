@@ -271,13 +271,16 @@ export class MasterVoterSyncQueueService {
           const columns = rawColumns.filter((c) => targetCols.has(c));
           const colNames = columns.map((c) => `"${c}"`).join(', ');
 
-          // Non-identifying columns to update on conflict
+          // Non-identifying columns to update on conflict (self-referential influencer IDs are restored in Pass 2 by EPIC)
           const updateAssigns = columns
-            .filter((c) => !['id', 'epic_no', 'created_at'].includes(c))
+            .filter((c) => !['id', 'epic_no', 'created_at', 'family_influencer_id', 'social_influencer_id'].includes(c))
             .map((c) => {
               // Preserve tenant-specific annotations if already set in tenant DB
-              if (['caste_id', 'party_id', 'religion_id', 'mobile_no', 'booth_id'].includes(c)) {
+              if (['caste_id', 'party_id', 'religion_id', 'mobile_no', 'booth_id', 'family_id'].includes(c)) {
                 return `"${c}" = COALESCE(voters."${c}", EXCLUDED."${c}")`;
+              }
+              if (c === 'is_family_influencer') {
+                return `"is_family_influencer" = (COALESCE(voters."is_family_influencer", FALSE) OR COALESCE(EXCLUDED."is_family_influencer", FALSE))`;
               }
               return `"${c}" = EXCLUDED."${c}"`;
             })
@@ -291,7 +294,8 @@ export class MasterVoterSyncQueueService {
             let paramIdx = 1;
 
             for (const v of subChunk) {
-              const rowData: Record<string, any> = { ...v };
+              // Null self-referential FKs during Pass 1; Pass 2 resolves them safely by epic_no
+              const rowData: Record<string, any> = { ...v, family_influencer_id: null, social_influencer_id: null };
               const rowPlaceholders: string[] = [];
               for (const col of columns) {
                 values.push(rowData[col] ?? null);
@@ -327,6 +331,10 @@ export class MasterVoterSyncQueueService {
           [totalSyncedSoFar, jobId]
         );
       }
+
+      // 2b. Pass 2: Restore self-referential family & social influencer links by epic_no
+      logger.info(`[MasterVoterSyncQueue] Restoring family & social influencer links on '${tenantDbName}' for AC ${acId}...`);
+      await VoterProvisionService.restoreInfluencerLinks(masterClient, tenantPool, [acId]);
 
       // 3. Rebuild secondary and GIN search indexes with high maintenance memory
       logger.info(`[MasterVoterSyncQueue] Rebuilding indexes on '${tenantDbName}' for ${totalSyncedSoFar} voters...`);

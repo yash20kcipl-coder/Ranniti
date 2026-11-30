@@ -244,10 +244,19 @@ export const setVoterFiltersAction = (filters: any) => {
       payload: filters,
     });
     const state = getState().voters;
+    const affectsSocieties =
+      'search' in filters ||
+      'boothNo' in filters ||
+      'acId' in filters;
+
     if (state.viewMode === 'societies') {
       (fetchSocietiesAction(1, false) as any)(dispatch, getState);
+      (fetchVotersAction(1, false) as any)(dispatch, getState);
     } else {
       (fetchVotersAction(1, false) as any)(dispatch, getState);
+      if (affectsSocieties) {
+        (fetchSocietiesAction(1, false) as any)(dispatch, getState);
+      }
     }
   };
 };

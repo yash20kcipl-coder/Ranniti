@@ -13,15 +13,21 @@ import { MapLegend } from './MapLegend';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { MapControls } from './MapControls';
 import { mapService } from '../../services/mapService';
+import { Map, Marker, setWorkerUrl, LngLatBounds } from 'maplibre-gl';
+import maplibreWorkerCode from 'maplibre-gl/dist/maplibre-gl-worker.mjs?raw';
 import pcRawData from '../maps/india_pc_simplified.json';
 import { geoDataService } from '../../services/geoDataService';
-import { Map, Marker, setWorkerUrl, LngLatBounds } from 'maplibre-gl';
-import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 
 if (typeof window !== 'undefined') {
-  setWorkerUrl(maplibreWorkerUrl);
+  const workerBlob = new Blob([maplibreWorkerCode], { type: 'application/javascript' });
+  setWorkerUrl(URL.createObjectURL(workerBlob));
 }
+
+const INDIA_BOUNDS: [[number, number], [number, number]] = [
+  [68.1, 6.7],
+  [97.4, 37.1],
+];
 
 export interface IndiaMapProps {
   level?: GeoLevel;
@@ -74,6 +80,8 @@ export interface IndiaMapProps {
   savedPcNames?: string[];
   /** Lowercased AC names saved in DB; emphasized with higher fill opacity */
   savedAcNames?: string[];
+  /** Composite state|ac_no keys (e.g. "gujarat|101") saved in DB for spelling-independent matching */
+  savedAcKeys?: string[];
   /** Active election status (e.g. COMPLETED, ONGOING, SCHEDULED) */
   electionStatus?: string | null;
   /** Live analytics summary for tooltip display on DB-saved constituencies */
@@ -83,6 +91,30 @@ export interface IndiaMapProps {
     turnoutPercentage: number;
     totalBooths: number;
   } | null;
+  /** Per-PC live metrics keyed by lowercased pc_name */
+  pcMetrics?: Record<string, {
+    totalVoters: number;
+    votedCount: number;
+    turnoutPct: number;
+    winningParty: string;
+    voteSharePct: number;
+    marginPct: number;
+  }>;
+  /** Per-AC live metrics keyed by lowercased ac_name or state|ac_no */
+  acMetrics?: Record<string, {
+    totalVoters: number;
+    votedCount: number;
+    turnoutPct: number;
+    winningParty: string;
+    voteSharePct: number;
+    marginPct: number;
+  }>;
+  /** Live party list from DB, used for map coloring and legend */
+  parties?: Array<{ name: string; abbreviation: string; color: string }>;
+  /** Ranked party breakdown for prioritizing top active parties in the legend */
+  partyBreakdown?: Array<{ abbreviation: string; color: string; voterCount?: number }>;
+  /** Optional custom fullscreen handler (e.g. to fullscreen the whole dashboard with sidebars) */
+  onToggleFullscreen?: () => void;
   className?: string;
 }
 
@@ -91,48 +123,96 @@ const formatElectionStatusLabel = (status?: string | null): string => {
   if (s === 'COMPLETED' || s === 'ENDED' || s === 'CLOSED') return 'Voting Completed';
   if (s === 'ONGOING' || s === 'IN_PROGRESS' || s === 'ACTIVE' || s === 'LIVE') return 'Voting Ongoing';
   if (s === 'SCHEDULED' || s === 'UPCOMING' || s === 'DRAFT') return 'Upcoming Election';
-  if (!s) return 'Election Active';
+  if (!s) return 'In Database';
   return s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, ' ');
+};
+
+const buildSavedMatchExpr = (
+  propKey: 'pc_name' | 'ac_name',
+  savedNamesLower: string[],
+  savedKeysLower: string[] = []
+): any => {
+  const nameCond = ['in', ['downcase', ['coalesce', ['get', propKey], '']], ['literal', savedNamesLower]];
+  if (propKey === 'ac_name' && savedKeysLower.length > 0) {
+    const keyCond = [
+      'in',
+      ['concat', ['downcase', ['coalesce', ['get', 'st_name'], '']], '|', ['to-string', ['coalesce', ['get', 'ac_no'], '']]],
+      ['literal', savedKeysLower],
+    ];
+    return savedNamesLower.length > 0 ? ['any', nameCond, keyCond] : keyCond;
+  }
+  return nameCond;
 };
 
 const buildSavedOpacityExpression = (
   propKey: 'pc_name' | 'ac_name',
   savedNamesLower: string[],
-  baseOpacity: number
+  baseOpacity: number,
+  savedKeysLower: string[] = []
 ): any => {
-  if (!savedNamesLower.length) return baseOpacity;
-  const dimmedOpacity = Math.max(0.45, Number((baseOpacity * 0.55).toFixed(2)));
+  if (!savedNamesLower.length && !savedKeysLower.length) return baseOpacity;
+  // Saved PCs render medium-dark; saved ACs inside them render noticeably darker on top
+  const savedOpacity =
+    propKey === 'ac_name'
+      ? Math.min(0.96, Number((baseOpacity * 1.12).toFixed(2)))
+      : Math.min(0.65, Number((baseOpacity * 0.72).toFixed(2)));
+  const dimmedOpacity = Math.max(0.35, Number((baseOpacity * 0.45).toFixed(2)));
   return [
     'case',
-    ['in', ['downcase', ['coalesce', ['get', propKey], '']], ['literal', savedNamesLower]],
-    baseOpacity,
+    buildSavedMatchExpr(propKey, savedNamesLower, savedKeysLower),
+    savedOpacity,
     dimmedOpacity,
   ];
 };
 
 const buildNeutralColorExpression = (
   propKey: 'pc_name' | 'ac_name',
-  savedNamesLower: string[]
+  savedNamesLower: string[],
+  savedKeysLower: string[] = []
 ): any => {
-  if (!savedNamesLower.length) return '#E2E8F0';
+  if (!savedNamesLower.length && !savedKeysLower.length) return '#E2E8F0';
   return [
     'case',
-    ['in', ['downcase', ['coalesce', ['get', propKey], '']], ['literal', savedNamesLower]],
-    '#6366F1',
+    buildSavedMatchExpr(propKey, savedNamesLower, savedKeysLower),
+    propKey === 'ac_name' ? '#3730A3' : '#6366F1',
     '#E2E8F0',
   ];
+};
+
+const getMetricHasValueExpr = (metric: HeatmapMetric): any => {
+  switch (metric) {
+    case 'turnout':
+      return ['!=', ['get', 'turnout_num'], null];
+    case 'margin':
+      return ['!=', ['get', 'margin_num'], null];
+    case 'vote_share':
+      return ['!=', ['get', 'vote_share_num'], null];
+    case 'total_votes':
+      return ['!=', ['get', 'total_votes_num'], null];
+    case 'winning_party':
+    case 'leading_party':
+    default:
+      return ['!=', ['coalesce', ['get', 'winning_party'], ''], ''];
+  }
 };
 
 const buildMetricColorExpression = (
   propKey: 'pc_name' | 'ac_name',
   savedNamesLower: string[],
-  metricExpr: any
+  metric: HeatmapMetric,
+  metricExpr: any,
+  savedKeysLower: string[] = []
 ): any => {
-  if (!savedNamesLower.length) return '#E2E8F0';
+  if (!savedNamesLower.length && !savedKeysLower.length) return '#E2E8F0';
   return [
     'case',
-    ['in', ['downcase', ['coalesce', ['get', propKey], '']], ['literal', savedNamesLower]],
-    metricExpr,
+    buildSavedMatchExpr(propKey, savedNamesLower, savedKeysLower),
+    [
+      'case',
+      getMetricHasValueExpr(metric),
+      metricExpr,
+      propKey === 'ac_name' ? '#3730A3' : '#6366F1',
+    ],
     '#E2E8F0',
   ];
 };
@@ -191,8 +271,13 @@ export const IndiaMap: React.FC<IndiaMapProps> = ({
   hasResults = true,
   savedPcNames = [],
   savedAcNames = [],
+  savedAcKeys = [],
   electionStatus = null,
-  analyticsSummary = null,
+  pcMetrics,
+  acMetrics,
+  parties = [],
+  partyBreakdown = [],
+  onToggleFullscreen,
   className = '',
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -201,6 +286,10 @@ export const IndiaMap: React.FC<IndiaMapProps> = ({
   const [isMapLoaded, setIsMapLoaded] = useState<boolean>(false);
   const markersRef = useRef<Marker[]>([]);
   const selectionBoundsRef = useRef<LngLatBounds | null>(null);
+  const levelRef = useRef<GeoLevel>(level);
+  const autoFitRef = useRef<boolean>(autoFitSelection);
+  levelRef.current = level;
+  autoFitRef.current = autoFitSelection;
   const updateDomMarkersRef = useRef<(map: Map) => void>(() => { });
 
   // Display Settings
@@ -220,6 +309,7 @@ export const IndiaMap: React.FC<IndiaMapProps> = ({
 
   const savedPcKey = savedPcNames.map((n) => n.toLowerCase().trim()).filter(Boolean).join('|');
   const savedAcKey = savedAcNames.map((n) => n.toLowerCase().trim()).filter(Boolean).join('|');
+  const savedAcKeysJoined = savedAcKeys.map((k) => k.toLowerCase().trim()).filter(Boolean).join(',');
 
   const savedPcNamesLower = useMemo(
     () => (savedPcKey ? savedPcKey.split('|') : []),
@@ -231,14 +321,19 @@ export const IndiaMap: React.FC<IndiaMapProps> = ({
     [savedAcKey]
   );
 
+  const savedAcKeysLower = useMemo(
+    () => (savedAcKeysJoined ? savedAcKeysJoined.split(',') : []),
+    [savedAcKeysJoined]
+  );
+
   const pcOpacityExpr = useMemo(
     () => buildSavedOpacityExpression('pc_name', savedPcNamesLower, opacity),
     [savedPcNamesLower, opacity]
   );
 
   const acOpacityExpr = useMemo(
-    () => buildSavedOpacityExpression('ac_name', savedAcNamesLower, opacity),
-    [savedAcNamesLower, opacity]
+    () => buildSavedOpacityExpression('ac_name', savedAcNamesLower, opacity, savedAcKeysLower),
+    [savedAcNamesLower, savedAcKeysLower, opacity]
   );
 
   const pcNeutralColorExpr = useMemo(
@@ -247,8 +342,8 @@ export const IndiaMap: React.FC<IndiaMapProps> = ({
   );
 
   const acNeutralColorExpr = useMemo(
-    () => buildNeutralColorExpression('ac_name', savedAcNamesLower),
-    [savedAcNamesLower]
+    () => buildNeutralColorExpression('ac_name', savedAcNamesLower, savedAcKeysLower),
+    [savedAcNamesLower, savedAcKeysLower]
   );
 
   const assignedAcNumberList = useMemo(
@@ -256,15 +351,30 @@ export const IndiaMap: React.FC<IndiaMapProps> = ({
     [assignedAcNumbers]
   );
 
-  const pcMetricColorExpr = useMemo(
-    () => buildMetricColorExpression('pc_name', savedPcNamesLower, mapService.getColorExpression(metric)),
-    [savedPcNamesLower, metric]
+  const hasLeaningMetrics = useMemo(
+    () =>
+      Boolean(pcMetrics && Object.keys(pcMetrics).length > 0) ||
+      Boolean(acMetrics && Object.keys(acMetrics).length > 0),
+    [pcMetrics, acMetrics]
   );
 
-  const acMetricColorExpr = useMemo(
-    () => buildMetricColorExpression('ac_name', savedAcNamesLower, mapService.getColorExpression(metric)),
-    [savedAcNamesLower, metric]
-  );
+  const showMetricColors = hasResults || (hasLeaningMetrics && metric !== 'turnout');
+
+  const pcMetricColorExpr = useMemo(() => {
+    const baseExpr =
+      (metric === 'winning_party' || metric === 'leading_party') && parties.length > 0
+        ? mapService.getWinningPartyColorExpression(parties)
+        : mapService.getColorExpression(metric);
+    return buildMetricColorExpression('pc_name', savedPcNamesLower, metric, baseExpr);
+  }, [savedPcNamesLower, metric, parties]);
+
+  const acMetricColorExpr = useMemo(() => {
+    const baseExpr =
+      (metric === 'winning_party' || metric === 'leading_party') && parties.length > 0
+        ? mapService.getWinningPartyColorExpression(parties)
+        : mapService.getColorExpression(metric);
+    return buildMetricColorExpression('ac_name', savedAcNamesLower, metric, baseExpr, savedAcKeysLower);
+  }, [savedAcNamesLower, savedAcKeysLower, metric, parties]);
 
   // Data State
   const [acGeoJson, setAcGeoJson] = useState<any | null>(null);
@@ -348,6 +458,7 @@ export const IndiaMap: React.FC<IndiaMapProps> = ({
   const [hoverInfo, setHoverInfo] = useState<{
     name: string;
     rawName?: string;
+    rawKey?: string;
     level: GeoLevel;
     state?: string;
     party?: string;
@@ -359,7 +470,7 @@ export const IndiaMap: React.FC<IndiaMapProps> = ({
     y: number;
   } | null>(null);
 
-  // 1. Normalize PC GeoJSON Data
+  // 1. Normalize PC GeoJSON Data (merging live DB pcMetrics when available)
   const normalizedPcData = useMemo(() => {
     if (!pcRawData || !pcRawData.features) return null;
     return {
@@ -369,21 +480,11 @@ export const IndiaMap: React.FC<IndiaMapProps> = ({
         const pcName = p.pc_name || p.PC_NAME || p.pcName || `PC-${p.pc_id || ''}`;
         const stName = p.st_name || p.ST_NAME || p.stateName || '';
         const pcCode = p.pc_id || p.pc_no || p.PC_NO || p.pcNumber;
-        const turnoutNum = typeof p.turnout_pct === 'number'
-          ? p.turnout_pct
-          : Number.isFinite(parseFloat(String(p.votes_pct || p.turnout || '').replace('%', '')))
-            ? parseFloat(String(p.votes_pct || p.turnout || '').replace('%', ''))
-            : undefined;
-        const marginNum = typeof p.margin_pct === 'number'
-          ? p.margin_pct
-          : Number.isFinite(parseFloat(String(p.margin_pct || p.margin || '').replace('%', '')))
-            ? parseFloat(String(p.margin_pct || p.margin || '').replace('%', ''))
-            : undefined;
-        const voteShareNum = typeof p.votes_pct === 'number'
-          ? p.votes_pct
-          : Number.isFinite(parseFloat(String(p.votes_pct || p.vote_share || '').replace('%', '')))
-            ? parseFloat(String(p.votes_pct || p.vote_share || '').replace('%', ''))
-            : undefined;
+        const dbM = pcMetrics?.[String(pcName).toLowerCase().trim()];
+        const turnoutNum = dbM ? dbM.turnoutPct : undefined;
+        const marginNum = dbM ? dbM.marginPct : undefined;
+        const voteShareNum = dbM ? dbM.voteSharePct : undefined;
+        const totalVotesNum = dbM ? (dbM.votedCount > 0 ? dbM.votedCount : dbM.totalVoters) : undefined;
 
         return {
           ...f,
@@ -393,18 +494,18 @@ export const IndiaMap: React.FC<IndiaMapProps> = ({
             st_name: stName,
             pc_no: pcCode,
             pc_id: pcCode,
-            winning_party: p.winning_party || p.party || '',
-            winning_candidate: p.winning_candidate || p.candidate || '',
-            fill_color: p.fill_color || '#E2E8F0',
+            winning_party: dbM?.winningParty || '',
+            winning_candidate: '',
+            fill_color: '#E2E8F0',
             turnout_num: turnoutNum,
             margin_num: marginNum,
             vote_share_num: voteShareNum,
-            total_votes_num: p.total_voters && turnoutNum ? Math.round(p.total_voters * (turnoutNum / 100)) : undefined,
+            total_votes_num: totalVotesNum,
           },
         };
       }),
     };
-  }, []);
+  }, [pcMetrics]);
 
   // 2. Neighboring Countries GeoJSON (Pakistan, China, Nepal, Bhutan, Bangladesh, Myanmar, Sri Lanka)
   const neighborsGeoJson = useMemo(() => {
@@ -585,7 +686,7 @@ export const IndiaMap: React.FC<IndiaMapProps> = ({
         type: 'fill',
         source: 'pc-source',
         paint: {
-          'fill-color': hasResults === false ? pcNeutralColorExpr : pcMetricColorExpr,
+          'fill-color': !showMetricColors ? pcNeutralColorExpr : pcMetricColorExpr,
           'fill-opacity': pcOpacityExpr,
         },
       });
@@ -635,7 +736,7 @@ export const IndiaMap: React.FC<IndiaMapProps> = ({
             visibility: (level === 'ac' || level === 'booth') ? 'visible' : 'none',
           },
           paint: {
-            'fill-color': hasResults === false ? acNeutralColorExpr : acMetricColorExpr,
+            'fill-color': !showMetricColors ? acNeutralColorExpr : acMetricColorExpr,
             'fill-opacity': acOpacityExpr,
           },
         });
@@ -741,10 +842,16 @@ export const IndiaMap: React.FC<IndiaMapProps> = ({
 
     const bounds = map.getBounds();
     const placedBoxes: Array<{ x: number; y: number }> = [];
-    const registerPlacedBox = (lng: number, lat: number) => {
-      if (!bounds.contains([lng, lat])) return;
+    const canPlaceAt = (lng: number, lat: number, minDx = 96, minDy = 26) => {
+      if (!bounds.contains([lng, lat])) return false;
       const pt = map.project([lng, lat]);
+      for (const box of placedBoxes) {
+        if (Math.abs(box.x - pt.x) < minDx && Math.abs(box.y - pt.y) < minDy) {
+          return false;
+        }
+      }
       placedBoxes.push({ x: pt.x, y: pt.y });
+      return true;
     };
 
     // --- B. State Name Labels ---
@@ -752,7 +859,7 @@ export const IndiaMap: React.FC<IndiaMapProps> = ({
       INDIAN_STATES.forEach((s) => {
         // Hide small states at national zoom (< 5.6) to avoid overcrowding
         if (s.minZoom && zoom < s.minZoom) return;
-        registerPlacedBox(s.lng, s.lat);
+        if (!canPlaceAt(s.lng, s.lat, 64, 16)) return;
 
         const el = document.createElement('div');
         el.className =
@@ -782,8 +889,8 @@ export const IndiaMap: React.FC<IndiaMapProps> = ({
         // Zoom >= 8.2: All Cities (including regional centers)
         if (zoom < 5.8 && c.tier > 1) return;
         if (zoom < 8.2 && c.tier > 2) return;
+        if (!canPlaceAt(c.lng, c.lat, 74, 18)) return;
         renderedCityNames.add(c.name.toLowerCase().trim());
-        registerPlacedBox(c.lng, c.lat);
 
         const el = document.createElement('div');
         el.className = 'flex items-center gap-1 cursor-pointer select-none transform transition-transform hover:scale-110';
@@ -833,17 +940,6 @@ export const IndiaMap: React.FC<IndiaMapProps> = ({
       });
     } else {
       // --- E. Viewport-Culled PC / AC Constituency Labels (with collision avoidance) ---
-      const canPlaceAt = (lng: number, lat: number, minDx = 96, minDy = 26) => {
-        if (!bounds.contains([lng, lat])) return false;
-        const pt = map.project([lng, lat]);
-        for (const box of placedBoxes) {
-          if (Math.abs(box.x - pt.x) < minDx && Math.abs(box.y - pt.y) < minDy) {
-            return false;
-          }
-        }
-        placedBoxes.push({ x: pt.x, y: pt.y });
-        return true;
-      };
 
       const showPcLabels =
         zoom < 7.5 &&
@@ -882,16 +978,23 @@ export const IndiaMap: React.FC<IndiaMapProps> = ({
 
       if (showAcLabels && acGeoJson?.features) {
         const savedAcSet = new Set(savedAcNamesLower);
-        const acPasses = savedAcSet.size > 0
+        const savedAcKeySet = new Set(savedAcKeysLower);
+        const isFeatureSavedAc = (f: any) => {
+          const props = f?.properties || {};
+          const name = String(props.ac_name || '').toLowerCase().trim();
+          const key = `${String(props.st_name || '').toLowerCase().trim()}|${String(props.ac_no || props.ac_number || '')}`;
+          return savedAcSet.has(name) || savedAcKeySet.has(key);
+        };
+        const acPasses = (savedAcSet.size > 0 || savedAcKeySet.size > 0)
           ? [
-            acGeoJson.features.filter((f: any) => savedAcSet.has(String(f?.properties?.ac_name || '').toLowerCase().trim())),
-            acGeoJson.features.filter((f: any) => !savedAcSet.has(String(f?.properties?.ac_name || '').toLowerCase().trim())),
+            acGeoJson.features.filter((f: any) => isFeatureSavedAc(f)),
+            acGeoJson.features.filter((f: any) => !isFeatureSavedAc(f)),
           ]
           : [acGeoJson.features];
 
         let acLabelsCount = 0;
         for (let passIdx = 0; passIdx < acPasses.length; passIdx++) {
-          const isSavedPass = savedAcSet.size > 0 && passIdx === 0;
+          const isSavedPass = (savedAcSet.size > 0 || savedAcKeySet.size > 0) && passIdx === 0;
           for (const f of acPasses[passIdx]) {
             if (acLabelsCount >= 80) break;
             const p = f.properties || {};
@@ -955,9 +1058,9 @@ export const IndiaMap: React.FC<IndiaMapProps> = ({
     const map = new Map({
       container: containerRef.current,
       style,
-      center: [78.96, 22.59],
-      zoom: 4.6,
-      minZoom: 3.5,
+      bounds: INDIA_BOUNDS,
+      fitBoundsOptions: { padding: 24 },
+      minZoom: 3.0,
       maxZoom: 17,
       pitch: 0,
       interactive,
@@ -973,6 +1076,9 @@ export const IndiaMap: React.FC<IndiaMapProps> = ({
       setupLayers(map);
       updateDomMarkersRef.current(map);
       map.resize();
+      if (!autoFitSelection && level === 'india') {
+        map.fitBounds(INDIA_BOUNDS, { padding: 24, duration: 0 });
+      }
       onMapReady?.(map);
     });
 
@@ -984,9 +1090,20 @@ export const IndiaMap: React.FC<IndiaMapProps> = ({
       updateDomMarkersRef.current(map);
     });
 
-    // ResizeObserver: Guaranteed fix for flexbox / 0px container heights!
+    // ResizeObserver: Smoothly resize canvas & re-fit bounds when container/screen/sidebars resize
+    let resizeFitTimer: ReturnType<typeof setTimeout> | null = null;
     const resizeObserver = new ResizeObserver(() => {
       map.resize();
+      if (!isLoadedRef.current) return;
+      if (resizeFitTimer) clearTimeout(resizeFitTimer);
+      resizeFitTimer = setTimeout(() => {
+        if (!isLoadedRef.current) return;
+        if (autoFitRef.current && selectionBoundsRef.current) {
+          map.fitBounds(selectionBoundsRef.current, { padding: 40, duration: 350 });
+        } else if (!autoFitRef.current && levelRef.current === 'india') {
+          map.fitBounds(INDIA_BOUNDS, { padding: 24, duration: 350 });
+        }
+      }, 150);
     });
     if (containerRef.current) {
       resizeObserver.observe(containerRef.current);
@@ -1055,6 +1172,7 @@ export const IndiaMap: React.FC<IndiaMapProps> = ({
       setHoverInfo({
         name: `${p.ac_name} (#${p.ac_no || p.ac_number || ''})`,
         rawName: String(p.ac_name || '').toLowerCase().trim(),
+        rawKey: `${String(p.st_name || '').toLowerCase().trim()}|${String(p.ac_no || p.ac_number || '')}`,
         level: 'ac',
         state: `${p.st_name} • PC: ${p.pc_name}`,
         party: p.winning_party,
@@ -1104,6 +1222,7 @@ export const IndiaMap: React.FC<IndiaMapProps> = ({
     });
 
     return () => {
+      if (resizeFitTimer) clearTimeout(resizeFitTimer);
       resizeObserver.disconnect();
       markersRef.current.forEach((m) => m.remove());
       map.remove();
@@ -1138,12 +1257,44 @@ export const IndiaMap: React.FC<IndiaMapProps> = ({
     handlers.forEach((h) => (interactive ? h.enable() : h.disable()));
   }, [interactive]);
 
-  // 9. Update Layers when AC Data loads
+  // 9. Update Layers & Source Data when AC Data or Live Metrics load
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !isLoadedRef.current) return;
     setupLayers(map);
-  }, [acGeoJson, setupLayers]);
+    const pcSrc: any = map.getSource('pc-source');
+    if (pcSrc && normalizedPcData) {
+      pcSrc.setData(normalizedPcData);
+    }
+    const acSrc: any = map.getSource('ac-source');
+    if (acSrc && acGeoJson?.features) {
+      if (acMetrics && Object.keys(acMetrics).length > 0) {
+        acSrc.setData({
+          ...acGeoJson,
+          features: acGeoJson.features.map((f: any) => {
+            const p = f.properties || {};
+            const nameKey = String(p.ac_name || '').toLowerCase().trim();
+            const stateAcKey = `${String(p.st_name || '').toLowerCase().trim()}|${String(p.ac_no || p.ac_number || '')}`;
+            const dbM = acMetrics[nameKey] || acMetrics[stateAcKey];
+            if (!dbM) return f;
+            return {
+              ...f,
+              properties: {
+                ...p,
+                winning_party: dbM.winningParty || '',
+                turnout_num: dbM.turnoutPct,
+                margin_num: dbM.marginPct,
+                vote_share_num: dbM.voteSharePct,
+                total_votes_num: dbM.votedCount > 0 ? dbM.votedCount : dbM.totalVoters,
+              },
+            };
+          }),
+        });
+      } else {
+        acSrc.setData(acGeoJson);
+      }
+    }
+  }, [acGeoJson, normalizedPcData, acMetrics, setupLayers]);
 
   // 10. Update Booth Source when booths change
   useEffect(() => {
@@ -1189,7 +1340,9 @@ export const IndiaMap: React.FC<IndiaMapProps> = ({
       if (map.getLayer('ac-fill-layer')) {
         map.setLayoutProperty('ac-fill-layer', 'visibility', 'visible');
         map.setFilter('ac-fill-layer', assignedAcCondition);
-        map.setPaintProperty('ac-fill-layer', 'fill-color', mapService.getColorExpression(metric));
+        map.setPaintProperty('ac-fill-layer', 'fill-color', (metric === 'winning_party' || metric === 'leading_party') && parties.length > 0
+          ? mapService.getWinningPartyColorExpression(parties)
+          : mapService.getColorExpression(metric));
         map.setPaintProperty('ac-fill-layer', 'fill-opacity', opacity);
       }
 
@@ -1218,29 +1371,40 @@ export const IndiaMap: React.FC<IndiaMapProps> = ({
       if (map.getLayer('pc-fill-layer')) {
         map.setLayoutProperty('pc-fill-layer', 'visibility', 'visible');
         map.setFilter('pc-fill-layer', stateFilter);
-        map.setLayerZoomRange('pc-fill-layer', 0, acGeoJson ? 7.5 : 24);
+        map.setLayerZoomRange('pc-fill-layer', 0, 24);
       }
       if (map.getLayer('pc-border-layer')) {
         map.setLayoutProperty('pc-border-layer', 'visibility', borderStyle !== 'none' ? 'visible' : 'none');
         map.setFilter('pc-border-layer', stateFilter);
-        map.setLayerZoomRange('pc-border-layer', 0, acGeoJson ? 7.5 : 24);
+        map.setLayerZoomRange('pc-border-layer', 0, 24);
       }
       if (map.getLayer('pc-highlight-layer')) {
-        map.setLayerZoomRange('pc-highlight-layer', 0, acGeoJson ? 7.5 : 24);
+        map.setLayerZoomRange('pc-highlight-layer', 0, 24);
       }
       if (acGeoJson) {
+        const hasSavedAcs = savedAcNamesLower.length > 0 || savedAcKeysLower.length > 0;
+        const savedAcOverlayFilter = hasSavedAcs
+          ? (stateFilter
+              ? (['all', stateFilter, buildSavedMatchExpr('ac_name', savedAcNamesLower, savedAcKeysLower)] as any)
+              : buildSavedMatchExpr('ac_name', savedAcNamesLower, savedAcKeysLower))
+          : stateFilter;
+
         if (map.getLayer('ac-fill-layer')) {
-          map.setLayoutProperty('ac-fill-layer', 'visibility', 'visible');
-          map.setFilter('ac-fill-layer', stateFilter);
-          map.setLayerZoomRange('ac-fill-layer', 7.5, 24);
+          map.setLayoutProperty('ac-fill-layer', 'visibility', hasSavedAcs ? 'visible' : 'none');
+          map.setFilter('ac-fill-layer', savedAcOverlayFilter);
+          map.setLayerZoomRange('ac-fill-layer', hasSavedAcs ? 0 : 7.5, 24);
         }
         if (map.getLayer('ac-border-layer')) {
-          map.setLayoutProperty('ac-border-layer', 'visibility', borderStyle !== 'none' ? 'visible' : 'none');
-          map.setFilter('ac-border-layer', stateFilter);
-          map.setLayerZoomRange('ac-border-layer', 7.5, 24);
+          map.setLayoutProperty(
+            'ac-border-layer',
+            'visibility',
+            borderStyle !== 'none' && hasSavedAcs ? 'visible' : 'none'
+          );
+          map.setFilter('ac-border-layer', savedAcOverlayFilter);
+          map.setLayerZoomRange('ac-border-layer', hasSavedAcs ? 0 : 7.5, 24);
         }
         if (map.getLayer('ac-highlight-layer')) {
-          map.setLayerZoomRange('ac-highlight-layer', 7.5, 24);
+          map.setLayerZoomRange('ac-highlight-layer', hasSavedAcs ? 0 : 7.5, 24);
         }
       }
       if (map.getLayer('booth-circle-layer')) map.setLayoutProperty('booth-circle-layer', 'visibility', 'none');
@@ -1287,7 +1451,7 @@ export const IndiaMap: React.FC<IndiaMapProps> = ({
         map.setLayoutProperty('booth-circle-layer', 'visibility', level === 'booth' ? 'visible' : 'none');
       }
     }
-  }, [isMapLoaded, level, selectedState, selectedPc, selectedAc, borderStyle, acGeoJson, showStateContext, resolvedAssignedAc, opacity, metric]);
+  }, [isMapLoaded, level, selectedState, selectedPc, selectedAc, borderStyle, acGeoJson, showStateContext, resolvedAssignedAc, opacity, metric, savedAcNamesLower, savedAcKeysLower]);
 
   // 11b. Auto-fit bounds to selected region when autoFitSelection is enabled
   useEffect(() => {
@@ -1308,6 +1472,10 @@ export const IndiaMap: React.FC<IndiaMapProps> = ({
       targetFeatures = normalizedPcData.features.filter(
         (f: any) => normalizeGeoKey(f?.properties?.st_name) === targetState
       );
+    } else if (savedPcNamesLower.length > 0 && normalizedPcData?.features) {
+      targetFeatures = normalizedPcData.features.filter((f: any) =>
+        savedPcNamesLower.includes(String(f?.properties?.pc_name || '').trim().toLowerCase())
+      );
     }
 
     if (targetFeatures.length === 0) return;
@@ -1323,7 +1491,7 @@ export const IndiaMap: React.FC<IndiaMapProps> = ({
       selectionBoundsRef.current = bounds;
       map.fitBounds(bounds, { padding: 40, duration: 0 });
     }
-  }, [isMapLoaded, autoFitSelection, level, selectedState, selectedPc, selectedAc, resolvedAssignedAc, normalizedPcData]);
+  }, [isMapLoaded, autoFitSelection, level, selectedState, selectedPc, selectedAc, resolvedAssignedAc, normalizedPcData, savedPcNamesLower]);
 
   // 12. Update Metric Expressions
   useEffect(() => {
@@ -1334,17 +1502,17 @@ export const IndiaMap: React.FC<IndiaMapProps> = ({
       map.setPaintProperty(
         'pc-fill-layer',
         'fill-color',
-        hasResults === false ? pcNeutralColorExpr : pcMetricColorExpr
+        !showMetricColors ? pcNeutralColorExpr : pcMetricColorExpr
       );
     }
     if (map.getLayer('ac-fill-layer')) {
       map.setPaintProperty(
         'ac-fill-layer',
         'fill-color',
-        hasResults === false ? acNeutralColorExpr : acMetricColorExpr
+        !showMetricColors ? acNeutralColorExpr : acMetricColorExpr
       );
     }
-  }, [isMapLoaded, acGeoJson, showStateContext, hasResults, pcNeutralColorExpr, acNeutralColorExpr, pcMetricColorExpr, acMetricColorExpr]);
+  }, [isMapLoaded, acGeoJson, showStateContext, showMetricColors, pcNeutralColorExpr, acNeutralColorExpr, pcMetricColorExpr, acMetricColorExpr]);
 
   // 13. Update Opacity & Borders
   useEffect(() => {
@@ -1383,7 +1551,7 @@ export const IndiaMap: React.FC<IndiaMapProps> = ({
       mapRef.current?.fitBounds(selectionBoundsRef.current, { padding: 40, duration: 400 });
       return;
     }
-    mapRef.current?.flyTo({ center: [78.96, 22.59], zoom: 4.6, pitch: 0, bearing: 0, speed: 1.2 });
+    mapRef.current?.fitBounds(INDIA_BOUNDS, { padding: 24, duration: 400 });
   };
   const handleResetBearing = () => mapRef.current?.resetNorth();
   const handleTogglePitch = () => {
@@ -1394,11 +1562,20 @@ export const IndiaMap: React.FC<IndiaMapProps> = ({
     setIs3d(!is3d);
   };
   const handleToggleFullscreen = () => {
+    if (onToggleFullscreen) {
+      onToggleFullscreen();
+      setTimeout(() => mapRef.current?.resize(), 120);
+      return;
+    }
     if (!containerRef.current) return;
     if (!document.fullscreenElement) {
-      containerRef.current.requestFullscreen?.();
+      containerRef.current.requestFullscreen?.().then(() => {
+        setTimeout(() => mapRef.current?.resize(), 100);
+      }).catch(() => {});
     } else {
-      document.exitFullscreen?.();
+      document.exitFullscreen?.().then(() => {
+        setTimeout(() => mapRef.current?.resize(), 100);
+      }).catch(() => {});
     }
   };
 
@@ -1477,7 +1654,7 @@ export const IndiaMap: React.FC<IndiaMapProps> = ({
       {/* Bottom Right: Dynamic Election Heatmap Legend */}
       {showLegend && (
         <div className="absolute bottom-4 right-4 z-10 pointer-events-auto">
-          <MapLegend metric={metric} />
+          <MapLegend metric={metric} parties={parties} partyBreakdown={partyBreakdown} />
         </div>
       )}
 
@@ -1487,9 +1664,16 @@ export const IndiaMap: React.FC<IndiaMapProps> = ({
           hoverInfo.level === 'pc'
             ? savedPcNamesLower.includes(hoverInfo.rawName || '')
             : hoverInfo.level === 'ac'
-              ? savedAcNamesLower.includes(hoverInfo.rawName || '')
+              ? savedAcNamesLower.includes(hoverInfo.rawName || '') ||
+              (Boolean(hoverInfo.rawKey) && savedAcKeysLower.includes(hoverInfo.rawKey || ''))
               : false;
         const statusLabel = formatElectionStatusLabel(electionStatus);
+        const hoverMetrics =
+          hoverInfo.level === 'pc'
+            ? pcMetrics?.[hoverInfo.rawName || '']
+            : hoverInfo.level === 'ac'
+              ? (acMetrics?.[hoverInfo.rawName || ''] || (hoverInfo.rawKey ? acMetrics?.[hoverInfo.rawKey] : undefined))
+              : undefined;
 
         return (
           <div
@@ -1514,16 +1698,21 @@ export const IndiaMap: React.FC<IndiaMapProps> = ({
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                         {statusLabel}
                       </span>
-                      {analyticsSummary && (
+                      {hoverMetrics && (
                         <span className="font-mono text-sky-300 font-semibold">
-                          Turnout: {analyticsSummary.turnoutPercentage.toFixed(1)}%
+                          Turnout: {hoverMetrics.turnoutPct.toFixed(1)}%
                         </span>
                       )}
                     </div>
-                    {analyticsSummary && (
+                    {hoverMetrics && (
                       <div className="flex items-center justify-between gap-3 text-[11px] text-slate-300 font-mono">
-                        <span>Voters: {analyticsSummary.totalVoters.toLocaleString('en-IN')}</span>
-                        <span>Voted: {analyticsSummary.totalVoted.toLocaleString('en-IN')}</span>
+                        <span>Voters: {hoverMetrics.totalVoters.toLocaleString('en-IN')}</span>
+                        <span>Voted: {hoverMetrics.votedCount.toLocaleString('en-IN')}</span>
+                      </div>
+                    )}
+                    {hoverMetrics?.winningParty && (
+                      <div className="text-[11px] text-amber-300 font-semibold">
+                        Leading: {hoverMetrics.winningParty} ({hoverMetrics.voteSharePct.toFixed(1)}%)
                       </div>
                     )}
                   </div>

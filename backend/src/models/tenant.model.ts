@@ -11,6 +11,7 @@ export interface Tenant {
   tenantDbName: string;
   pcIds: string[];
   acIds: string[];
+  partyIds: string[];
   electionIds?: string[];
   assignedElections?: any[];
   tenantRoleId?: string | null;
@@ -36,6 +37,7 @@ export interface CreateTenantInput {
   avatar?: string | null;
   pcIds: string[];
   acIds: string[];
+  partyIds?: string[];
   electionIds?: string[];
   assignedElections?: any[];
   tenantRoleId?: string | null;

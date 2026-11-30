@@ -13,8 +13,10 @@ import type {
 } from '../../types/electionGis.types';
 import { IndiaMap } from '../Map/IndiaMap';
 import { AnalyticsPanel } from './AnalyticsPanel';
+import { AnalyticsChartsView } from './AnalyticsChartsView';
 import pcRawData from '../maps/india_pc_simplified.json';
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useRef } from 'react';
+import { PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, ChevronDown, ChevronUp, BarChart3 } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '@/redux/hooks';
 import { useDebouncedEffect } from '@/hooks/useDebouncedEffect';
 import { Sidebar, type ConstituencySearchItem } from './Sidebar';
@@ -28,6 +30,8 @@ export const ElectionDashboard: React.FC = () => {
   const isSuperAdmin = currentUser?.role === 'SUPER_ADMIN' || currentUser?.role === 'super_admin';
 
   const [level, setLevel] = useState<GeoLevel>('india');
+  const dashboardRef = useRef<HTMLDivElement>(null);
+  const chartsSectionRef = useRef<HTMLElement>(null);
   const [loadingElections, setLoadingElections] = useState(true);
   const [loadingAnalytics, setLoadingAnalytics] = useState(false);
   const [selectedPc, setSelectedPc] = useState<string | null>(null);
@@ -39,7 +43,15 @@ export const ElectionDashboard: React.FC = () => {
   const [analytics, setAnalytics] = useState<MapAnalyticsResponse | null>(null);
   const [selectedBooth, setSelectedBooth] = useState<PollingBoothRecord | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
+  const [showLeftSidebar, setShowLeftSidebar] = useState(true);
+  const [showRightPanel, setShowRightPanel] = useState(true);
   const hasResults = Boolean(selectedElectionId && analytics?.hasResults);
+
+  const triggerMapResize = useCallback(() => {
+    requestAnimationFrame(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+  }, []);
 
   useDebouncedEffect(() => {
     setLoadingElections(true);
@@ -65,7 +77,6 @@ export const ElectionDashboard: React.FC = () => {
           pcName: selectedPc || undefined,
           acName: selectedAc || undefined,
           boothId: selectedBooth?.id || undefined,
-          metric,
         },
         isSuperAdmin
       )
@@ -74,7 +85,7 @@ export const ElectionDashboard: React.FC = () => {
         if (data) setAnalytics(data);
       })
       .finally(() => setLoadingAnalytics(false));
-  }, 200, [dispatch, isSuperAdmin, selectedElectionId, level, selectedState, selectedPc, selectedAc, selectedBooth?.id, metric, refreshTick]);
+  }, 200, [dispatch, isSuperAdmin, selectedElectionId, level, selectedState, selectedPc, selectedAc, selectedBooth?.id, refreshTick]);
 
   // States & Constituencies extracted from PC boundaries
   const states: StateMetadata[] = useMemo(() => {
@@ -177,8 +188,21 @@ export const ElectionDashboard: React.FC = () => {
     [handleSelectPc, handleSelectAc]
   );
 
+  const handleToggleFullscreen = useCallback(() => {
+    if (!dashboardRef.current) return;
+    if (!document.fullscreenElement) {
+      dashboardRef.current.requestFullscreen?.().then(() => {
+        setTimeout(() => window.dispatchEvent(new Event('resize')), 120);
+      }).catch(() => {});
+    } else {
+      document.exitFullscreen?.().then(() => {
+        setTimeout(() => window.dispatchEvent(new Event('resize')), 120);
+      }).catch(() => {});
+    }
+  }, []);
+
   return (
-    <div className="flex flex-col w-full h-full bg-[#F1F4F9] dark:bg-slate-950 overflow-hidden">
+    <div ref={dashboardRef} className="flex flex-col w-full h-full bg-[#F1F4F9] dark:bg-slate-950 overflow-y-auto">
       {/* 1. Top Bar */}
       <Header
         level={level}
@@ -197,24 +221,69 @@ export const ElectionDashboard: React.FC = () => {
       />
 
       {/* 2. Main Work Area: Left Controls + Full-bleed Map + Right Summary */}
-      <div className="flex flex-1 min-h-0 overflow-hidden relative">
-        {/* Left Panel */}
-        <Sidebar
-          hasResults={hasResults}
-          level={level}
-          metric={metric}
-          states={states}
-          constituencies={constituencies}
-          selectedState={selectedState}
-          summary={analytics?.summary || null}
-          onSelectLevel={handleNavigateLevel}
-          onSelectMetric={setMetric}
-          onSelectState={handleSelectState}
-          onSearchSelect={handleSearchSelect}
-        />
+      <div className="flex h-[calc(100vh-140px)] min-h-[580px] overflow-hidden relative shrink-0">
+        {/* Left Panel (smooth collapse/expand transition) */}
+        <div
+          className={`transition-all duration-300 ease-in-out overflow-hidden shrink-0 h-full ${
+            showLeftSidebar ? 'w-[292px] opacity-100' : 'w-0 opacity-0 pointer-events-none'
+          }`}
+        >
+          <Sidebar
+            hasResults={hasResults}
+            level={level}
+            metric={metric}
+            states={states}
+            constituencies={constituencies}
+            selectedState={selectedState}
+            summary={analytics?.summary || null}
+            onSelectLevel={handleNavigateLevel}
+            onSelectMetric={setMetric}
+            onSelectState={handleSelectState}
+            onSearchSelect={handleSearchSelect}
+            className="h-full"
+          />
+        </div>
 
         {/* Center Interactive Vector Map */}
         <main aria-label="Map" className="flex-1 min-w-0 h-full relative bg-[#E8F0FB] overflow-hidden">
+          {/* Left Sidebar Edge Toggle */}
+          <button
+            type="button"
+            onClick={() => {
+              setShowLeftSidebar((v) => !v);
+              triggerMapResize();
+            }}
+            title={showLeftSidebar ? 'Hide Filters Sidebar' : 'Show Filters Sidebar'}
+            className="absolute left-0 top-1/2 -translate-y-1/2 z-20 w-7 h-12 rounded-r-xl bg-white/95 dark:bg-slate-900/95 border border-l-0 border-[#E3E8F0] dark:border-slate-700 shadow-md flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-white transition-colors cursor-pointer"
+          >
+            {showLeftSidebar ? <PanelLeftClose size={16} /> : <PanelLeftOpen size={16} />}
+          </button>
+
+          {/* Right Analytics Panel Edge Toggle */}
+          <button
+            type="button"
+            onClick={() => {
+              setShowRightPanel((v) => !v);
+              triggerMapResize();
+            }}
+            title={showRightPanel ? 'Hide Analytics Panel' : 'Show Analytics Panel'}
+            className="absolute right-0 top-1/2 -translate-y-1/2 z-20 w-7 h-12 rounded-l-xl bg-white/95 dark:bg-slate-900/95 border border-r-0 border-[#E3E8F0] dark:border-slate-700 shadow-md flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-white transition-colors cursor-pointer"
+          >
+            {showRightPanel ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
+          </button>
+
+          {/* Floating Quick-Jump Pill to Bottom Charts */}
+          {(hasResults || (analytics?.partyBreakdown?.length || 0) > 0 || (analytics?.features?.length || 0) > 0) && (
+            <button
+              type="button"
+              onClick={() => chartsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/95 dark:bg-slate-900/95 hover:bg-indigo-600 hover:text-white text-slate-700 dark:text-slate-200 border border-[#E3E8F0] dark:border-slate-700 shadow-md text-xs font-bold transition-all cursor-pointer"
+            >
+              <BarChart3 size={14} />
+              <span>Charts &amp; Graphs</span>
+              <ChevronDown size={14} />
+            </button>
+          )}
           <IndiaMap
             level={level}
             selectedState={selectedState}
@@ -230,10 +299,17 @@ export const ElectionDashboard: React.FC = () => {
             showLayerToggles={false}
             showLegend={hasResults}
             hasResults={hasResults}
+            autoFitSelection={!isSuperAdmin}
             savedPcNames={analytics?.savedConstituencies?.pcNames || EMPTY_STRINGS}
             savedAcNames={analytics?.savedConstituencies?.acNames || EMPTY_STRINGS}
+            savedAcKeys={analytics?.savedConstituencies?.acKeys || EMPTY_STRINGS}
+            pcMetrics={analytics?.pcMetrics}
+            acMetrics={analytics?.acMetrics}
+            parties={analytics?.parties || []}
+            partyBreakdown={analytics?.partyBreakdown || []}
             electionStatus={analytics?.election?.status || null}
             analyticsSummary={analytics?.summary || null}
+            onToggleFullscreen={handleToggleFullscreen}
             onNavigateUp={() => {
               if (level === 'booth') handleNavigateLevel('ac');
               else if (level === 'ac') handleNavigateLevel('pc');
@@ -268,26 +344,69 @@ export const ElectionDashboard: React.FC = () => {
           )}
         </main>
 
-        {/* Right Panel */}
-        <AnalyticsPanel
-          hasResults={hasResults}
-          loading={loadingAnalytics}
-          election={analytics?.election || null}
-          level={level}
-          selectedState={selectedState}
-          selectedPc={selectedPc}
-          selectedAc={selectedAc}
-          selectedBooth={selectedBooth}
-          summary={analytics?.summary || null}
-          partyBreakdown={analytics?.partyBreakdown || []}
-          onDrillDown={() => {
-            if (level === 'pc') setLevel('ac');
-          }}
-          onViewBooths={() => {
-            setLevel('booth');
-          }}
-        />
+        {/* Right Panel (smooth collapse/expand transition) */}
+        <div
+          className={`transition-all duration-300 ease-in-out overflow-hidden shrink-0 h-full ${
+            showRightPanel ? 'w-[356px] opacity-100' : 'w-0 opacity-0 pointer-events-none'
+          }`}
+        >
+          <AnalyticsPanel
+            hasResults={hasResults}
+            loading={loadingAnalytics}
+            election={analytics?.election || null}
+            level={level}
+            selectedState={selectedState}
+            selectedPc={selectedPc}
+            selectedAc={selectedAc}
+            selectedBooth={selectedBooth}
+            summary={analytics?.summary || null}
+            partyBreakdown={analytics?.partyBreakdown || []}
+            features={analytics?.features || []}
+            onSelectBooth={handleSelectBooth}
+            onDrillDown={() => {
+              if (level === 'pc') setLevel('ac');
+            }}
+            onViewBooths={() => {
+              setLevel('booth');
+            }}
+            className="h-full"
+          />
+        </div>
       </div>
+
+      {/* 3. Bottom Charts Section (below the full map view) */}
+      {(hasResults || (analytics?.partyBreakdown?.length || 0) > 0 || (analytics?.features?.length || 0) > 0) && (
+        <section
+          ref={chartsSectionRef}
+          className="p-4 sm:p-5 bg-white dark:bg-slate-900 border-t border-[#E3E8F0] dark:border-slate-800"
+        >
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-sm font-extrabold text-[#0F172A] dark:text-white tracking-tight">
+              Visual Analytics &amp; Breakdown
+            </h3>
+            <div className="flex items-center gap-3">
+              <span className="text-xs text-slate-500 dark:text-slate-400">
+                {analytics?.summary?.areaTitle || 'Republic of India'}
+              </span>
+              <button
+                type="button"
+                onClick={() => dashboardRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 transition-colors cursor-pointer"
+              >
+                <ChevronUp size={13} />
+                <span>Back to Map</span>
+              </button>
+            </div>
+          </div>
+          <AnalyticsChartsView
+            hasResults={hasResults}
+            level={level}
+            summary={analytics?.summary || null}
+            partyBreakdown={analytics?.partyBreakdown || []}
+            features={analytics?.features || []}
+          />
+        </section>
+      )}
     </div>
   );
 };

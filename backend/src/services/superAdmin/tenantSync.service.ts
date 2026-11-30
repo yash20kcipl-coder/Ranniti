@@ -97,7 +97,7 @@ export class TenantSyncService {
       throw new Error(`Tenant with ID '${tenantId}' not found`);
     }
 
-    const { tenantDbName, acIds, pcIds } = tenant;
+    const { tenantDbName, acIds, pcIds, partyIds } = tenant;
     const checkedAt = new Date();
 
     // ── 1. Reachability check ────────────────────────────────────────────────
@@ -235,8 +235,13 @@ export class TenantSyncService {
         let tenantCount = 0;
 
         try {
-          const mRes = await masterQuery(`SELECT COUNT(*)::int AS total FROM ${table}`);
-          masterCount = mRes.rows[0]?.total || 0;
+          if (table === 'parties' && Array.isArray(partyIds) && partyIds.length > 0) {
+            const mRes = await masterQuery(`SELECT COUNT(*)::int AS total FROM parties WHERE id = ANY($1::uuid[])`, [partyIds]);
+            masterCount = mRes.rows[0]?.total || 0;
+          } else {
+            const mRes = await masterQuery(`SELECT COUNT(*)::int AS total FROM ${table}`);
+            masterCount = mRes.rows[0]?.total || 0;
+          }
         } catch {
           masterCount = 0;
         }
@@ -431,7 +436,7 @@ export class TenantSyncService {
       throw new Error(`Tenant with ID '${tenantId}' not found`);
     }
 
-    const { tenantDbName, acIds, pcIds } = tenant;
+    const { tenantDbName, acIds, pcIds, partyIds } = tenant;
     const tenantPool = getTenantDbPool(tenantDbName);
 
     try {
@@ -447,7 +452,7 @@ export class TenantSyncService {
       await VillageProvisionService.sync(tenantPool, resolvedDistrictIds, resolvedAcIds);
       await ReligionProvisionService.sync(tenantPool);
       await CasteProvisionService.sync(tenantPool);
-      await PartyProvisionService.sync(tenantPool);
+      await PartyProvisionService.sync(tenantPool, partyIds);
       await ProfessionProvisionService.sync(tenantPool);
 
       // 3. Upsert scoped constituency tables

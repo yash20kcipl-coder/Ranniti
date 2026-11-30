@@ -72,7 +72,7 @@ export const TableActionButton: React.FC<TableActionButtonProps> = ({
 }) => {
   const Icon = icon ?? VARIANT_ICONS[variant];
   const resolvedTitle = title ?? VARIANT_TITLES[variant] ?? '';
-  const variantClass = VARIANT_STYLES[variant];
+  const variantClass = variant === 'custom' && className ? 'border shadow-2xs' : VARIANT_STYLES[variant];
   const resolvedIconSize = iconSize ?? (compact ? 13 : 14);
 
   return (

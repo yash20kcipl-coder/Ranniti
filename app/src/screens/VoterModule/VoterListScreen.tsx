@@ -113,6 +113,13 @@ export const VoterListScreen: React.FC<any> = ({ navigation, route }) => {
     }
   }, [dispatch, master.parties?.length], 200);
 
+  // Preload societies on mount so the By Society tab badge shows the accurate count immediately
+  useDebouncedEffect(() => {
+    if (!societiesLoading) {
+      dispatch(fetchSocietiesAction(1, false));
+    }
+  }, [dispatch], 200);
+
   // Auto-fetch societies when switching to societies view if list is empty
   useEffect(() => {
     if (viewMode === 'societies' && (!societies || societies.length === 0)) {
@@ -121,14 +128,11 @@ export const VoterListScreen: React.FC<any> = ({ navigation, route }) => {
   }, [dispatch, viewMode, societies?.length]);
 
   const handleRefresh = useCallback(() => {
-    if (viewMode === 'societies') {
-      dispatch(fetchSocietiesAction(1, false));
-    } else {
-      dispatch(fetchVotersAction(1, false));
-    }
+    dispatch(fetchVotersAction(1, false));
+    dispatch(fetchSocietiesAction(1, false));
     dispatch(fetchFilterMasterDataAction());
     dispatch(fetchMasterPartiesAction());
-  }, [dispatch, viewMode]);
+  }, [dispatch]);
 
   const handleLoadMoreVoters = useCallback(() => {
     if (

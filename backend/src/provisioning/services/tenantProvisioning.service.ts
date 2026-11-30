@@ -30,7 +30,8 @@ async function syncMasterLookupTables(
   progressBase: number,
   progressRange: number,
   shouldTruncate: boolean = true,
-  pcIds: string[] = []
+  pcIds: string[] = [],
+  partyIds: string[] = []
 ): Promise<void> {
   const { resolvedAcIds, resolvedPcIds, resolvedDistrictIds } = await resolveConstituencyScope(acIds, pcIds);
 
@@ -52,7 +53,7 @@ async function syncMasterLookupTables(
   { label: 'Syncing Villages (4/12)', tableName: 'villages', action: () => VillageProvisionService.sync(tenantPool, resolvedDistrictIds, resolvedAcIds) },
   { label: 'Syncing Religions (5/12)', tableName: 'religions', action: () => ReligionProvisionService.sync(tenantPool) },
   { label: 'Syncing Castes (6/12)', tableName: 'castes', action: () => CasteProvisionService.sync(tenantPool) },
-  { label: 'Syncing Parties (7/12)', tableName: 'parties', action: () => PartyProvisionService.sync(tenantPool) },
+  { label: 'Syncing Parties (7/12)', tableName: 'parties', action: () => PartyProvisionService.sync(tenantPool, partyIds) },
   { label: 'Syncing Professions (8/12)', tableName: 'professions', action: () => ProfessionProvisionService.sync(tenantPool) },
   { label: 'Syncing Parliamentary Constituencies (9/12)', tableName: 'parliamentary_constituencies', action: () => PcProvisionService.sync(tenantPool, resolvedPcIds) },
   { label: 'Syncing Assembly Constituencies (10/12)', tableName: 'assembly_constituencies', action: () => AcProvisionService.sync(tenantPool, resolvedAcIds) },
@@ -125,7 +126,8 @@ export class TenantProvisioningService {
     tenantId: string,
     tenantDbName: string,
     acIds: string[],
-    pcIds: string[]
+    pcIds: string[],
+    partyIds: string[] = []
   ): Promise<void> {
     logger.info(`[TenantProvisioningService] Starting full provisioning for tenant '${tenantId}' [DB: ${tenantDbName}]`);
 
@@ -165,7 +167,7 @@ export class TenantProvisioningService {
 
         // Step 3 — Sync all master lookup tables (25–50%)
         currentRunningPhase = 'master_data';
-        await syncMasterLookupTables(tenantPool, tenantId, acIds, 25, 25, true, pcIds);
+        await syncMasterLookupTables(tenantPool, tenantId, acIds, 25, 25, true, pcIds, partyIds);
 
         // Step 4 — Bulk copy voters without GIN index overhead (50–90%)
         currentRunningPhase = 'voters';

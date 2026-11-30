@@ -134,7 +134,7 @@ export const Topbar: React.FC<TopbarProps> = ({
           tabIndex={0}
           onClick={onOpenCommandPalette}
           onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onOpenCommandPalette?.()}
-          className="relative hidden md:flex items-center w-64 lg:w-80 px-3 py-1.5 bg-slate-100/80 dark:bg-slate-800/60 hover:bg-slate-200/60 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/60 rounded-xl text-xs text-slate-400 dark:text-slate-500 cursor-pointer transition-all group"
+          className="relative hidden md:flex items-center w-64 lg:w-80 px-3 py-2 bg-slate-100/40 dark:bg-slate-800/60 hover:bg-slate-100/60 dark:hover:bg-slate-800 border-[0.5px] border-slate-200/80 dark:border-slate-700/60 rounded-xl text-xs text-slate-400 dark:text-slate-500 cursor-pointer transition-all group"
         >
           <Search size={14} className="mr-2 text-slate-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors shrink-0" />
           <span className="truncate select-none">Quick jump or search...</span>
@@ -166,11 +166,11 @@ export const Topbar: React.FC<TopbarProps> = ({
         )}
 
         {/* Theme Toggle */}
-        <ThemeToggle size="sm" />
+        <ThemeToggle size="md" />
 
         {/* Notification Bell with Dropdown (Rule 8 Compliant with Real Redux Data) */}
         <div className="relative" ref={notifRef}>
-          <button
+          {/* <button
             type="button"
             onClick={() => setShowNotifications(!showNotifications)}
             className="p-2 text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors relative cursor-pointer"
@@ -180,7 +180,7 @@ export const Topbar: React.FC<TopbarProps> = ({
             {unreadCount > 0 && (
               <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-indigo-600 ring-2 ring-white dark:ring-slate-900 animate-pulse" />
             )}
-          </button>
+          </button> */}
 
           {/* Notifications Popover */}
           {showNotifications && (

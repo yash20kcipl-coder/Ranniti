@@ -184,6 +184,7 @@ export class TenantDbProvisioner {
       'add_ac_social_influencer_flag.sql',
       'use_single_social_influencer_scope.sql',
       'drop_target_and_snapshot_from_elections.sql',
+      'add_voters_map_analytics_indexes.sql',
     ];
 
     const candidateDirs = [

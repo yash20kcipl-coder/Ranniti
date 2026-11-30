@@ -70,6 +70,15 @@ export const MapControls: React.FC<MapControlsProps> = ({
           title="Reset to All-India View"
           className="w-[44px] h-[44px] text-[#334155] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 flex items-center justify-center transition-colors cursor-pointer"
         >
+          <RotateCcw size={17} />
+        </button>
+        <button
+          type="button"
+          onClick={onToggleFullscreen}
+          aria-label="Toggle fullscreen"
+          title="Toggle Fullscreen"
+          className="w-[44px] h-[44px] text-[#334155] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 flex items-center justify-center transition-colors cursor-pointer"
+        >
           <Maximize2 size={17} />
         </button>
         {showDisplayPanel && (
@@ -93,14 +102,6 @@ export const MapControls: React.FC<MapControlsProps> = ({
               }`}
             >
               <Box size={17} />
-            </button>
-            <button
-              type="button"
-              onClick={onToggleFullscreen}
-              title="Toggle Fullscreen"
-              className="w-[44px] h-[44px] text-[#334155] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 flex items-center justify-center transition-colors cursor-pointer"
-            >
-              <RotateCcw size={17} />
             </button>
           </>
         )}

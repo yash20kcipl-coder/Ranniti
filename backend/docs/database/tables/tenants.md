@@ -20,6 +20,7 @@ Dedicated standalone entity table representing tenant organizations, their prima
 | `tenant_db_name` | `VARCHAR(150)` | No | *None* | Dedicated PostgreSQL tenant database name (e.g. `ranniti_tenant_mumbai_3421`) |
 | `pc_ids` | `UUID[]` | No | `'{}'` | Array of assigned Parliamentary Constituency UUIDs |
 | `ac_ids` | `UUID[]` | No | `'{}'` | Array of assigned Assembly Constituency UUIDs |
+| `party_ids` | `UUID[]` | No | `'{}'` | Array of assigned Political Party UUIDs (empty = unrestricted/all) |
 | `tenant_role_id` | `UUID` | Yes | `NULL` | Foreign key referencing `tenant_roles(id)` (ON DELETE SET NULL) |
 | `status` | `VARCHAR(30)` | No | `'pending'` | Lifecycle status check: `pending`, `provisioning`, `active`, `failed`, `suspended` |
 | `provisioning_progress` | `INT` | No | `0` | Provisioning progress percentage (0 to 100) |

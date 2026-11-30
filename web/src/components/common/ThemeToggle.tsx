@@ -23,7 +23,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
   };
 
   const iconSizes = {
-    sm: 16,
+    sm: 14,
     md: 18,
     lg: 20,
   };
@@ -33,10 +33,10 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
       type="button"
       onClick={toggleTheme}
       className={`relative inline-flex items-center gap-2 rounded-xl transition-all duration-300 cursor-pointer select-none
-        border border-slate-200 dark:border-slate-800
+        border-[0.5px] border-slate-200 dark:border-slate-800
         bg-white/80 dark:bg-slate-900/80 hover:bg-slate-100 dark:hover:bg-slate-800/80
         text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white
-        shadow-sm hover:shadow-md
+        shadow-xs hover:shadow-md
         focus:outline-none focus:ring-2 focus:ring-indigo-500/50
         ${sizeClasses[size]} ${className}`}
       aria-label={`Switch to ${isDark ? 'light' : 'dark'} mode`}

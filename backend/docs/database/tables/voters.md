@@ -99,4 +99,6 @@ Primary database entity for storing voter information across electoral constitue
 | `idx_voters_guardian_name` | `B-Tree` | `guardian_name` | Fast guardian name lookup |
 | `idx_voters_clean_mobile_10` | `B-Tree` | `RIGHT(REGEXP_REPLACE(mobile_no, '\D', '', 'g'), 10)` | Ultra-fast functional index for matching 10-digit Indian mobile contacts |
 | `idx_voters_booth_clean_mobile_10` | `B-Tree` | `(booth_id, RIGHT(REGEXP_REPLACE(mobile_no, '\D', '', 'g'), 10))` | Scoped functional index for booth-level phone contact sync |
+| `idx_voters_alive_ac_party` | `B-Tree (Partial)` | `(ac_id, party_id) WHERE is_dead IS NOT TRUE` | Index-only scan for AC-level map analytics & party breakdown |
+| `idx_voters_alive_pc_party` | `B-Tree (Partial)` | `(pc_id, party_id) WHERE is_dead IS NOT TRUE` | Index-only scan for PC-level map analytics & party breakdown |
 

@@ -472,22 +472,22 @@ export const TenantsPage: React.FC = () => {
               extra={
                 <>
                   <TableActionButton
-                    variant="custom"
-                    onClick={() => handleDirectLogin(t)}
                     icon={LogIn}
-                    title={isActive ? 'Direct Login as Tenant' : 'Tenant is not active'}
+                    variant="custom"
                     disabled={!isActive}
-                    className="bg-indigo-50/90 text-indigo-600 border border-indigo-200/90 hover:bg-indigo-600 hover:text-white dark:bg-slate-800 dark:text-indigo-400 dark:border-slate-700 dark:hover:bg-indigo-500/80 dark:hover:text-white"
+                    onClick={() => handleDirectLogin(t)}
+                    title={isActive ? 'Direct Login as Tenant' : 'Tenant is not active'}
+                    className="bg-indigo-50/90 text-indigo-600 border-indigo-200/90 hover:bg-indigo-600 hover:border-indigo-600 hover:text-white dark:bg-slate-800 dark:text-indigo-400 dark:border-slate-700 dark:hover:bg-indigo-600 dark:hover:border-indigo-600 dark:hover:text-white"
                   />
                   <TableActionButton
+                    icon={Power}
                     variant="custom"
                     onClick={() => handleToggleStatus(t)}
-                    icon={Power}
                     title={isActive ? 'Suspend Tenant' : 'Activate Tenant'}
                     className={
                       isActive
-                        ? 'bg-amber-50/90 text-amber-600 border border-amber-200/90 hover:bg-amber-600 hover:text-white dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700 dark:hover:bg-amber-500/80 dark:hover:text-white'
-                        : 'bg-emerald-50/90 text-emerald-600 border border-emerald-200/90 hover:bg-emerald-600 hover:text-white dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700 dark:hover:bg-emerald-500/80 dark:hover:text-white'
+                        ? 'bg-amber-50/90 text-amber-600 border-amber-200/90 hover:bg-amber-600 hover:border-amber-600 hover:text-white dark:bg-slate-800 dark:text-amber-400 dark:border-slate-700 dark:hover:bg-amber-600 dark:hover:border-amber-600 dark:hover:text-white'
+                        : 'bg-emerald-50/90 text-emerald-600 border-emerald-200/90 hover:bg-emerald-600 hover:border-emerald-600 hover:text-white dark:bg-slate-800 dark:text-emerald-400 dark:border-slate-700 dark:hover:bg-emerald-600 dark:hover:border-emerald-600 dark:hover:text-white'
                     }
                   />
                 </>

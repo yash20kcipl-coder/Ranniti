@@ -5,8 +5,6 @@ import {
   Database,
   ArrowLeft,
   Edit,
-  Trash2,
-  Power,
   ShieldCheck,
   Clock,
   CheckCircle2,
@@ -32,11 +30,10 @@ import {
   Activity,
   CalendarCheck,
   Calendar,
-  LogIn,
+  Flag,
 } from 'lucide-react';
 import {
   fetchTenantById,
-  updateTenantStatus,
   deleteTenantUser,
   fetchTenantProvisioningStatus,
   fetchTenantDbSyncStatus,
@@ -47,9 +44,10 @@ import {
   type TenantDbSyncStatus,
 } from '@/redux/actions/tenant';
 import toast from 'react-hot-toast';
-import { SafeImage } from '@/components/common/SafeImage';
-import { PageHeader } from '@/components/common/PageHeader';
 import { formatPhoneNumber } from '@/utils/phoneUtils';
+import { SafeImage } from '@/components/common/SafeImage';
+import { FormInput } from '@/components/common/FormInput';
+import { PageHeader } from '@/components/common/PageHeader';
 import React, { useState, useCallback, useMemo } from 'react';
 import { useAppDispatch, useAppSelector } from '@/redux/hooks';
 import { useNavigate, useParams, Link } from 'react-router-dom';
@@ -117,6 +115,7 @@ export const TenantDetailPage: React.FC = () => {
 
   const pcs = useAppSelector((state) => (state.master as any)?.pcs || []);
   const acs = useAppSelector((state) => (state.master as any)?.acs || []);
+  const parties = useAppSelector((state) => (state.master as any)?.parties || []);
 
   const [tenant, setTenant] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
@@ -159,6 +158,7 @@ export const TenantDetailPage: React.FC = () => {
 
   // UI state for search & copy feedback
   const [constituencySearch, setConstituencySearch] = useState('');
+  const [partySearch, setPartySearch] = useState('');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const handleCopy = (text: string, key: string, label: string) => {
@@ -261,6 +261,9 @@ export const TenantDetailPage: React.FC = () => {
       if (!acs.length) {
         dispatch(fetchMasterCategoryData('acs', '/masters/acs', false));
       }
+      if (!parties.length) {
+        dispatch(fetchMasterCategoryData('parties', '/masters/parties', false));
+      }
 
       if (id) {
         setLoading(true);
@@ -323,19 +326,6 @@ export const TenantDetailPage: React.FC = () => {
       return `${pcNoStr}${found.pcName || found.name}`;
     }
     return `PC #${pcId.substring(0, 8)}`;
-  };
-
-  const handleStatusToggle = async () => {
-    if (!tenant) return;
-    const currentStatus = tenant.status || tenant.accountStatus;
-    const newStatus = currentStatus === 'active' ? 'suspended' : 'active';
-    try {
-      await dispatch(updateTenantStatus(tenant.id, newStatus));
-      setTenant((prev: any) => ({ ...prev, status: newStatus, accountStatus: newStatus }));
-      toast.success(`Tenant account set to ${newStatus}`);
-    } catch {
-      toast.error('Failed to update tenant status');
-    }
   };
 
   const handleDeleteConfirm = async () => {
@@ -517,46 +507,6 @@ export const TenantDetailPage: React.FC = () => {
               <ArrowLeft size={15} />
               <span>Back</span>
             </Link>
-
-            <button
-              type="button"
-              onClick={() => setIsLoginModalOpen(true)}
-              disabled={!isActive}
-              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs shadow-md shadow-indigo-600/30 transition-all flex items-center gap-1.5 cursor-pointer"
-              title={isActive ? 'Direct Login to Tenant Workspace' : 'Tenant is not active'}
-            >
-              <LogIn size={14} />
-              <span>Direct Login</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleStatusToggle}
-              className={`px-3.5 py-2.5 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition-all cursor-pointer shadow-sm ${isActive
-                ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20 hover:bg-amber-500/20'
-                : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 hover:bg-emerald-500/20'
-                }`}
-            >
-              <Power size={14} />
-              <span>{isActive ? 'Suspend Tenant' : 'Activate Tenant'}</span>
-            </button>
-
-            <Link
-              to={`/dashboard/tenants/${tenant.id}/edit`}
-              className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md shadow-indigo-600/30 transition-all flex items-center gap-1.5 cursor-pointer"
-            >
-              <Edit size={14} />
-              <span>Edit Account</span>
-            </Link>
-
-            <button
-              type="button"
-              onClick={() => setIsDeleteModalOpen(true)}
-              className="px-3.5 py-2.5 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 hover:bg-rose-500/20 font-bold text-xs transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
-            >
-              <Trash2 size={14} />
-              <span>Delete</span>
-            </button>
           </div>
         }
       />
@@ -1492,8 +1442,8 @@ export const TenantDetailPage: React.FC = () => {
                       </div>
                       <span
                         className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${elec.status === 'ACTIVE'
-                            ? 'bg-emerald-500/10 text-emerald-500'
-                            : 'bg-blue-500/10 text-blue-500'
+                          ? 'bg-emerald-500/10 text-emerald-500'
+                          : 'bg-blue-500/10 text-blue-500'
                           }`}
                       >
                         {elec.status}
@@ -1510,6 +1460,95 @@ export const TenantDetailPage: React.FC = () => {
                 </p>
                 <p className="text-[11px] text-slate-400 mt-1">
                   Assign an election via the edit button or from the Super Admin Election Master.
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* Assigned Political Parties Card */}
+          <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-7 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4 flex-wrap gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center text-white shadow-lg shadow-amber-500/20">
+                  <Flag className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-black text-slate-900 dark:text-white text-base tracking-tight">
+                    Assigned Political Parties ({Array.isArray((tenant as any).partyIds) ? (tenant as any).partyIds.length : 0})
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {Array.isArray((tenant as any).partyIds) && (tenant as any).partyIds.length > 0
+                      ? 'Tenant users can only view and tag these assigned parties'
+                      : 'Unrestricted — all master political parties are available to this tenant'}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => navigate(`/dashboard/tenants/${tenant.id}/edit`)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 border border-indigo-200 dark:border-indigo-800 transition-colors cursor-pointer"
+              >
+                <Edit size={12} />
+                <span>Modify Parties</span>
+              </button>
+            </div>
+
+            {Array.isArray((tenant as any).partyIds) && (tenant as any).partyIds.length > 0 ? (
+              <div className="space-y-3">
+                {(tenant as any).partyIds.length > 6 && (
+                  <div className="max-w-xs">
+                    <FormInput
+                      type="text"
+                      placeholder="Filter assigned parties..."
+                      value={partySearch}
+                      onChange={(e) => setPartySearch(e.target.value)}
+                      icon={<Search className="w-3.5 h-3.5 text-slate-400" />}
+                    />
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5 max-h-64 overflow-y-auto pr-1">
+                  {((tenant as any).partyIds as string[])
+                    .filter((pid) => {
+                      const q = partySearch.trim().toLowerCase();
+                      if (!q) return true;
+                      const party = parties.find((p: any) => p.id === pid);
+                      return (
+                        String(party?.name || '').toLowerCase().includes(q) ||
+                        String(party?.abbreviation || '').toLowerCase().includes(q)
+                      );
+                    })
+                    .map((pid) => {
+                      const party = parties.find((p: any) => p.id === pid);
+                      return (
+                        <div
+                          key={pid}
+                          className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-50/90 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/70 text-slate-800 dark:text-slate-200 min-w-0"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              className="w-2.5 h-2.5 rounded-full shrink-0 border border-black/10"
+                              style={{ backgroundColor: party?.color || '#64748b' }}
+                            />
+                            <span className="truncate" title={party?.name || pid}>
+                              {party?.name || pid}
+                            </span>
+                          </div>
+                          {party?.abbreviation && (
+                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300 shrink-0">
+                              {party.abbreviation}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                </div>
+              </div>
+            ) : (
+              <div className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-dashed border-slate-200 dark:border-slate-800 text-center">
+                <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                  All Master Political Parties are currently available to this tenant.
                 </p>
               </div>
             )}

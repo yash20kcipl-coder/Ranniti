@@ -227,6 +227,32 @@ export class MasterBroadcastSync {
   }
 
   /**
+   * Resolves active tenant DB names eligible to receive a specific party record.
+   * Tenants with an empty party_ids array receive all parties (legacy unrestricted),
+   * while tenants with explicit party_ids only receive parties in their list.
+   */
+  private static async getActiveTenantDbNamesForParty(partyId?: string): Promise<string[]> {
+    try {
+      const sql = partyId
+        ? `SELECT tenant_db_name AS db_name
+           FROM tenants
+           WHERE status IN ('ready', 'active')
+             AND tenant_db_name IS NOT NULL
+             AND (COALESCE(array_length(party_ids, 1), 0) = 0 OR $1::uuid = ANY(party_ids))`
+        : `SELECT tenant_db_name AS db_name
+           FROM tenants
+           WHERE status IN ('ready', 'active')
+             AND tenant_db_name IS NOT NULL
+             AND COALESCE(array_length(party_ids, 1), 0) = 0`;
+      const res = await masterQuery(sql, partyId ? [partyId] : []);
+      return (res.rows || []).map((r: any) => r.db_name).filter(Boolean);
+    } catch (err) {
+      logger.error('[BroadcastSync] Failed to resolve party-scoped active tenant DBs:', err);
+      return [];
+    }
+  }
+
+  /**
    * Broadcasts an updated or newly inserted master lookup record to all active tenant databases
    */
   static async broadcastToAllTenants(
@@ -235,7 +261,10 @@ export class MasterBroadcastSync {
     primaryKeyField = 'id'
   ): Promise<void> {
     try {
-      const tenantDbNames = await this.getActiveTenantDbNames();
+      const tenantDbNames = tableName === 'parties'
+        ? await this.getActiveTenantDbNamesForParty(recordData?.id)
+        : await this.getActiveTenantDbNames();
+      if (tenantDbNames.length === 0) return;
       const normalized = await this.normalizeRecordForTable(tableName, recordData);
       await this.broadcastSingleToPools(tenantDbNames, tableName, normalized, primaryKeyField);
     } catch (err) {
@@ -252,6 +281,26 @@ export class MasterBroadcastSync {
     primaryKeyField = 'id'
   ): Promise<void> {
     try {
+      if (tableName === 'parties') {
+        // Scope batch party broadcast per-tenant based on each tenant's party_ids
+        const tenantsRes = await masterQuery(
+          `SELECT tenant_db_name AS db_name, party_ids AS "partyIds"
+           FROM tenants
+           WHERE status IN ('ready', 'active') AND tenant_db_name IS NOT NULL`
+        );
+        const normalizedList = await Promise.all(records.map(r => this.normalizeRecordForTable(tableName, r)));
+        for (const t of tenantsRes.rows || []) {
+          const allowed: string[] = Array.isArray(t.partyIds) ? t.partyIds : [];
+          const filtered = allowed.length === 0
+            ? normalizedList
+            : normalizedList.filter((rec) => rec.id && allowed.includes(rec.id));
+          if (filtered.length > 0) {
+            await this.broadcastBatchToPools([t.db_name], tableName, filtered, primaryKeyField);
+          }
+        }
+        return;
+      }
+
       const tenantDbNames = await this.getActiveTenantDbNames();
       const normalizedList = await Promise.all(records.map(r => this.normalizeRecordForTable(tableName, r)));
       await this.broadcastBatchToPools(tenantDbNames, tableName, normalizedList, primaryKeyField);

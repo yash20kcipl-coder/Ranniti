@@ -4,18 +4,18 @@ import * as XLSX from 'xlsx';
 import ExcelJS from 'exceljs';
 import { normalizeRelation } from '../utils/relationNormalizer';
 
-const sourceFile = path.resolve(__dirname, '../../../101finalomb.xlsx');
+const sourceFile = path.resolve(__dirname, '../../../xlsx/101finalomb (1).xlsx');
 const targetFile = path.resolve(__dirname, '../../../xlsx/voters_10k_test_other_pc_ac.xlsx');
 const TARGET_COUNT = 10000;
 
 // Configurable target PC & AC for multi-constituency testing
-const TARGET_PC = 'Rajkot';
-const TARGET_AC = 'Rajkot AC 1';
-const TARGET_DISTRICT = 'Rajkot';
+const TARGET_PC = 'Test PC';
+const TARGET_AC = 'Test AC';
+const TARGET_DISTRICT = 'Test District';
 const TARGET_STATE = 'Gujarat';
-const TARGET_TALUKA = 'Rajkot';
-const TARGET_VILLAGE = 'Rajkot';
-const EPIC_PREFIX = 'TEST_RJK_';
+const TARGET_TALUKA = 'Test Taluka';
+const TARGET_VILLAGE = 'Test Village';
+const EPIC_PREFIX = 'TEST_AC_';
 
 const gujToAsciiDigits = (str: any): string => {
   if (!str) return '';
@@ -165,28 +165,39 @@ export const generate10kOtherPcAcVoters = async (): Promise<void> => {
 
   for (let i = 0; i < rawRows.length && exportedCount < TARGET_COUNT; i++) {
     const r = rawRows[i];
-    const rawEpic = String(r.EPIC_NO || r.epic_no || '').trim().toUpperCase();
+    const rawEpic = String(r.EPIC_NO || r.epic_no || r.epicNo || '').trim().toUpperCase();
     if (!rawEpic) continue;
 
     // Distinct test prefix for easy tracking & single-query deletion
     const epicNo = `${EPIC_PREFIX}${rawEpic}`;
 
-    const { firstName, middleName, surname } = parseName(r.Name, r['Father Name']);
+    const localFullName = r.Name || r.epicName || '';
+    const localGuardian = r['Father Name'] || r.Father_Name || r.Guardian_Name || r['Guardian Name'] || '';
+    const { firstName, middleName, surname } = parseName(localFullName, localGuardian);
+
+    const engFullName = r.epicNameL1 || '';
+    const engGuardian = r['Father NameL1'] || '';
+    const {
+      firstName: engFirstName,
+      middleName: engMiddleName,
+      surname: engSurname,
+    } = engFullName ? parseName(engFullName, engGuardian) : { firstName: '', middleName: '', surname: '' };
+
     const relation = normalizeRelation(r.Relation || r.relation) || 'Father';
-    const guardianName = cleanText(r['Father Name'] || r.Father_Name || r.Guardian_Name || r['Guardian Name'] || '');
-    const gender = parseGender(r.sex, r.Name);
-    const age = parseAge(r.age);
+    const guardianName = cleanText(localGuardian || engGuardian);
+    const gender = parseGender(r.sex || r.Gender, localFullName);
+    const age = parseAge(r.age ?? r.Age);
     const dob = age ? `${2026 - Number(age)}-01-01` : '';
 
     const rawMobile = r.MOBILE_NO !== undefined && r.MOBILE_NO !== null ? String(r.MOBILE_NO).trim() : '';
     const cleanMobile = rawMobile ? gujToAsciiDigits(rawMobile).replace(/\D/g, '') : '';
     const mobileNo = cleanMobile.length === 10 ? cleanMobile : cleanMobile.length > 10 ? cleanMobile.slice(-10) : '';
 
-    const houseNo = cleanHouseNo(r.makan);
-    const serialNo = exportedCount + 1;
+    const houseNo = cleanHouseNo(r.makan ?? r.houseNo);
+    const serialNo = r.PartSerialNo !== undefined && !isNaN(Number(r.PartSerialNo)) ? Number(r.PartSerialNo) : exportedCount + 1;
     const sectionNo = r.Anubhag_number !== undefined && !isNaN(Number(r.Anubhag_number)) ? Number(r.Anubhag_number) : 1;
-    // Map to booths 1 through 10 in the target AC
-    const boothNo = (exportedCount % 10) + 1;
+    // Preserve partNo so household members stay in the same booth for family mapping
+    const boothNo = r.partNo !== undefined && !isNaN(Number(r.partNo)) ? Number(r.partNo) : ((exportedCount % 10) + 1);
     const boothName = `Booth #${boothNo} - ${TARGET_AC}`;
 
     const voterAddress = cleanText(r.Anubhag_name) || `${TARGET_VILLAGE}, ${TARGET_TALUKA}`;
@@ -194,9 +205,9 @@ export const generate10kOtherPcAcVoters = async (): Promise<void> => {
 
     const rowData = [
       epicNo,
-      '', // First Name (Eng)
-      '', // Middle Name (Eng)
-      '', // Surname (Eng)
+      engFirstName,
+      engMiddleName,
+      engSurname,
       firstName,
       middleName,
       surname,

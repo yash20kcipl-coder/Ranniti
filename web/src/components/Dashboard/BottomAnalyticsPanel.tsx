@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
 import {
   ChevronUp,
   ChevronDown,
   BarChart2,
 } from 'lucide-react';
+import React, { useState } from 'react';
 import { PartyChart } from '../Charts/PartyChart';
 import { TurnoutChart } from '../Charts/TurnoutChart';
 import { VoteShareChart } from '../Charts/VoteShareChart';
@@ -46,31 +46,28 @@ export const BottomAnalyticsPanel: React.FC<BottomAnalyticsPanelProps> = ({
             <div className="flex items-center gap-1 bg-white dark:bg-slate-900 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-bold">
               <button
                 onClick={() => setActiveTab('party')}
-                className={`px-2.5 py-1 rounded-md transition-all cursor-pointer ${
-                  activeTab === 'party'
+                className={`px-2.5 py-1 rounded-md transition-all cursor-pointer ${activeTab === 'party'
                     ? 'bg-indigo-600 text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
-                }`}
+                  }`}
               >
                 Party &amp; Seat Distribution
               </button>
               <button
                 onClick={() => setActiveTab('turnout')}
-                className={`px-2.5 py-1 rounded-md transition-all cursor-pointer ${
-                  activeTab === 'turnout'
+                className={`px-2.5 py-1 rounded-md transition-all cursor-pointer ${activeTab === 'turnout'
                     ? 'bg-indigo-600 text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
-                }`}
+                  }`}
               >
                 Voter Turnout Trends
               </button>
               <button
                 onClick={() => setActiveTab('historical')}
-                className={`px-2.5 py-1 rounded-md transition-all cursor-pointer ${
-                  activeTab === 'historical'
+                className={`px-2.5 py-1 rounded-md transition-all cursor-pointer ${activeTab === 'historical'
                     ? 'bg-indigo-600 text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
-                }`}
+                  }`}
               >
                 Multi-Election Comparison (2014 - 2024)
               </button>

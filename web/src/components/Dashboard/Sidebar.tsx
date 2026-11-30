@@ -1,5 +1,6 @@
-import { Search, X } from 'lucide-react';
+import { Search, X, Award, PieChart, Flame, TrendingUp, Users } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
+import { FormInput } from '@/components/common/FormInput';
 import type { StateMetadata } from '../../services/geoDataService';
 import type { GeoLevel, HeatmapMetric } from '../../types/electionGis.types';
 
@@ -31,13 +32,18 @@ interface SidebarProps {
   className?: string;
 }
 
-const MODE_OPTIONS: Array<{ key: HeatmapMetric; name: string; desc: string }> = [
-  { key: 'winning_party', name: 'Winning party', desc: 'Colour by who won' },
-  { key: 'vote_share', name: 'Party vote share', desc: 'Share of votes for each party' },
-  { key: 'turnout', name: 'Voter turnout', desc: 'Low to high turnout' },
-  { key: 'margin', name: 'Winning margin', desc: 'Close contests vs safe seats' },
-  { key: 'total_votes', name: 'Total votes cast', desc: 'Number of votes polled' },
-];
+const MODE_OPTIONS: Array<{
+  key: HeatmapMetric;
+  name: string;
+  desc: string;
+  Icon: React.ComponentType<{ className?: string }>;
+}> = [
+    { key: 'winning_party', name: 'Leading party', desc: 'Top party by voter support', Icon: Award },
+    { key: 'vote_share', name: 'Party support (%)', desc: 'Share of party-tagged voters', Icon: PieChart },
+    { key: 'turnout', name: 'Voter turnout (%)', desc: 'Percentage of voters who voted', Icon: Flame },
+    { key: 'margin', name: 'Lead margin', desc: 'Gap between top two parties', Icon: TrendingUp },
+    { key: 'total_votes', name: 'Voter count', desc: 'Votes polled or registered voters', Icon: Users },
+  ];
 
 export const Sidebar: React.FC<SidebarProps> = ({
   hasResults,
@@ -61,22 +67,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {
         key: 'state',
         name: 'State level',
-        count: summary ? `${summary.totalStates.toLocaleString('en-IN')} states` : 'States',
+        count: summary ? `${summary.totalStates.toLocaleString('en-IN')} ${summary.totalStates === 1 ? 'state' : 'states'}` : 'States',
       },
       {
         key: 'pc',
         name: 'Parliamentary (PC)',
-        count: summary ? `${summary.totalPcs.toLocaleString('en-IN')} seats` : 'PCs',
+        count: summary ? `${summary.totalPcs.toLocaleString('en-IN')} ${summary.totalPcs === 1 ? 'seat' : 'seats'}` : 'PCs',
       },
       {
         key: 'ac',
         name: 'Assembly (AC)',
-        count: summary ? `${summary.totalAcs.toLocaleString('en-IN')} seats` : 'ACs',
+        count: summary ? `${summary.totalAcs.toLocaleString('en-IN')} ${summary.totalAcs === 1 ? 'seat' : 'seats'}` : 'ACs',
       },
       {
         key: 'booth',
         name: 'Polling booths',
-        count: summary ? `${summary.totalBooths.toLocaleString('en-IN')} booths` : 'Points',
+        count: summary ? `${summary.totalBooths.toLocaleString('en-IN')} ${summary.totalBooths === 1 ? 'booth' : 'booths'}` : 'Points',
       },
     ],
     [summary]
@@ -97,21 +103,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
   return (
     <aside
       aria-label="Map controls"
-      className={`w-[316px] flex-none bg-white dark:bg-slate-900 border-r border-[#E3E8F0] dark:border-slate-800 flex flex-col min-h-0 select-none ${className}`}
+      className={`w-[292px] flex-none bg-white dark:bg-slate-900 border-r border-[#E3E8F0] dark:border-slate-800 flex flex-col min-h-0 select-none ${className}`}
     >
-      <div className="flex-1 min-h-0 overflow-y-auto px-5 pt-5 pb-2 flex flex-col gap-[22px]">
+      <div className="flex-1 min-h-0 overflow-y-auto px-4 pt-4 pb-4 flex flex-col gap-4">
         {/* 1. Find a constituency */}
         <div className="relative">
           <label
             htmlFor="gis-constituency-search"
-            className="block mb-2 text-[13px] font-bold text-[#0F172A] dark:text-slate-100"
+            className="block mb-1.5 text-xs font-bold text-[#0F172A] dark:text-slate-100"
           >
             Find a constituency
           </label>
           <div className="relative">
             <Search
               aria-hidden="true"
-              className="w-4 h-4 text-[#64748B] absolute left-3.5 top-3.5 pointer-events-none"
+              className="w-3.5 h-3.5 text-[#64748B] absolute left-3 top-3 pointer-events-none"
             />
             <input
               id="gis-constituency-search"
@@ -119,7 +125,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               placeholder="Try Betul or Varanasi"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full h-[44px] pl-10 pr-8 border border-[#CBD5E1] dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-[#0F172A] dark:text-white placeholder-[#64748B] text-sm font-medium focus:outline-none focus:border-[#4338CA] focus:ring-2 focus:ring-[#4338CA]/20"
+              className="w-full h-[38px] pl-9 pr-8 border border-[#CBD5E1] dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-[#0F172A] dark:text-white placeholder-[#64748B] text-[13px] font-medium focus:outline-none focus:border-[#4338CA] focus:ring-2 focus:ring-[#4338CA]/20"
             />
             {searchQuery && (
               <button
@@ -159,10 +165,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {/* 2. Map level */}
         <div>
-          <div className="mb-2 text-[13px] font-bold text-[#0F172A] dark:text-slate-100">
+          <div className="mb-1.5 text-xs font-bold text-[#0F172A] dark:text-slate-100">
             Map level
           </div>
-          <div className="flex flex-col gap-0.5">
+          <div className="flex flex-col gap-1">
             {levelOptions.map((l) => {
               const isSelected = level === l.key;
               return (
@@ -171,16 +177,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   type="button"
                   aria-pressed={isSelected}
                   onClick={() => onSelectLevel(l.key)}
-                  className={`flex items-center gap-2.5 w-full min-h-[44px] px-3.5 rounded-xl cursor-pointer transition-colors ${isSelected
-                      ? 'bg-[#EEF2FF] dark:bg-indigo-950/60 text-[#3730A3] dark:text-indigo-200'
-                      : 'bg-transparent text-[#0F172A] dark:text-slate-200 hover:bg-[#F5F7FF] dark:hover:bg-slate-800/60'
+                  className={`flex items-center gap-2 w-full min-h-[38px] px-3 rounded-xl cursor-pointer transition-colors ${isSelected
+                    ? 'bg-[#EEF2FF] dark:bg-indigo-950/60 text-[#3730A3] dark:text-indigo-200'
+                    : 'bg-transparent text-[#0F172A] dark:text-slate-200 hover:bg-[#F5F7FF] dark:hover:bg-slate-800/60'
                     }`}
                 >
-                  <span className="flex-1 text-left text-sm font-semibold">{l.name}</span>
+                  <span className="flex-1 text-left text-[13px] font-semibold">{l.name}</span>
                   <span
-                    className={`tabular-nums text-xs ${isSelected
-                        ? 'text-[#4338CA] dark:text-indigo-300'
-                        : 'text-[#475569] dark:text-slate-400'
+                    className={`tabular-nums text-[11px] ${isSelected
+                      ? 'text-[#4338CA] dark:text-indigo-300'
+                      : 'text-[#475569] dark:text-slate-400'
                       }`}
                   >
                     {l.count}
@@ -193,60 +199,65 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {/* 3. State or UT */}
         <div>
-          <label
-            htmlFor="gis-state-select"
-            className="block mb-2 text-[13px] font-bold text-[#0F172A] dark:text-slate-100"
-          >
-            State or UT
-          </label>
-          <select
-            id="gis-state-select"
+          <FormInput
+            label="State or UT"
+            name="gis-state-select"
+            type="select"
+            size="md"
+            searchable
             value={selectedState || ''}
-            onChange={(e) => onSelectState(e.target.value)}
-            className="w-full h-[44px] px-3.5 border border-[#CBD5E1] dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-[#0F172A] dark:text-white text-sm font-medium focus:outline-none focus:border-[#4338CA] focus:ring-2 focus:ring-[#4338CA]/20 cursor-pointer"
-          >
-            <option value="">
-              {summary ? `All India (${summary.totalStates} states & UTs)` : 'All India'}
-            </option>
-            {states.map((st) => (
-              <option key={st.name} value={st.name}>
-                {st.name}
-              </option>
-            ))}
-          </select>
+            onChange={(e) => onSelectState(String(e.target.value || ''))}
+            options={[
+              {
+                label: summary
+                  ? `All India (${summary.totalStates} ${summary.totalStates === 1 ? 'state' : 'states'})`
+                  : 'All India',
+                value: '',
+              },
+              ...states.map((st) => ({ label: st.name, value: st.name })),
+            ]}
+          />
         </div>
 
         {/* 4. Colour the map by (shown only when an election is selected) */}
         {hasResults && (
           <div>
-            <div className="flex items-baseline justify-between mb-2">
-              <span className="text-[13px] font-bold text-[#0F172A] dark:text-slate-100">
+            <div className="flex items-baseline justify-between mb-1.5">
+              <span className="text-xs font-bold text-[#0F172A] dark:text-slate-100">
                 Colour the map by
               </span>
             </div>
-            <div className="flex flex-col gap-0.5">
-              {MODE_OPTIONS.map((m) => {
-                const isSelected = metric === m.key;
+            <div className="flex flex-col gap-1">
+              {MODE_OPTIONS.map(({ key, name, desc, Icon }) => {
+                const isSelected = metric === key;
                 return (
                   <button
-                    key={m.key}
+                    key={key}
                     type="button"
                     aria-pressed={isSelected}
-                    onClick={() => onSelectMetric(m.key)}
-                    className={`flex items-center w-full min-h-[52px] px-3.5 py-1.5 rounded-xl text-left transition-colors ${isSelected
-                        ? 'cursor-pointer bg-[#EEF2FF] dark:bg-indigo-950/60 text-[#3730A3] dark:text-indigo-200'
-                        : 'cursor-pointer text-[#0F172A] dark:text-slate-200 hover:bg-[#F5F7FF] dark:hover:bg-slate-800/60'
+                    onClick={() => onSelectMetric(key)}
+                    className={`flex items-center gap-2.5 w-full min-h-[44px] px-2.5 py-1.5 rounded-lg border text-left transition-all cursor-pointer ${isSelected
+                      ? 'bg-[#EEF2FF] dark:bg-indigo-950/60 border-[#C7D2FE] dark:border-indigo-800 text-[#3730A3] dark:text-indigo-200 shadow-2xs'
+                      : 'bg-transparent border-transparent text-[#0F172A] dark:text-slate-200 hover:bg-[#F8FAFC] dark:hover:bg-slate-800/60 hover:border-[#E2E8F0] dark:hover:border-slate-700'
                       }`}
                   >
-                    <span className="flex-1">
-                      <span className="block text-sm font-semibold">{m.name}</span>
+                    <span
+                      className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 transition-colors ${isSelected
+                        ? 'bg-[#4338CA] text-white'
+                        : 'bg-[#F1F5F9] dark:bg-slate-800 text-[#64748B] dark:text-slate-400'
+                        }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                    </span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-[13px] font-semibold leading-tight truncate">{name}</span>
                       <span
-                        className={`block text-xs ${isSelected
-                            ? 'text-[#4338CA] dark:text-indigo-300'
-                            : 'text-[#475569] dark:text-slate-400'
+                        className={`block text-[11px] leading-tight mt-0.5 truncate ${isSelected
+                          ? 'text-[#4338CA] dark:text-indigo-300'
+                          : 'text-[#64748B] dark:text-slate-400'
                           }`}
                       >
-                        {m.desc}
+                        {desc}
                       </span>
                     </span>
                   </button>

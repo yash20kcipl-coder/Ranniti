@@ -17,13 +17,15 @@ import { TenantAdminAuthQueries } from '../../queries/auth/tenantAdminAuth.queri
 import { superAdminElectionQueries } from '../../queries/superAdminElection.queries';
 import { ElectionSyncService } from '../../services/superAdmin/electionSync.service';
 import { tenantProvisioningService } from '../../provisioning/services/tenantProvisioning.service';
+import { PartyProvisionService } from '../../provisioning/services/party.provision.service';
+import { CacheService } from '../../services/cache.service';
 
 export class TenantController {
   /**
    * Provision a new tenant account — inserts directly into tenants table.
    */
   provisionTenantUser = asyncHandler(async (req: Request, res: Response): Promise<void> => {
-    const { name, email, mobile, organizationName, pcIds, acIds, tenantRoleId, avatar, electionIds } = req.body;
+    const { name, email, mobile, organizationName, pcIds, acIds, partyIds, tenantRoleId, avatar, electionIds } = req.body;
 
     if (!name || !email || !mobile || !organizationName) {
       throw new ApiError(400, 'Name, email, mobile, and organization name are required');
@@ -72,6 +74,8 @@ export class TenantController {
     const cleanDigits = mobile.replace(/\D/g, '').slice(-4);
     const tenantDbName = `ranniti_tenant_${cleanFirstName}_${cleanDigits}`;
 
+    const resolvedPartyIds: string[] = Array.isArray(partyIds) ? Array.from(new Set(partyIds)) : [];
+
     // Create tenant row directly in tenants table (no admin_users involvement)
     const tenant = await TenantQueries.createTenant({
       name: name.trim(),
@@ -82,6 +86,7 @@ export class TenantController {
       tenantDbName,
       pcIds: resolvedPcIds,
       acIds: resolvedAcIds,
+      partyIds: resolvedPartyIds,
       avatar: avatar || null,
       tenantRoleId: assignedRoleId,
     });
@@ -96,7 +101,7 @@ export class TenantController {
 
     // Trigger background DB creation + schema init + voter copy (non-blocking)
     tenantProvisioningService
-      .provisionTenantDataAsync(tenant.id, tenantDbName, resolvedAcIds, resolvedPcIds)
+      .provisionTenantDataAsync(tenant.id, tenantDbName, resolvedAcIds, resolvedPcIds, resolvedPartyIds)
       .catch((err) => {
         logger.error(`[TenantController] Background provisioning error for tenant '${tenant.id}':`, err);
       });
@@ -175,7 +180,7 @@ export class TenantController {
    */
   updateTenantUser = asyncHandler(async (req: Request, res: Response): Promise<void> => {
     const id = req.params.id as string;
-    const { name, email, mobile, organizationName, pcIds, acIds, tenantRoleId, avatar, electionIds } = req.body;
+    const { name, email, mobile, organizationName, pcIds, acIds, partyIds, tenantRoleId, avatar, electionIds } = req.body;
 
     if (!name || !email || !mobile || !organizationName) {
       throw new ApiError(400, 'Name, email, mobile, and organization name are required');
@@ -239,6 +244,10 @@ export class TenantController {
       }
     }
 
+    const newPartyIds: string[] | undefined = partyIds !== undefined
+      ? (Array.isArray(partyIds) ? Array.from(new Set(partyIds)) : [])
+      : undefined;
+
     const updated = await TenantQueries.updateTenant(id, {
       name: effectiveName,
       email: effectiveEmail,
@@ -246,9 +255,21 @@ export class TenantController {
       organizationName: effectiveOrgName,
       pcIds: newPcIds,
       acIds: newAcIds,
+      partyIds: newPartyIds,
       tenantRoleId: tenantRoleId !== undefined ? tenantRoleId : existing.tenantRoleId,
       avatar: avatar ?? null,
     });
+
+    // Sync assigned political parties into tenant DB immediately if partyIds changed
+    if (newPartyIds !== undefined && existing.tenantDbName) {
+      PartyProvisionService.syncForTenant(id, newPartyIds)
+        .then(async () => {
+          await CacheService.invalidatePattern(`ranniti:tenant:${existing.tenantDbName}:parties*`);
+        })
+        .catch((err) => {
+          logger.error(`[TenantController] Failed to sync parties for tenant '${id}':`, err);
+        });
+    }
 
     // Handle Election Assignment Sync
     if (electionIds !== undefined && Array.isArray(electionIds)) {

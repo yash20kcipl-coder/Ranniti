@@ -14,6 +14,7 @@ const TENANT_SELECT = `
   t.tenant_db_name        AS "tenantDbName",
   t.pc_ids                AS "pcIds",
   t.ac_ids                AS "acIds",
+  t.party_ids             AS "partyIds",
   t.tenant_role_id        AS "tenantRoleId",
   tr.role_name            AS "tenantRoleName",
   t.status,
@@ -42,6 +43,7 @@ export class TenantQueries {
     tenantDbName: string;
     pcIds: string[];
     acIds: string[];
+    partyIds?: string[];
     avatar?: string | null;
     tenantRoleId?: string | null;
   }): Promise<Tenant> {
@@ -55,8 +57,8 @@ export class TenantQueries {
 
     const res = await query(
       `INSERT INTO tenants
-         (name, email, password_hash, mobile, avatar, organization_name, tenant_db_name, pc_ids, ac_ids, tenant_role_id, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'pending')
+         (name, email, password_hash, mobile, avatar, organization_name, tenant_db_name, pc_ids, ac_ids, party_ids, tenant_role_id, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'pending')
        RETURNING id`,
       [
         data.name,
@@ -68,6 +70,7 @@ export class TenantQueries {
         data.tenantDbName,
         data.pcIds,
         data.acIds,
+        data.partyIds || [],
         resolvedRoleId,
       ]
     );
@@ -206,6 +209,7 @@ export class TenantQueries {
       organizationName?: string;
       pcIds?: string[];
       acIds?: string[];
+      partyIds?: string[];
       tenantRoleId?: string | null;
       avatar?: string | null;
     }
@@ -219,6 +223,7 @@ export class TenantQueries {
     const organizationName = data.organizationName !== undefined ? data.organizationName : existing.organizationName;
     const pcIds = data.pcIds !== undefined ? data.pcIds : (existing.pcIds || []);
     const acIds = data.acIds !== undefined ? data.acIds : (existing.acIds || []);
+    const partyIds = data.partyIds !== undefined ? data.partyIds : (existing.partyIds || []);
 
     let resolvedRoleId: string | null = null;
     if (data.tenantRoleId !== undefined) {
@@ -242,10 +247,11 @@ export class TenantQueries {
            organization_name = $4,
            pc_ids            = $5,
            ac_ids            = $6,
-           tenant_role_id    = $7,
-           avatar            = COALESCE($8, avatar),
+           party_ids         = $7,
+           tenant_role_id    = $8,
+           avatar            = COALESCE($9, avatar),
            updated_at        = NOW()
-       WHERE id = $9`,
+       WHERE id = $10`,
       [
         name,
         email,
@@ -253,6 +259,7 @@ export class TenantQueries {
         organizationName,
         pcIds,
         acIds,
+        partyIds,
         resolvedRoleId,
         data.avatar ?? null,
         tenantId,

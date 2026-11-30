@@ -44,6 +44,15 @@ export interface MapAnalyticsSummary {
   leadingParty: MapPartyBreakdownItem | null;
 }
 
+export interface ConstituencyMetricItem {
+  totalVoters: number;
+  votedCount: number;
+  turnoutPct: number;
+  winningParty: string;
+  voteSharePct: number;
+  marginPct: number;
+}
+
 export interface MapAnalyticsResponse {
   hasResults: boolean;
   election: MapElectionItem | null;
@@ -53,7 +62,11 @@ export interface MapAnalyticsResponse {
   savedConstituencies?: {
     pcNames: string[];
     acNames: string[];
+    acKeys?: string[];
   };
+  pcMetrics?: Record<string, ConstituencyMetricItem>;
+  acMetrics?: Record<string, ConstituencyMetricItem>;
+  parties?: Array<{ name: string; abbreviation: string; color: string }>;
 }
 
 export const fetchMapElectionsAction = (isSuperAdmin: boolean = false) => {

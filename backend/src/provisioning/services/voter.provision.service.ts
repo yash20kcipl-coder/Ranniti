@@ -251,7 +251,13 @@ export class VoterProvisionService {
                 valueTuples.push(`(${rowPlaceholders.join(', ')})`);
               }
 
-              const multiRowSql = `INSERT INTO voters (${colNames}) VALUES ${valueTuples.join(', ')} ON CONFLICT (epic_no) DO NOTHING`;
+              const multiRowSql = `
+                INSERT INTO voters (${colNames})
+                VALUES ${valueTuples.join(', ')}
+                ON CONFLICT (epic_no) DO UPDATE SET
+                  family_id = COALESCE(voters.family_id, EXCLUDED.family_id),
+                  is_family_influencer = (COALESCE(voters.is_family_influencer, FALSE) OR COALESCE(EXCLUDED.is_family_influencer, FALSE))
+              `;
               await client.query(multiRowSql, values);
             }
 
@@ -312,79 +318,7 @@ export class VoterProvisionService {
         }).catch((e) => logger.error('[VoterProvisionService] Progress update error:', e));
       }
 
-      for (const targetAcId of acIds) {
-        let lastInfId: string | null = null;
-        const INF_CHUNK_SIZE = 2500;
-
-        while (true) {
-          const infQuery: string = lastInfId
-            ? `SELECT id, epic_no, family_influencer_id, social_influencer_id 
-               FROM voters 
-               WHERE ac_id = $1::uuid 
-                 AND (family_influencer_id IS NOT NULL OR social_influencer_id IS NOT NULL) 
-                 AND id > $2::uuid 
-               ORDER BY id ASC 
-               LIMIT ${INF_CHUNK_SIZE}`
-            : `SELECT id, epic_no, family_influencer_id, social_influencer_id 
-               FROM voters 
-               WHERE ac_id = $1::uuid 
-                 AND (family_influencer_id IS NOT NULL OR social_influencer_id IS NOT NULL) 
-               ORDER BY id ASC 
-               LIMIT ${INF_CHUNK_SIZE}`;
-
-          const infParams: any[] = lastInfId ? [targetAcId, lastInfId] : [targetAcId];
-          const infRes = await masterClient.query(infQuery, infParams);
-          const infBatch: Record<string, any>[] = infRes.rows;
-          if (!infBatch || infBatch.length === 0) break;
-
-          const SUB_INF = 1000;
-          const client = await tenantPool.connect();
-          try {
-            await client.query('BEGIN');
-            for (let offset = 0; offset < infBatch.length; offset += SUB_INF) {
-              const subInf = infBatch.slice(offset, offset + SUB_INF);
-              const valueTuples: string[] = [];
-              const params: any[] = [];
-              let p = 1;
-              for (const iv of subInf) {
-                valueTuples.push(`($${p++}, $${p++}::uuid, $${p++}::uuid)`);
-                params.push(iv.epic_no, iv.family_influencer_id || null, iv.social_influencer_id || null);
-              }
-
-              await client.query(
-                `UPDATE voters AS v
-               SET family_influencer_id = CASE
-                     WHEN f.id IS NOT NULL THEN vals.fam_id
-                     ELSE NULL
-                   END,
-                   social_influencer_id = CASE
-                     WHEN s.id IS NOT NULL THEN vals.soc_id
-                     ELSE NULL
-                   END
-               FROM (VALUES ${valueTuples.join(', ')}) AS vals(epic_no, fam_id, soc_id)
-               LEFT JOIN voters f ON f.id = vals.fam_id
-               LEFT JOIN voters s ON s.id = vals.soc_id
-               WHERE v.epic_no = vals.epic_no
-                 AND (
-                   (vals.fam_id IS NOT NULL AND f.id IS NOT NULL)
-                   OR
-                   (vals.soc_id IS NOT NULL AND s.id IS NOT NULL)
-                 )`,
-                params
-              );
-            }
-            await client.query('COMMIT');
-          } catch (err) {
-            await client.query('ROLLBACK');
-            throw err;
-          } finally {
-            client.release();
-          }
-
-          lastInfId = infBatch[infBatch.length - 1].id;
-          if (infBatch.length < INF_CHUNK_SIZE) break;
-        }
-      }
+      await VoterProvisionService.restoreInfluencerLinks(masterClient, tenantPool, acIds);
 
       logger.info(`[VoterProvisionService] Finished restoring influencer links.`);
       await syncBoothTotalVotersForAcs(acIds, null, tenantPool);
@@ -392,6 +326,104 @@ export class VoterProvisionService {
     } finally {
       await masterClient.query('RESET statement_timeout').catch(() => { });
       masterClient.release();
+    }
+  }
+
+  /**
+   * Restore self-referential family_influencer_id and social_influencer_id links in a tenant DB
+   * by resolving head/influencer EPIC numbers from Master DB to the tenant DB's own voter IDs.
+   * Matching by epic_no ensures links remain valid even when voters already existed in the
+   * tenant DB with different UUIDs or when heads are inserted in later chunks.
+   */
+  static async restoreInfluencerLinks(
+    masterClient: any,
+    tenantPool: any,
+    acIds: string[]
+  ): Promise<void> {
+    for (const targetAcId of acIds) {
+      let lastInfId: string | null = null;
+      const INF_CHUNK_SIZE = 2500;
+
+      while (true) {
+        const infQuery: string = lastInfId
+          ? `SELECT v.id, v.epic_no, v.family_id,
+                    fi.epic_no AS fam_epic_no,
+                    si.epic_no AS soc_epic_no
+             FROM voters v
+             LEFT JOIN voters fi ON v.family_influencer_id = fi.id
+             LEFT JOIN voters si ON v.social_influencer_id = si.id
+             WHERE v.ac_id = $1::uuid
+               AND (v.family_influencer_id IS NOT NULL OR v.social_influencer_id IS NOT NULL)
+               AND v.id > $2::uuid
+             ORDER BY v.id ASC
+             LIMIT ${INF_CHUNK_SIZE}`
+          : `SELECT v.id, v.epic_no, v.family_id,
+                    fi.epic_no AS fam_epic_no,
+                    si.epic_no AS soc_epic_no
+             FROM voters v
+             LEFT JOIN voters fi ON v.family_influencer_id = fi.id
+             LEFT JOIN voters si ON v.social_influencer_id = si.id
+             WHERE v.ac_id = $1::uuid
+               AND (v.family_influencer_id IS NOT NULL OR v.social_influencer_id IS NOT NULL)
+             ORDER BY v.id ASC
+             LIMIT ${INF_CHUNK_SIZE}`;
+
+        const infParams: any[] = lastInfId ? [targetAcId, lastInfId] : [targetAcId];
+        const infRes = await masterClient.query(infQuery, infParams);
+        const infBatch: Record<string, any>[] = infRes.rows;
+        if (!infBatch || infBatch.length === 0) break;
+
+        const SUB_INF = 1000;
+        const client = await tenantPool.connect();
+        try {
+          await client.query('SET statement_timeout = 300000');
+          await client.query('BEGIN');
+          for (let offset = 0; offset < infBatch.length; offset += SUB_INF) {
+            const subInf = infBatch.slice(offset, offset + SUB_INF);
+            const valueTuples: string[] = [];
+            const params: any[] = [];
+            let p = 1;
+            for (const iv of subInf) {
+              valueTuples.push(`($${p++}::text, $${p++}::text, $${p++}::text, $${p++}::text)`);
+              params.push(iv.epic_no, iv.family_id || null, iv.fam_epic_no || null, iv.soc_epic_no || null);
+            }
+
+            await client.query(
+              `UPDATE voters AS v
+               SET family_influencer_id = CASE
+                     WHEN vals.fam_epic_no IS NOT NULL AND f.id IS NOT NULL AND f.id != v.id THEN f.id
+                     ELSE v.family_influencer_id
+                   END,
+                   social_influencer_id = CASE
+                     WHEN vals.soc_epic_no IS NOT NULL AND s.id IS NOT NULL AND s.id != v.id THEN s.id
+                     ELSE v.social_influencer_id
+                   END,
+                   family_id = COALESCE(v.family_id, vals.family_id),
+                   updated_at = NOW()
+               FROM (VALUES ${valueTuples.join(', ')}) AS vals(epic_no, family_id, fam_epic_no, soc_epic_no)
+               LEFT JOIN voters f ON f.epic_no = vals.fam_epic_no
+               LEFT JOIN voters s ON s.epic_no = vals.soc_epic_no
+               WHERE v.epic_no = vals.epic_no
+                 AND (
+                   (vals.fam_epic_no IS NOT NULL AND f.id IS NOT NULL AND f.id != v.id)
+                   OR
+                   (vals.soc_epic_no IS NOT NULL AND s.id IS NOT NULL AND s.id != v.id)
+                 )`,
+              params
+            );
+          }
+          await client.query('COMMIT');
+        } catch (err) {
+          await client.query('ROLLBACK');
+          throw err;
+        } finally {
+          await client.query('RESET statement_timeout').catch(() => { });
+          client.release();
+        }
+
+        lastInfId = infBatch[infBatch.length - 1].id;
+        if (infBatch.length < INF_CHUNK_SIZE) break;
+      }
     }
   }
 

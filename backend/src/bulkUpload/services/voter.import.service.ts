@@ -1,5 +1,5 @@
 import { logger } from '../../utils/logger';
-import { formatTitleCase } from '../../utils/textUtils';
+import { formatTitleCase, formatPersonName, formatAddressCase, normalizeVoterStatus } from '../../utils/textUtils';
 import { BulkImporter } from '../../utils/bulkImporter';
 import { VoterQueries } from '../../queries/voter.queries';
 import { LookupResolverService } from '../lookupResolver.service';
@@ -205,7 +205,7 @@ export class VoterImportService {
           else if (rawGender.startsWith('F')) gender = 'Female';
           else if (rawGender.startsWith('T') || rawGender.startsWith('O')) gender = 'Other';
 
-          const voterStatus = row['Status'] || row['status'] || row['Voter Status'] || 'active';
+          const voterStatus = normalizeVoterStatus(row['Status'] || row['status'] || row['Voter Status'] || 'Active');
           const voterCategory = row['Category'] || row['category'] || row['Voter Category'] || 'normal';
 
           // Names, phone numbers & identifiers
@@ -287,17 +287,20 @@ export class VoterImportService {
           const serialNo = serialNumRaw !== undefined && serialNumRaw !== null && !isNaN(Number(serialNumRaw)) ? Number(serialNumRaw) : null;
 
           const address = LookupResolverService.extractValue(row, ['Address', 'Full Address', 'address']) || null;
-          const voterAddress = LookupResolverService.extractValue(row, ['Voter Address', 'voterAddress', 'voter_address']) || null;
-          const fullAddress = address || voterAddress || null;
+          const voterAddressRaw = LookupResolverService.extractValue(row, ['Voter Address', 'voterAddress', 'voter_address']) || null;
+          const fullAddressRaw = address || voterAddressRaw || null;
+          const fullAddress = fullAddressRaw ? formatAddressCase(fullAddressRaw) : null;
+          const voterAddress = voterAddressRaw ? formatAddressCase(voterAddressRaw) : null;
+          const cleanHouseNo = houseNumber ? formatAddressCase(houseNumber) : null;
 
-          const cleanEngFirst = engFirstName ? formatTitleCase(engFirstName) : null;
-          const cleanEngMiddle = engMiddleName ? formatTitleCase(engMiddleName) : null;
-          const cleanEngSurname = engSurname ? formatTitleCase(engSurname) : null;
-          const cleanGuardian = relativeName ? formatTitleCase(relativeName) : null;
-          const cleanNameEn = nameEn ? formatTitleCase(nameEn) : [cleanEngFirst, cleanEngMiddle, cleanEngSurname].filter(Boolean).join(' ') || null;
+          const cleanEngFirst = engFirstName ? formatPersonName(engFirstName) : null;
+          const cleanEngMiddle = engMiddleName ? formatPersonName(engMiddleName) : null;
+          const cleanEngSurname = engSurname ? formatPersonName(engSurname) : null;
+          const cleanGuardian = relativeName ? formatPersonName(relativeName) : null;
+          const cleanNameEn = nameEn ? formatPersonName(nameEn) : [cleanEngFirst, cleanEngMiddle, cleanEngSurname].filter(Boolean).join(' ') || null;
 
           votersToInsert.push({
-            epicNo,
+            epicNo: epicNo.trim().toUpperCase(),
             firstName: firstName || null,
             middleName: middleName || null,
             surname: surname || null,
@@ -307,7 +310,7 @@ export class VoterImportService {
             guardianName: cleanGuardian,
             relation: relativeType,
             mobileNo: mobileNumber,
-            houseNo: houseNumber,
+            houseNo: cleanHouseNo,
             sectionNo,
             serialNo,
             fullName: fullName || [firstName, middleName, surname].filter(Boolean).join(' ') || 'Unknown Voter',
@@ -326,12 +329,12 @@ export class VoterImportService {
             taluka: (() => {
               const rawT = LookupResolverService.extractValue(row, ['Taluka', 'taluka', 'Tehsil', 'tehsil']);
               if (rawT && rawT.toLowerCase().trim() === 'gariadhar') return 'Gariyadhar';
-              return rawT || null;
+              return rawT ? formatTitleCase(rawT) : null;
             })(),
             village: (() => {
               const rawV = LookupResolverService.extractValue(row, ['Village', 'village', 'Village Name', 'villageName']);
               if (rawV && rawV.toLowerCase().trim() === 'gariadhar') return 'Gariyadhar';
-              return rawV || null;
+              return rawV ? formatTitleCase(rawV) : null;
             })(),
             boothId,
             acId,
@@ -377,39 +380,47 @@ export class VoterImportService {
         syncTenantTotalVoters(context.tenantDbName).catch(() => { });
       }
       logger.info(`[VoterImportService] Successfully updated total_voters count for affected booths.`);
-
-      // Auto-trigger family mapping in the background post-import (non-blocking)
-      setImmediate(async () => {
-        try {
-          const boothIdList = Array.from(allAffectedBoothIds);
-          logger.info(`[VoterImportService] Background auto-mapping families for ${boothIdList.length} affected booths post-import...`);
-          for (const bId of boothIdList) {
-            try {
-              await FamilyMappingService.autoMapBoothFamilies(context?.tenantDbName || null, { boothId: bId });
-            } catch (mapErr: any) {
-              logger.warn(`[VoterImportService] Post-import family mapping for booth ${bId} encountered error: ${mapErr.message}`);
-            }
-          }
-          logger.info(`[VoterImportService] Successfully completed background family mapping for ${boothIdList.length} booths.`);
-        } catch (familyErr: any) {
-          logger.error(`[VoterImportService] Post-import background family mapping error:`, familyErr);
-        }
-      });
     } else if (context?.tenantDbName) {
       await invalidateTenantDashboardCache(context.tenantDbName);
       syncTenantTotalVoters(context.tenantDbName).catch(() => { });
     }
 
-    // Auto-enqueue voter sync to assigned tenants if this was a Master DB import
-    if (!context?.tenantDbName && allAffectedAcIds.size > 0 && result.insertedCount > 0) {
-      const acIdList = Array.from(allAffectedAcIds);
-      logger.info(`[VoterImportService] Auto-enqueuing voter sync to assigned tenants for ${acIdList.length} ACs...`);
-      const { MasterVoterSyncQueueService } = await import('../../services/sync/masterVoterSyncQueue.service');
-      MasterVoterSyncQueueService.enqueueVoterSyncForAcs({
-        acIds: acIdList,
-        source: 'bulk_import',
-      }).catch((syncErr) => {
-        logger.error('[VoterImportService] Error auto-enqueuing voter sync:', syncErr);
+    const shouldRunFamilyMapping = allAffectedBoothIds.size > 0;
+    const shouldSyncToTenants = !context?.tenantDbName && allAffectedAcIds.size > 0 && result.insertedCount > 0;
+
+    if (shouldRunFamilyMapping || shouldSyncToTenants) {
+      // Run family auto-mapping FIRST, then enqueue tenant sync so synced voters always carry family links
+      setImmediate(async () => {
+        if (shouldRunFamilyMapping) {
+          try {
+            const boothIdList = Array.from(allAffectedBoothIds);
+            logger.info(`[VoterImportService] Background auto-mapping families for ${boothIdList.length} affected booths post-import...`);
+            for (const bId of boothIdList) {
+              try {
+                await FamilyMappingService.autoMapBoothFamilies(context?.tenantDbName || null, { boothId: bId });
+              } catch (mapErr: any) {
+                logger.warn(`[VoterImportService] Post-import family mapping for booth ${bId} encountered error: ${mapErr.message}`);
+              }
+            }
+            logger.info(`[VoterImportService] Successfully completed background family mapping for ${boothIdList.length} booths.`);
+          } catch (familyErr: any) {
+            logger.error(`[VoterImportService] Post-import background family mapping error:`, familyErr);
+          }
+        }
+
+        if (shouldSyncToTenants) {
+          try {
+            const acIdList = Array.from(allAffectedAcIds);
+            logger.info(`[VoterImportService] Auto-enqueuing voter sync to assigned tenants for ${acIdList.length} ACs...`);
+            const { MasterVoterSyncQueueService } = await import('../../services/sync/masterVoterSyncQueue.service');
+            await MasterVoterSyncQueueService.enqueueVoterSyncForAcs({
+              acIds: acIdList,
+              source: 'bulk_import',
+            });
+          } catch (syncErr) {
+            logger.error('[VoterImportService] Error auto-enqueuing voter sync:', syncErr);
+          }
+        }
       });
     }
 

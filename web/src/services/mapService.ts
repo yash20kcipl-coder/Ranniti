@@ -1,5 +1,7 @@
 import type { HeatmapMetric } from '../types/electionGis.types';
 
+export type PartyColorItem = { name: string; abbreviation: string; color: string };
+
 export class MapService {
   /**
    * Build an offline, tile-free MapLibre GL Style Specification.
@@ -54,37 +56,18 @@ export class MapService {
 
       case 'winning_party':
       case 'leading_party':
+        // Fallback static expression — overridden at runtime by getWinningPartyColorExpression(parties)
         return [
           'match',
-          ['coalesce', ['get', 'winning_party'], 'Others'],
+          ['coalesce', ['get', 'winning_party'], ''],
           'BJP', '#ea580c',
-          'Bharatiya Janata Party', '#ea580c',
           'INC', '#0284c7',
-          'Indian National Congress', '#0284c7',
-          'AITC', '#16a34a',
+          'AAP', '#266BBA',
           'TMC', '#16a34a',
-          'All India Trinamool Congress', '#16a34a',
-          'AAP', '#06b6d4',
-          'Aam Aadmi Party', '#06b6d4',
+          'BSP', '#2563eb',
           'SP', '#ef4444',
-          'Samajwadi Party', '#ef4444',
-          'DMK', '#dc2626',
-          'Dravida Munnetra Kazhagam', '#dc2626',
-          'TDP', '#f59e0b',
-          'Telugu Desam Party', '#f59e0b',
-          'YSRCP', '#2563eb',
-          'YSR Congress Party', '#2563eb',
-          'Shiv Sena', '#f97316',
-          'SHS', '#f97316',
-          'Shiv Sena (UBT)', '#f97316',
-          'NCP', '#7c3aed',
-          'Nationalist Congress Party', '#7c3aed',
-          'BSP', '#3b82f6',
-          'Bahujan Samaj Party', '#3b82f6',
-          'CPI', '#b91c1c',
-          'CPM', '#b91c1c',
-          'Communist Party of India', '#b91c1c',
-          /* Default: gracefully preserve GeoJSON fill_color or soft purple fallback */
+          'DMK', '#e11d48',
+          /* Default */
           ['coalesce', ['get', 'fill_color'], '#8b5cf6'],
         ];
 
@@ -136,6 +119,32 @@ export class MapService {
           100, ['to-color', '#991b1b'],
         ];
     }
+  }
+
+  /**
+   * Build a dynamic MapLibre `match` expression for winning_party coloring,
+   * driven by live party colors fetched from the DB.
+   * Falls back to fill_color or slate-500 for unknown parties.
+   */
+  getWinningPartyColorExpression(parties: PartyColorItem[]): any {
+    const cases: any[] = [];
+    const seen = new Set<string>();
+    for (const p of parties) {
+      if (p.abbreviation && !seen.has(p.abbreviation)) {
+        cases.push(p.abbreviation, p.color);
+        seen.add(p.abbreviation);
+      }
+      if (p.name && !seen.has(p.name)) {
+        cases.push(p.name, p.color);
+        seen.add(p.name);
+      }
+    }
+    return [
+      'match',
+      ['coalesce', ['get', 'winning_party'], ''],
+      ...cases,
+      ['coalesce', ['get', 'fill_color'], '#64748b'],
+    ];
   }
 }
 

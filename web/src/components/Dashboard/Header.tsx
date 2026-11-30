@@ -1,6 +1,7 @@
 import React from 'react';
-import { ChevronRight, MapPin, Landmark, RefreshCw } from 'lucide-react';
+import { FormInput } from '@/components/common/FormInput';
 import type { GeoLevel } from '../../types/electionGis.types';
+import { ChevronRight, MapPin, Landmark, RefreshCw } from 'lucide-react';
 import type { MapElectionItem, MapAnalyticsSummary } from '@/redux/actions/mapGis';
 
 interface HeaderProps {
@@ -69,9 +70,8 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={() => onNavigateLevel('state')}
-            className={`font-semibold hover:text-[#4338CA] transition-colors cursor-pointer truncate ${
-              level === 'state' ? 'text-[#4338CA]' : 'text-[#475569] dark:text-slate-400'
-            }`}
+            className={`font-semibold hover:text-[#4338CA] transition-colors cursor-pointer truncate ${level === 'state' ? 'text-[#4338CA]' : 'text-[#475569] dark:text-slate-400'
+              }`}
           >
             {selectedState}
           </button>
@@ -81,9 +81,8 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigateLevel('pc')}
-                className={`font-semibold hover:text-[#4338CA] transition-colors cursor-pointer truncate ${
-                  level === 'pc' ? 'text-[#4338CA]' : 'text-[#475569] dark:text-slate-400'
-                }`}
+                className={`font-semibold hover:text-[#4338CA] transition-colors cursor-pointer truncate ${level === 'pc' ? 'text-[#4338CA]' : 'text-[#475569] dark:text-slate-400'
+                  }`}
               >
                 PC: {selectedPc}
               </button>
@@ -95,9 +94,8 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigateLevel('ac')}
-                className={`font-semibold hover:text-[#4338CA] transition-colors cursor-pointer truncate ${
-                  level === 'ac' ? 'text-[#4338CA]' : 'text-[#475569] dark:text-slate-400'
-                }`}
+                className={`font-semibold hover:text-[#4338CA] transition-colors cursor-pointer truncate ${level === 'ac' ? 'text-[#4338CA]' : 'text-[#475569] dark:text-slate-400'
+                  }`}
               >
                 AC: {selectedAc}
               </button>
@@ -118,29 +116,31 @@ export const Header: React.FC<HeaderProps> = ({
       <div className="flex-1" />
 
       {/* Right: Real Elections Selector + Refresh */}
-      <div className="flex items-center gap-3 shrink-0">
-        <select
-          aria-label="Election"
-          disabled={loadingElections || elections.length === 0}
-          value={selectedElectionId}
-          onChange={(e) => onElectionChange(e.target.value)}
-          className="w-[220px] h-[44px] px-3.5 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-800 text-[#0F172A] dark:text-white text-sm font-medium focus:outline-none focus:border-[#4338CA] focus:ring-2 focus:ring-[#4338CA]/20 cursor-pointer disabled:bg-[#F1F5F9] dark:disabled:bg-slate-800/60 disabled:text-[#475569] disabled:cursor-not-allowed"
-        >
-          {loadingElections ? (
-            <option value="">Loading elections...</option>
-          ) : elections.length === 0 ? (
-            <option value="">No election added yet</option>
-          ) : (
-            <>
-              <option value="">No election selected</option>
-              {elections.map((el) => (
-                <option key={el.id} value={el.id}>
-                  {el.name} ({el.electionType})
-                </option>
-              ))}
-            </>
-          )}
-        </select>
+      <div className="flex items-center gap-2.5 shrink-0">
+        <div className="w-[280px] sm:w-[280px]">
+          <FormInput
+            name="gis-election-select"
+            type="select"
+            size="md"
+            disabled={loadingElections || elections.length === 0}
+            value={selectedElectionId}
+            placeholder={loadingElections ? 'Loading elections...' : elections.length === 0 ? 'No election added yet' : 'No election selected'}
+            onChange={(e) => onElectionChange(String(e.target.value || ''))}
+            options={
+              loadingElections
+                ? [{ label: 'Loading elections...', value: '' }]
+                : elections.length === 0
+                  ? [{ label: 'No election added yet', value: '' }]
+                  : [
+                    { label: 'No election selected', value: '' },
+                    ...elections.map((el) => ({
+                      label: `${el.name} (${el.electionType})`,
+                      value: el.id,
+                    })),
+                  ]
+            }
+          />
+        </div>
 
         {onRefresh && (
           <button
@@ -148,13 +148,12 @@ export const Header: React.FC<HeaderProps> = ({
             aria-label="Refresh"
             onClick={onRefresh}
             disabled={loadingElections || loadingAnalytics}
-            className="w-[44px] h-[44px] rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-[#F1F5F9] dark:hover:bg-slate-700 flex items-center justify-center cursor-pointer transition-colors disabled:opacity-60"
+            className="w-[36px] h-[36px] rounded-md border-[0.5px] border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-[#F1F5F9] dark:hover:bg-slate-700 flex items-center justify-center cursor-pointer transition-colors disabled:opacity-60"
           >
             <RefreshCw
               aria-hidden="true"
-              className={`w-[18px] h-[18px] text-[#334155] dark:text-slate-300 ${
-                loadingElections || loadingAnalytics ? 'animate-spin' : ''
-              }`}
+              className={`w-3 h-3 text-[#334155] dark:text-slate-300 ${loadingElections || loadingAnalytics ? 'animate-spin' : ''
+                }`}
             />
           </button>
         )}

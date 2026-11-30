@@ -5,10 +5,47 @@ import { MAJOR_PARTIES } from '../../services/electionService';
 
 interface MapLegendProps {
   metric: HeatmapMetric;
+  /** Live party list from DB; when provided, replaces MAJOR_PARTIES for party-coloring metrics */
+  parties?: Array<{ name: string; abbreviation: string; color: string }>;
+  /** Ranked party breakdown (sorted by voterCount DESC) so the legend prioritizes top active parties */
+  partyBreakdown?: Array<{ abbreviation: string; color: string; voterCount?: number }>;
   className?: string;
 }
 
-export const MapLegend: React.FC<MapLegendProps> = ({ metric, className = '' }) => {
+export const MapLegend: React.FC<MapLegendProps> = ({ metric, parties = [], partyBreakdown = [], className = '' }) => {
+  // Build the top 6 party key list: prioritize ranked partyBreakdown, then fill from DB parties, then MAJOR_PARTIES
+  const partyEntries: Array<{ key: string; color: string }> = (() => {
+    const picked: Array<{ key: string; color: string }> = [];
+    const seen = new Set<string>();
+
+    for (const p of partyBreakdown) {
+      if (p.abbreviation && p.color && !seen.has(p.abbreviation)) {
+        picked.push({ key: p.abbreviation, color: p.color });
+        seen.add(p.abbreviation);
+      }
+      if (picked.length >= 6) break;
+    }
+
+    if (picked.length < 6 && parties.length > 0) {
+      for (const p of parties) {
+        if (p.abbreviation && p.color && !seen.has(p.abbreviation)) {
+          picked.push({ key: p.abbreviation, color: p.color });
+          seen.add(p.abbreviation);
+        }
+        if (picked.length >= 6) break;
+      }
+    }
+
+    if (picked.length === 0) {
+      return Object.entries(MAJOR_PARTIES)
+        .filter(([k]) => !['TMC', 'SHS', 'CPM'].includes(k))
+        .slice(0, 6)
+        .map(([key, info]) => ({ key, color: info.color }));
+    }
+
+    return picked;
+  })();
+
   return (
     <div
       className={`bg-white dark:bg-slate-900 border border-[#E3E8F0] dark:border-slate-800 rounded-2xl p-3.5 px-4 shadow-[0_2px_12px_rgba(15,23,42,0.14)] max-w-[340px] select-none ${className}`}
@@ -53,23 +90,19 @@ export const MapLegend: React.FC<MapLegendProps> = ({ metric, className = '' }) 
 
       {(metric === 'winning_party' || metric === 'leading_party') && (
         <div className="space-y-1.5">
-          <div className="text-[11px] font-black text-slate-700 dark:text-slate-300 mb-1 flex items-center justify-between">
+          <div className="text-[11px] font-black text-slate-700 dark:text-slate-300 mb-1.5 flex items-center justify-between gap-4">
             <span className="flex items-center gap-1.5">
               <Award size={14} className="text-amber-500" />
-              <span>{metric === 'winning_party' ? 'Winning Political Party' : 'Leading Party Trend'}</span>
+              <span>Leading Party</span>
             </span>
-            <span className="text-[10px] text-slate-400">ECI Official</span>
           </div>
-          <div className="grid grid-cols-4 gap-1.5 text-[10px] font-bold">
-            {Object.entries(MAJOR_PARTIES)
-              .filter(([k]) => !['TMC', 'SHS', 'CPM'].includes(k))
-              .slice(0, 8)
-              .map(([key, info]) => (
-                <div key={key} className="flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full shrink-0 shadow-2xs" style={{ backgroundColor: info.color }} />
-                  <span className="truncate">{info.abbreviation}</span>
-                </div>
-              ))}
+          <div className="grid grid-cols-3 gap-x-3 gap-y-1.5 text-[10px] font-bold">
+            {partyEntries.map(({ key, color }) => (
+              <div key={key} className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full shrink-0 shadow-2xs" style={{ backgroundColor: color }} />
+                <span className="truncate">{key}</span>
+              </div>
+            ))}
           </div>
         </div>
       )}
