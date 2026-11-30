@@ -22,6 +22,7 @@ interface MapControlsProps {
   onOpacityChange: (newOpacity: number) => void;
   borderStyle: 'white' | 'dark' | 'none';
   onBorderStyleChange: (style: 'white' | 'dark' | 'none') => void;
+  showDisplayPanel?: boolean;
   className?: string;
 }
 
@@ -37,61 +38,76 @@ export const MapControls: React.FC<MapControlsProps> = ({
   onOpacityChange,
   borderStyle,
   onBorderStyleChange,
+  showDisplayPanel = true,
   className = '',
 }) => {
   return (
     <div className={`flex flex-col gap-2 select-none ${className}`}>
       {/* Navigation cluster */}
-      <div className="flex flex-col bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 rounded-xl p-1 shadow-lg divide-y divide-slate-100 dark:divide-slate-800">
+      <div className="flex flex-col bg-white dark:bg-slate-900 rounded-[14px] shadow-[0_2px_12px_rgba(15,23,42,0.14)] overflow-hidden divide-y divide-[#EEF1F6] dark:divide-slate-800">
         <button
+          type="button"
           onClick={onZoomIn}
+          aria-label="Zoom in"
           title="Zoom In (+)"
-          className="p-2 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
+          className="w-[44px] h-[44px] text-[#334155] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 flex items-center justify-center transition-colors cursor-pointer"
         >
-          <Plus size={16} />
+          <Plus size={18} />
         </button>
         <button
+          type="button"
           onClick={onZoomOut}
+          aria-label="Zoom out"
           title="Zoom Out (-)"
-          className="p-2 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
+          className="w-[44px] h-[44px] text-[#334155] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 flex items-center justify-center transition-colors cursor-pointer"
         >
-          <Minus size={16} />
+          <Minus size={18} />
         </button>
         <button
-          onClick={onResetBearing}
-          title="Reset Compass (North)"
-          className="p-2 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
-        >
-          <Compass size={16} />
-        </button>
-        <button
-          onClick={onTogglePitch}
-          title={is3d ? 'Switch to 2D Top View' : 'Switch to 3D Perspective Pitch'}
-          className={`p-2 rounded-lg transition-colors cursor-pointer ${
-            is3d
-              ? 'bg-indigo-600 text-white shadow-xs'
-              : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-          }`}
-        >
-          <Box size={16} />
-        </button>
-        <button
+          type="button"
           onClick={onResetView}
+          aria-label="Reset view"
           title="Reset to All-India View"
-          className="p-2 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
+          className="w-[44px] h-[44px] text-[#334155] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 flex items-center justify-center transition-colors cursor-pointer"
         >
-          <RotateCcw size={16} />
+          <Maximize2 size={17} />
         </button>
-        <button
-          onClick={onToggleFullscreen}
-          title="Toggle Fullscreen"
-          className="p-2 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
-        >
-          <Maximize2 size={16} />
-        </button>
+        {showDisplayPanel && (
+          <>
+            <button
+              type="button"
+              onClick={onResetBearing}
+              title="Reset Compass (North)"
+              className="w-[44px] h-[44px] text-[#334155] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <Compass size={17} />
+            </button>
+            <button
+              type="button"
+              onClick={onTogglePitch}
+              title={is3d ? 'Switch to 2D Top View' : 'Switch to 3D Perspective Pitch'}
+              className={`w-[44px] h-[44px] flex items-center justify-center transition-colors cursor-pointer ${
+                is3d
+                  ? 'bg-[#4338CA] text-white'
+                  : 'text-[#334155] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-slate-800'
+              }`}
+            >
+              <Box size={17} />
+            </button>
+            <button
+              type="button"
+              onClick={onToggleFullscreen}
+              title="Toggle Fullscreen"
+              className="w-[44px] h-[44px] text-[#334155] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <RotateCcw size={17} />
+            </button>
+          </>
+        )}
       </div>
 
       {/* Layer settings popup badge */}
+      {showDisplayPanel && (
       <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 rounded-xl p-2.5 shadow-lg space-y-2 text-xs">
         {/* Opacity control */}
         <div className="flex items-center justify-between gap-2">
@@ -153,6 +169,7 @@ export const MapControls: React.FC<MapControlsProps> = ({
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 };

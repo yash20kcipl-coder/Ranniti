@@ -44,7 +44,7 @@ export interface NavItem {
 export const navItems: NavItem[] = [
   // Overview & Insights
   { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, section: 'overview' },
-  // { path: '/dashboard/map-view', label: 'Constituency Map', icon: Map, section: 'overview' },
+  { path: '/dashboard/map-view', label: 'Constituency Map', icon: Map, section: 'overview' },
 
   // Field & Voters
   { path: '/dashboard/voters', label: 'Voter Directory', icon: Vote, section: 'field' },

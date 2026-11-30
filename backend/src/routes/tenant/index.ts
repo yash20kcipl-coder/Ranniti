@@ -12,6 +12,7 @@ import { tenantVolunteerAnalyticsRoutes } from './volunteerAnalytics.routes';
 import { tenantSurveyScoringRoutes } from './surveyScoring.routes';
 import { tenantBulkRoutes } from './bulk.routes';
 import { tenantReportRoutes } from './report.routes';
+import { tenantMapGisRoutes } from './mapGis.routes';
 
 const router = Router();
 
@@ -31,6 +32,7 @@ router.use('/analytics', tenantVolunteerAnalyticsRoutes);
 router.use('/reports', tenantReportRoutes);
 router.use('/surveys', tenantSurveyScoringRoutes);
 router.use('/bulk-import', tenantBulkRoutes);
+router.use('/map', tenantMapGisRoutes);
 
 // Mount master geography/reference lookup endpoints directly under /tenant/* (e.g., /tenant/castes, /tenant/acs, /tenant/pcs)
 router.use(tenantGeographyRoutes);

@@ -11,7 +11,7 @@ interface MapLegendProps {
 export const MapLegend: React.FC<MapLegendProps> = ({ metric, className = '' }) => {
   return (
     <div
-      className={`bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 rounded-2xl p-3 shadow-xl max-w-sm select-none ${className}`}
+      className={`bg-white dark:bg-slate-900 border border-[#E3E8F0] dark:border-slate-800 rounded-2xl p-3.5 px-4 shadow-[0_2px_12px_rgba(15,23,42,0.14)] max-w-[340px] select-none ${className}`}
     >
       {metric === 'turnout' && (
         <div className="space-y-1.5">

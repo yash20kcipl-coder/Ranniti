@@ -30,6 +30,8 @@ const migrationFiles = [
   'add_booth_number_to_voters.sql',
   'add_survey_field_points_to_campaign_settings.sql',
   'add_ac_social_influencer_flag.sql',
+  'use_single_social_influencer_scope.sql',
+  'drop_target_and_snapshot_from_elections.sql',
 ];
 
 export async function runMasterMigrations(): Promise<void> {

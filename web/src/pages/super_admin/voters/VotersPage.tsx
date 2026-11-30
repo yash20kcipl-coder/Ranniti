@@ -270,7 +270,7 @@ export const SuperAdminVotersPage: React.FC = () => {
       setSearch(''); setStateId(''); setDistrictId(''); setPcId(''); setAcId(''); setBoothId('');
       setGender(''); setVoterType(''); setStatus(''); setIsDead(''); setPartyId(''); setReligionId('');
       setCasteId(''); setAgeGroup(''); setFamilyInfluencerId(''); setSocialInfluencerId('');
-      setIsFamilyInfluencer(''); setIsSocialInfluencer(''); setInfluencerStatus(''); setInfluencerRole('');
+      setIsFamilyInfluencer(''); setSocialInfluencerScope(''); setInfluencerStatus(''); setInfluencerRole('');
       setFamilyInfluencers([]);
       setSocialInfluencers([]);
       dispatch(fetchSuperAdminBoothOptions({ limit: 50 }));

@@ -3,7 +3,7 @@ import { ElectionDashboard } from '@/components/Dashboard/ElectionDashboard';
 
 export const MapPreviewPage: React.FC = () => {
   return (
-    <div className="space-y-4 pb-6">
+    <div className="w-full h-full">
       <ElectionDashboard />
     </div>
   );

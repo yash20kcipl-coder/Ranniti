@@ -14,8 +14,6 @@ export interface Election {
   isActive: boolean;
   isDefault: boolean;
   status: 'UPCOMING' | 'ACTIVE' | 'COMPLETED' | 'ARCHIVED';
-  totalVotersSnapshot: number;
-  targetVotes: number;
   description: string | null;
   createdAt: string;
   updatedAt: string;
@@ -41,8 +39,6 @@ export interface CreateElectionPayload {
   isActive?: boolean;
   isDefault?: boolean;
   status?: string;
-  totalVotersSnapshot?: number;
-  targetVotes?: number;
   description?: string;
 }
 

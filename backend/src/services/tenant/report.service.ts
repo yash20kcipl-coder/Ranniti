@@ -224,8 +224,7 @@ export class TenantReportService {
         const elRes = await TenantPoolManager.query(
           tenantDbName,
           `SELECT id, name, election_code AS "electionCode", election_type AS "electionType",
-                  election_date AS "electionDate", status, is_default AS "isDefault",
-                  total_voters_snapshot AS "totalVotersSnapshot", target_votes AS "targetVotes"
+                  election_date AS "electionDate", status, is_default AS "isDefault"
            FROM elections WHERE id = $1::uuid LIMIT 1`,
           [filters.electionId.trim()]
         );
@@ -236,8 +235,7 @@ export class TenantReportService {
         const defRes = await TenantPoolManager.query(
           tenantDbName,
           `SELECT id, name, election_code AS "electionCode", election_type AS "electionType",
-                  election_date AS "electionDate", status, is_default AS "isDefault",
-                  total_voters_snapshot AS "totalVotersSnapshot", target_votes AS "targetVotes"
+                  election_date AS "electionDate", status, is_default AS "isDefault"
            FROM elections
            ORDER BY is_default DESC, election_date DESC
            LIMIT 1`

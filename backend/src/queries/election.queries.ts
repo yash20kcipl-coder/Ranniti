@@ -16,8 +16,6 @@ export interface ElectionRecord {
   isActive: boolean;
   isDefault: boolean;
   status: 'UPCOMING' | 'ACTIVE' | 'COMPLETED' | 'ARCHIVED';
-  totalVotersSnapshot: number;
-  targetVotes: number;
   description: string | null;
   createdAt: string;
   updatedAt: string;
@@ -47,8 +45,6 @@ const mapElectionRow = (row: any): ElectionRecord => ({
   isActive: Boolean(row.is_active),
   isDefault: Boolean(row.is_default),
   status: row.status || 'UPCOMING',
-  totalVotersSnapshot: parseInt(row.total_voters_snapshot || '0', 10),
-  targetVotes: parseInt(row.target_votes || '0', 10),
   description: row.description || null,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
@@ -165,8 +161,6 @@ export const electionQueries = {
       isActive?: boolean;
       isDefault?: boolean;
       status?: string;
-      totalVotersSnapshot?: number;
-      targetVotes?: number;
       description?: string;
     }
   ): Promise<ElectionRecord> {
@@ -183,11 +177,11 @@ export const electionQueries = {
         INSERT INTO elections (
           name, election_code, election_type, election_date, counting_date,
           state_id, pc_id, ac_id, is_active, is_default, status,
-          total_voters_snapshot, target_votes, description, created_at, updated_at
+          description, created_at, updated_at
         ) VALUES (
           $1, $2, $3, $4, $5,
           $6, $7, $8, $9, $10, $11,
-          $12, $13, $14, NOW(), NOW()
+          $12, NOW(), NOW()
         )
         RETURNING *;
       `;
@@ -203,8 +197,6 @@ export const electionQueries = {
         payload.isActive !== undefined ? payload.isActive : true,
         isDefault,
         payload.status || 'UPCOMING',
-        payload.totalVotersSnapshot || 0,
-        payload.targetVotes || 0,
         payload.description?.trim() || null,
       ];
 
@@ -237,8 +229,6 @@ export const electionQueries = {
       isActive?: boolean;
       isDefault?: boolean;
       status?: string;
-      totalVotersSnapshot?: number;
-      targetVotes?: number;
       description?: string;
     }>
   ): Promise<ElectionRecord | null> {
@@ -264,11 +254,9 @@ export const electionQueries = {
           is_active = COALESCE($9, is_active),
           is_default = COALESCE($10, is_default),
           status = COALESCE($11, status),
-          total_voters_snapshot = COALESCE($12, total_voters_snapshot),
-          target_votes = COALESCE($13, target_votes),
-          description = CASE WHEN $14::text IS NOT NULL THEN $14 ELSE description END,
+          description = CASE WHEN $12::text IS NOT NULL THEN $12 ELSE description END,
           updated_at = NOW()
-        WHERE id = $15
+        WHERE id = $13
         RETURNING *;
       `;
 
@@ -284,8 +272,6 @@ export const electionQueries = {
         payload.isActive ?? null,
         payload.isDefault ?? null,
         payload.status ?? null,
-        payload.totalVotersSnapshot ?? null,
-        payload.targetVotes ?? null,
         payload.description !== undefined ? payload.description?.trim() || null : null,
         id,
       ];

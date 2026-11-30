@@ -69,8 +69,6 @@ export class SuperAdminElectionController {
       acId,
       isActive,
       status,
-      totalVotersSnapshot,
-      targetVotes,
       description,
       tenantIds,
     } = req.body;
@@ -96,8 +94,6 @@ export class SuperAdminElectionController {
         acId,
         isActive,
         status,
-        totalVotersSnapshot,
-        targetVotes,
         description,
         tenantIds: Array.isArray(tenantIds) ? tenantIds : undefined,
       },

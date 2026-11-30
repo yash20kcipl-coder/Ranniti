@@ -1,6 +1,6 @@
 # `elections` Table Specification
 
-Election master entity storing multi-tier elections (Assembly, Parliamentary, Municipal, Panchayat) with active/default campaign toggles, polling and counting dates, voter snapshots, and status tracking.
+Election master entity storing multi-tier elections (Assembly, Parliamentary, Municipal, Panchayat) with active/default campaign toggles, polling and counting dates, and status tracking.
 
 ---
 
@@ -20,8 +20,6 @@ Election master entity storing multi-tier elections (Assembly, Parliamentary, Mu
 | `is_active` | `BOOLEAN` | No | `true` | Active campaign flag |
 | `is_default` | `BOOLEAN` | No | `false` | Default active election for voter turnout and live dashboard |
 | `status` | `VARCHAR(20)` | No | `'UPCOMING'` | Status constraint: `UPCOMING`, `ACTIVE`, `COMPLETED`, `ARCHIVED` |
-| `total_voters_snapshot` | `INT` | Yes | `0` | Snapshot of registered electorate count |
-| `target_votes` | `INT` | Yes | `0` | Campaign winning target votes |
 | `description` | `TEXT` | Yes | `NULL` | Detailed notes or manifesto objectives |
 | `created_at` | `TIMESTAMPTZ` | No | `NOW()` | Creation timestamp |
 | `updated_at` | `TIMESTAMPTZ` | No | `NOW()` | Update timestamp |

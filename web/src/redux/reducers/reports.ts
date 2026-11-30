@@ -46,8 +46,6 @@ export interface VotingReportElection {
   electionDate: string;
   status: string;
   isDefault: boolean;
-  totalVotersSnapshot: number;
-  targetVotes: number;
 }
 
 export interface VotingReportSummary {

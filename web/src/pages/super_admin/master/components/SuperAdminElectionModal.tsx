@@ -45,8 +45,6 @@ export const SuperAdminElectionModal: React.FC<SuperAdminElectionModalProps> = (
     acId: '',
     status: 'UPCOMING',
     isActive: true,
-    totalVotersSnapshot: 0,
-    targetVotes: 0,
     description: '',
     tenantIds: [] as string[],
   });
@@ -73,8 +71,6 @@ export const SuperAdminElectionModal: React.FC<SuperAdminElectionModalProps> = (
         acId: initialData.acId || '',
         status: initialData.status || 'UPCOMING',
         isActive: initialData.isActive !== undefined ? initialData.isActive : true,
-        totalVotersSnapshot: initialData.totalVotersSnapshot || 0,
-        targetVotes: initialData.targetVotes || 0,
         description: initialData.description || '',
         tenantIds: initialData.assignedTenants ? initialData.assignedTenants.map((t) => t.id) : [],
       });
@@ -90,8 +86,6 @@ export const SuperAdminElectionModal: React.FC<SuperAdminElectionModalProps> = (
         acId: '',
         status: 'UPCOMING',
         isActive: true,
-        totalVotersSnapshot: 0,
-        targetVotes: 0,
         description: '',
         tenantIds: [],
       });
@@ -214,8 +208,6 @@ export const SuperAdminElectionModal: React.FC<SuperAdminElectionModalProps> = (
       acId: formData.acId || undefined,
       status: formData.status,
       isActive: formData.isActive,
-      totalVotersSnapshot: Number(formData.totalVotersSnapshot) || 0,
-      targetVotes: Number(formData.targetVotes) || 0,
       description: formData.description.trim() || undefined,
       tenantIds: formData.tenantIds,
     };
@@ -321,36 +313,16 @@ export const SuperAdminElectionModal: React.FC<SuperAdminElectionModalProps> = (
           </div>
         </div>
 
-        {/* Row 4: Status & Target Votes */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <div>
-            <FormInput
-              type="select"
-              label="Lifecycle Status"
-              value={formData.status}
-              onChange={(val) => handleChange('status', val)}
-              options={FORM_ELECTION_STATUS_OPTIONS}
-              required
-            />
-          </div>
-          <div>
-            <FormInput
-              type="number"
-              label="Winning Target Votes"
-              placeholder="e.g. 85000"
-              value={String(formData.targetVotes || '')}
-              onChange={(val) => handleChange('targetVotes', val)}
-            />
-          </div>
-          <div>
-            <FormInput
-              type="number"
-              label="Electorate Snapshot"
-              placeholder="e.g. 275000"
-              value={String(formData.totalVotersSnapshot || '')}
-              onChange={(val) => handleChange('totalVotersSnapshot', val)}
-            />
-          </div>
+        {/* Row 4: Lifecycle Status */}
+        <div>
+          <FormInput
+            type="select"
+            label="Lifecycle Status"
+            value={formData.status}
+            onChange={(val) => handleChange('status', val)}
+            options={FORM_ELECTION_STATUS_OPTIONS}
+            required
+          />
         </div>
 
         {/* Row 5: Assigned Tenants Selection */}

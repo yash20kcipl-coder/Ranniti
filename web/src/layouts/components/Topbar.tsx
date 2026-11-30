@@ -14,12 +14,12 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { logout } from '@/redux/actions/auth';
-import { exitTenantImpersonation } from '@/redux/actions/tenant';
 import { Link, useNavigate } from 'react-router-dom';
 import type { BreadcrumbItem } from '../utils/breadcrumbs';
 import React, { useState, useEffect, useRef } from 'react';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { useAppDispatch, useAppSelector } from '@/redux/hooks';
+import { exitTenantImpersonation } from '@/redux/actions/tenant';
 
 export interface TopbarProps {
   title?: string;
@@ -32,8 +32,6 @@ export interface TopbarProps {
 }
 
 export const Topbar: React.FC<TopbarProps> = ({
-  title = 'Platform Overview',
-  breadcrumbs = [],
   isMobileSidebarOpen = false,
   onToggleMobileSidebar,
   isSidebarCollapsed = false,
@@ -130,51 +128,13 @@ export const Topbar: React.FC<TopbarProps> = ({
           </>
         )}
 
-        {/* Dynamic Title & Breadcrumbs */}
-        <div key={title} className="text-left hidden sm:flex flex-col min-w-0 animate-tab-fade">
-          {breadcrumbs.length > 0 && (
-            <nav className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400 dark:text-slate-500 mb-0.5 tracking-wide">
-              {breadcrumbs.map((b, i) => (
-                <React.Fragment key={i}>
-                  {b.href ? (
-                    <Link
-                      to={b.href}
-                      className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors truncate max-w-xs"
-                    >
-                      {b.label}
-                    </Link>
-                  ) : (
-                    <span
-                      className={`truncate max-w-xs ${i === breadcrumbs.length - 1
-                        ? 'text-slate-700 dark:text-slate-300 font-semibold'
-                        : ''
-                        }`}
-                    >
-                      {b.label}
-                    </span>
-                  )}
-                  {i < breadcrumbs.length - 1 && (
-                    <ChevronRight size={11} className="text-slate-300 dark:text-slate-600 shrink-0" />
-                  )}
-                </React.Fragment>
-              ))}
-            </nav>
-          )}
-          <h1 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white tracking-tight truncate leading-tight">
-            {title}
-          </h1>
-        </div>
-      </div>
-
-      {/* RIGHT ACTION CONTROLS */}
-      <div className="flex items-center gap-2 sm:gap-3">
-        {/* Search Bar / Command Palette Trigger */}
+        {/* Search Bar / Command Palette Trigger (moved to left) */}
         <div
           role="button"
           tabIndex={0}
           onClick={onOpenCommandPalette}
           onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onOpenCommandPalette?.()}
-          className="relative hidden md:flex items-center w-52 lg:w-64 px-3 py-1.5 bg-slate-100/80 dark:bg-slate-800/60 hover:bg-slate-200/60 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/60 rounded-xl text-xs text-slate-400 dark:text-slate-500 cursor-pointer transition-all group"
+          className="relative hidden md:flex items-center w-64 lg:w-80 px-3 py-1.5 bg-slate-100/80 dark:bg-slate-800/60 hover:bg-slate-200/60 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/60 rounded-xl text-xs text-slate-400 dark:text-slate-500 cursor-pointer transition-all group"
         >
           <Search size={14} className="mr-2 text-slate-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors shrink-0" />
           <span className="truncate select-none">Quick jump or search...</span>
@@ -192,6 +152,10 @@ export const Topbar: React.FC<TopbarProps> = ({
         >
           <Search size={18} />
         </button>
+      </div>
+
+      {/* RIGHT ACTION CONTROLS */}
+      <div className="flex items-center gap-2 sm:gap-3">
 
         {/*  Background Jobs Status Pill */}
         {activeJobsCount > 0 && (

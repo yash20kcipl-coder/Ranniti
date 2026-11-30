@@ -183,6 +183,7 @@ export class TenantDbProvisioner {
       'add_booth_number_to_voters.sql',
       'add_ac_social_influencer_flag.sql',
       'use_single_social_influencer_scope.sql',
+      'drop_target_and_snapshot_from_elections.sql',
     ];
 
     const candidateDirs = [

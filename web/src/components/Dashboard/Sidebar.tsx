@@ -1,263 +1,260 @@
-import React, { useState } from 'react';
-import {
-  Globe,
-  MapPin,
-  Landmark,
-  Building2,
-  Users,
-  Search,
-  Flame,
-  TrendingUp,
-  Award,
-  PieChart,
-  BarChart3,
-  Sparkles,
-  Upload,
-  Layers,
-  X,
-} from 'lucide-react';
-import type { GeoLevel, HeatmapMetric } from '../../types/electionGis.types';
+import { Search, X } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
 import type { StateMetadata } from '../../services/geoDataService';
+import type { GeoLevel, HeatmapMetric } from '../../types/electionGis.types';
+
+export interface ConstituencySearchItem {
+  name: string;
+  stateName: string;
+  pcNumber?: number;
+}
+
+interface SidebarSummaryCounts {
+  totalStates: number;
+  totalPcs: number;
+  totalAcs: number;
+  totalBooths: number;
+}
 
 interface SidebarProps {
+  hasResults: boolean;
   level: GeoLevel;
   metric: HeatmapMetric;
   states: StateMetadata[];
+  constituencies?: ConstituencySearchItem[];
   selectedState: string | null;
+  summary?: SidebarSummaryCounts | null;
   onSelectLevel: (lvl: GeoLevel) => void;
   onSelectMetric: (m: HeatmapMetric) => void;
   onSelectState: (stateName: string) => void;
   onSearchSelect: (type: 'pc' | 'ac', name: string, stateName: string) => void;
-  onOpenUpload: () => void;
   className?: string;
 }
 
+const MODE_OPTIONS: Array<{ key: HeatmapMetric; name: string; desc: string }> = [
+  { key: 'winning_party', name: 'Winning party', desc: 'Colour by who won' },
+  { key: 'vote_share', name: 'Party vote share', desc: 'Share of votes for each party' },
+  { key: 'turnout', name: 'Voter turnout', desc: 'Low to high turnout' },
+  { key: 'margin', name: 'Winning margin', desc: 'Close contests vs safe seats' },
+  { key: 'total_votes', name: 'Total votes cast', desc: 'Number of votes polled' },
+];
+
 export const Sidebar: React.FC<SidebarProps> = ({
+  hasResults,
   level,
   metric,
   states,
+  constituencies = [],
   selectedState,
+  summary = null,
   onSelectLevel,
   onSelectMetric,
   onSelectState,
-  onOpenUpload,
+  onSearchSelect,
   className = '',
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
 
-  const METRIC_OPTIONS: Array<{
-    key: HeatmapMetric;
-    label: string;
-    icon: any;
-    desc: string;
-  }> = [
-    { key: 'winning_party', label: '1. Winning Party', icon: Award, desc: 'Color by winning political party' },
-    { key: 'vote_share', label: '2. Party Vote Share (%)', icon: PieChart, desc: 'Party percentage share' },
-    { key: 'turnout', label: '3. Voter Turnout (%)', icon: Flame, desc: 'Thermal spectrum: Red to Green' },
-    { key: 'margin', label: '4. Winning Margin (%)', icon: TrendingUp, desc: 'Battleground <5% vs Safe >25%' },
-    { key: 'total_votes', label: '5. Total Votes Cast', icon: Users, desc: 'Vote count density scale' },
-    { key: 'nota_votes', label: '6. NOTA Vote %', icon: BarChart3, desc: 'None of the Above vote share' },
-    { key: 'leading_party', label: '7. Leading Party', icon: Award, desc: 'Active lead projections' },
-    { key: 'custom_metric', label: '8. Custom Metric', icon: Sparkles, desc: 'Uploaded dataset index' },
-  ];
+  const levelOptions = useMemo<Array<{ key: GeoLevel; name: string; count: string }>>(
+    () => [
+      { key: 'india', name: 'All India', count: 'National' },
+      {
+        key: 'state',
+        name: 'State level',
+        count: summary ? `${summary.totalStates.toLocaleString('en-IN')} states` : 'States',
+      },
+      {
+        key: 'pc',
+        name: 'Parliamentary (PC)',
+        count: summary ? `${summary.totalPcs.toLocaleString('en-IN')} seats` : 'PCs',
+      },
+      {
+        key: 'ac',
+        name: 'Assembly (AC)',
+        count: summary ? `${summary.totalAcs.toLocaleString('en-IN')} seats` : 'ACs',
+      },
+      {
+        key: 'booth',
+        name: 'Polling booths',
+        count: summary ? `${summary.totalBooths.toLocaleString('en-IN')} booths` : 'Points',
+      },
+    ],
+    [summary]
+  );
+
+  const matchingConstituencies = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return [];
+    return constituencies
+      .filter(
+        (c) =>
+          c.name.toLowerCase().includes(q) ||
+          c.stateName.toLowerCase().includes(q)
+      )
+      .slice(0, 8);
+  }, [searchQuery, constituencies]);
 
   return (
     <aside
-      className={`w-80 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col h-full shadow-lg select-none ${className}`}
+      aria-label="Map controls"
+      className={`w-[316px] flex-none bg-white dark:bg-slate-900 border-r border-[#E3E8F0] dark:border-slate-800 flex flex-col min-h-0 select-none ${className}`}
     >
-      <div className="p-4 space-y-4 overflow-y-auto flex-1">
-        {/* 1. Constituency Search Input */}
-        <div>
-          <label className="text-[11px] font-black text-slate-500 uppercase tracking-wider block mb-1.5">
-            Quick Constituency Search
+      <div className="flex-1 min-h-0 overflow-y-auto px-5 pt-5 pb-2 flex flex-col gap-[22px]">
+        {/* 1. Find a constituency */}
+        <div className="relative">
+          <label
+            htmlFor="gis-constituency-search"
+            className="block mb-2 text-[13px] font-bold text-[#0F172A] dark:text-slate-100"
+          >
+            Find a constituency
           </label>
           <div className="relative">
-            <Search className="absolute left-3 top-2.5 text-slate-400 w-4 h-4" />
+            <Search
+              aria-hidden="true"
+              className="w-4 h-4 text-[#64748B] absolute left-3.5 top-3.5 pointer-events-none"
+            />
             <input
-              type="text"
-              placeholder="Search PC (e.g. Betul, Varanasi)..."
+              id="gis-constituency-search"
+              type="search"
+              placeholder="Try Betul or Varanasi"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-8 py-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-indigo-500 font-medium"
+              className="w-full h-[44px] pl-10 pr-8 border border-[#CBD5E1] dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-[#0F172A] dark:text-white placeholder-[#64748B] text-sm font-medium focus:outline-none focus:border-[#4338CA] focus:ring-2 focus:ring-[#4338CA]/20"
             />
             {searchQuery && (
               <button
+                type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600"
+                className="absolute right-2.5 top-3 text-slate-400 hover:text-slate-600 cursor-pointer"
+                aria-label="Clear search"
               >
-                <X size={14} />
+                <X size={15} />
               </button>
             )}
           </div>
-        </div>
 
-        {/* 2. Hierarchical Geographical Level Selector */}
-        <div>
-          <div className="flex items-center justify-between mb-2">
-            <label className="text-[11px] font-black text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
-              <Layers size={13} className="text-indigo-600" />
-              <span>Hierarchical Boundary Level</span>
-            </label>
-          </div>
-
-          <div className="grid grid-cols-1 gap-1.5 bg-slate-50 dark:bg-slate-800/50 p-1.5 rounded-xl border border-slate-200/80 dark:border-slate-800">
-            <button
-              onClick={() => onSelectLevel('india')}
-              className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                level === 'india'
-                  ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800'
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <Globe size={14} />
-                <span>1. All India Overview</span>
-              </div>
-              <span className="text-[10px] opacity-75 font-mono">National</span>
-            </button>
-
-            <button
-              onClick={() => onSelectLevel('state')}
-              className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                level === 'state'
-                  ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800'
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <MapPin size={14} />
-                <span>2. State Level</span>
-              </div>
-              <span className="text-[10px] opacity-75 font-mono">36 States</span>
-            </button>
-
-            <button
-              onClick={() => onSelectLevel('pc')}
-              className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                level === 'pc'
-                  ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800'
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <Landmark size={14} />
-                <span>3. Parliamentary (PC)</span>
-              </div>
-              <span className="text-[10px] opacity-75 font-mono">543 Seats</span>
-            </button>
-
-            <button
-              onClick={() => onSelectLevel('ac')}
-              className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                level === 'ac'
-                  ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800'
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <Building2 size={14} />
-                <span>4. Assembly (AC)</span>
-              </div>
-              <span className="text-[10px] opacity-75 font-mono">4,182 ACs</span>
-            </button>
-
-            <button
-              onClick={() => onSelectLevel('booth')}
-              className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                level === 'booth'
-                  ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800'
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <Users size={14} />
-                <span>5. Polling Booth Level</span>
-              </div>
-              <span className="text-[10px] opacity-75 font-mono">Points</span>
-            </button>
-          </div>
-        </div>
-
-        {/* 3. State Filter Dropdown */}
-        <div>
-          <label className="text-[11px] font-black text-slate-500 uppercase tracking-wider block mb-1.5">
-            Filter by State / UT
-          </label>
-          <div className="relative">
-            <select
-              value={selectedState || ''}
-              onChange={(e) => onSelectState(e.target.value)}
-              aria-label="Filter by Indian State"
-              className="w-full py-2 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
-            >
-              <option value="">-- All India (All 36 States &amp; UTs) --</option>
-              {states.map((st) => (
-                <option key={st.name} value={st.name}>
-                  {st.name} ({st.pcCount} PCs)
-                </option>
+          {matchingConstituencies.length > 0 && (
+            <div className="absolute left-0 right-0 mt-1.5 z-30 rounded-xl bg-white dark:bg-slate-900 border border-[#E3E8F0] dark:border-slate-700 shadow-xl overflow-hidden max-h-60 overflow-y-auto">
+              {matchingConstituencies.map((item) => (
+                <button
+                  key={`${item.stateName}-${item.name}`}
+                  type="button"
+                  onClick={() => {
+                    onSearchSelect('pc', item.name, item.stateName);
+                    setSearchQuery('');
+                  }}
+                  className="w-full px-3.5 py-2.5 text-left hover:bg-[#F5F7FF] dark:hover:bg-slate-800 border-b border-[#EEF1F6] dark:border-slate-800 last:border-b-0 flex items-center justify-between gap-2 cursor-pointer"
+                >
+                  <span className="text-sm font-semibold text-[#0F172A] dark:text-white truncate">
+                    {item.name}
+                  </span>
+                  <span className="text-xs text-[#475569] dark:text-slate-400 shrink-0">
+                    {item.stateName}
+                  </span>
+                </button>
               ))}
-            </select>
-          </div>
+            </div>
+          )}
         </div>
 
-        {/* 4. Election Heatmap Visualization Selector */}
+        {/* 2. Map level */}
         <div>
-          <label className="text-[11px] font-black text-slate-500 uppercase tracking-wider block mb-1.5">
-            Election Heatmap Visualization
-          </label>
-          <div className="space-y-1">
-            {METRIC_OPTIONS.map((m) => {
-              const Icon = m.icon;
-              const isSelected = metric === m.key;
+          <div className="mb-2 text-[13px] font-bold text-[#0F172A] dark:text-slate-100">
+            Map level
+          </div>
+          <div className="flex flex-col gap-0.5">
+            {levelOptions.map((l) => {
+              const isSelected = level === l.key;
               return (
                 <button
-                  key={m.key}
-                  onClick={() => onSelectMetric(m.key)}
-                  className={`w-full flex items-start gap-2.5 p-2 rounded-xl text-left transition-all cursor-pointer ${
-                    isSelected
-                      ? 'bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 shadow-2xs'
-                      : 'hover:bg-slate-50 dark:hover:bg-slate-800/60 border border-transparent'
-                  }`}
-                >
-                  <div
-                    className={`p-1.5 rounded-lg shrink-0 ${
-                      isSelected
-                        ? 'bg-indigo-600 text-white'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
+                  key={l.key}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => onSelectLevel(l.key)}
+                  className={`flex items-center gap-2.5 w-full min-h-[44px] px-3.5 rounded-xl cursor-pointer transition-colors ${isSelected
+                      ? 'bg-[#EEF2FF] dark:bg-indigo-950/60 text-[#3730A3] dark:text-indigo-200'
+                      : 'bg-transparent text-[#0F172A] dark:text-slate-200 hover:bg-[#F5F7FF] dark:hover:bg-slate-800/60'
                     }`}
-                  >
-                    <Icon size={14} />
-                  </div>
-                  <div>
-                    <div
-                      className={`text-xs font-bold leading-tight ${
-                        isSelected
-                          ? 'text-indigo-900 dark:text-indigo-200'
-                          : 'text-slate-800 dark:text-slate-200'
+                >
+                  <span className="flex-1 text-left text-sm font-semibold">{l.name}</span>
+                  <span
+                    className={`tabular-nums text-xs ${isSelected
+                        ? 'text-[#4338CA] dark:text-indigo-300'
+                        : 'text-[#475569] dark:text-slate-400'
                       }`}
-                    >
-                      {m.label}
-                    </div>
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
-                      {m.desc}
-                    </div>
-                  </div>
+                  >
+                    {l.count}
+                  </span>
                 </button>
               );
             })}
           </div>
         </div>
-      </div>
 
-      {/* Upload Custom Data Banner */}
-      <div className="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
-        <button
-          onClick={onOpenUpload}
-          className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black shadow-md shadow-indigo-600/20 transition-all cursor-pointer"
-        >
-          <Upload size={14} />
-          <span>Upload Election CSV / Excel</span>
-        </button>
+        {/* 3. State or UT */}
+        <div>
+          <label
+            htmlFor="gis-state-select"
+            className="block mb-2 text-[13px] font-bold text-[#0F172A] dark:text-slate-100"
+          >
+            State or UT
+          </label>
+          <select
+            id="gis-state-select"
+            value={selectedState || ''}
+            onChange={(e) => onSelectState(e.target.value)}
+            className="w-full h-[44px] px-3.5 border border-[#CBD5E1] dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-[#0F172A] dark:text-white text-sm font-medium focus:outline-none focus:border-[#4338CA] focus:ring-2 focus:ring-[#4338CA]/20 cursor-pointer"
+          >
+            <option value="">
+              {summary ? `All India (${summary.totalStates} states & UTs)` : 'All India'}
+            </option>
+            {states.map((st) => (
+              <option key={st.name} value={st.name}>
+                {st.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* 4. Colour the map by (shown only when an election is selected) */}
+        {hasResults && (
+          <div>
+            <div className="flex items-baseline justify-between mb-2">
+              <span className="text-[13px] font-bold text-[#0F172A] dark:text-slate-100">
+                Colour the map by
+              </span>
+            </div>
+            <div className="flex flex-col gap-0.5">
+              {MODE_OPTIONS.map((m) => {
+                const isSelected = metric === m.key;
+                return (
+                  <button
+                    key={m.key}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => onSelectMetric(m.key)}
+                    className={`flex items-center w-full min-h-[52px] px-3.5 py-1.5 rounded-xl text-left transition-colors ${isSelected
+                        ? 'cursor-pointer bg-[#EEF2FF] dark:bg-indigo-950/60 text-[#3730A3] dark:text-indigo-200'
+                        : 'cursor-pointer text-[#0F172A] dark:text-slate-200 hover:bg-[#F5F7FF] dark:hover:bg-slate-800/60'
+                      }`}
+                  >
+                    <span className="flex-1">
+                      <span className="block text-sm font-semibold">{m.name}</span>
+                      <span
+                        className={`block text-xs ${isSelected
+                            ? 'text-[#4338CA] dark:text-indigo-300'
+                            : 'text-[#475569] dark:text-slate-400'
+                          }`}
+                      >
+                        {m.desc}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
     </aside>
   );

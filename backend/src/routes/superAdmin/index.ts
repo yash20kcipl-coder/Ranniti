@@ -7,6 +7,7 @@ import { superAdminSettingsRoutes } from './settings.routes';
 import { superAdminDashboardRoutes } from './dashboard.routes';
 import { superAdminElectionRoutes } from './election.routes';
 import { superAdminAppVersionRoutes } from './appVersion.routes';
+import { superAdminMapGisRoutes } from './mapGis.routes';
 import { superAdminAuth } from '../../middlewares/superAdminAuth.middleware';
 import { provisioningRoutes } from '../../provisioning/routes/provisioning.routes';
 
@@ -25,5 +26,6 @@ router.use('/settings', superAdminSettingsRoutes);
 router.use('/dashboard', superAdminDashboardRoutes);
 router.use('/elections', superAdminElectionRoutes);
 router.use('/app-versions', superAdminAppVersionRoutes);
+router.use('/map', superAdminMapGisRoutes);
 
 export const superAdminRouter = router;

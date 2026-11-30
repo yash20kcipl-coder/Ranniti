@@ -45,7 +45,7 @@ export interface VoterState {
     familyInfluencerId: string;
     socialInfluencerId: string;
     isFamilyInfluencer: string;
-    isSocialInfluencer: string;
+    socialInfluencerScope: string;
     influencerStatus: string;
     influencerRole: string;
     page: number;
@@ -71,7 +71,7 @@ export const initialVoterFilters = {
   familyInfluencerId: '',
   socialInfluencerId: '',
   isFamilyInfluencer: '',
-  isSocialInfluencer: '',
+  socialInfluencerScope: '',
   influencerStatus: '',
   influencerRole: '',
   page: 1,

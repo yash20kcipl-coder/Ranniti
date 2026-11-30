@@ -53,10 +53,10 @@ async function seedDemoVotingData() {
       TARGET_TENANT_DB,
       `INSERT INTO elections (
          name, election_code, election_type, election_date, state_id, pc_id, ac_id,
-         is_active, is_default, status, total_voters_snapshot, target_votes, description
+         is_active, is_default, status, description
        ) VALUES (
          'Demo Assembly Election 2026', $1, 'ASSEMBLY', CURRENT_DATE,
-         $2, $3, $4, true, $5, 'ACTIVE', $6, $7,
+         $2, $3, $4, true, $5, 'ACTIVE',
          'Reversible demo election data for testing Voting Report'
        )
        RETURNING id`,
@@ -66,8 +66,6 @@ async function seedDemoVotingData() {
         geo.pc_id || null,
         geo.ac_id || null,
         shouldSetDefault,
-        totalVoters,
-        Math.round(totalVoters * 0.65),
       ]
     );
     electionId = insertRes.rows[0].id;

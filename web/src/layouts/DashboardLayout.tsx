@@ -97,6 +97,8 @@ export const DashboardLayout: React.FC = () => {
 
   // Dynamically resolve high-contrast breadcrumb trail & title
   const { title, breadcrumbs } = resolveBreadcrumbs(location.pathname);
+  const isFullWidthMapPage =
+    location.pathname.endsWith('/map-view') || location.pathname.endsWith('/map-preview');
 
   return (
     <div className="h-screen w-full bg-[var(--page-bg,#f4f6f9)] text-slate-900 dark:text-slate-100 flex overflow-hidden antialiased selection:bg-indigo-500 selection:text-white transition-colors duration-200 font-slab">
@@ -136,9 +138,14 @@ export const DashboardLayout: React.FC = () => {
         <main
           id="main-content"
           tabIndex={-1}
-          className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 outline-none bg-[var(--page-bg,#f4f6f9)]"
+          className={`flex-1 min-h-0 outline-none bg-[var(--page-bg,#f4f6f9)] ${
+            isFullWidthMapPage ? 'p-0 overflow-hidden' : 'overflow-y-auto p-4 sm:p-6'
+          }`}
         >
-          <div key={location.pathname} className="mx-auto w-full animate-tab-fade">
+          <div
+            key={location.pathname}
+            className={`mx-auto w-full animate-tab-fade ${isFullWidthMapPage ? 'h-full' : ''}`}
+          >
             <Outlet />
           </div>
         </main>

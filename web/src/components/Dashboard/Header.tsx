@@ -1,14 +1,7 @@
 import React from 'react';
-import {
-  ChevronRight,
-  Upload,
-  Calendar,
-  MapPin,
-  Landmark,
-  Home,
-  RefreshCw,
-} from 'lucide-react';
-import type { GeoLevel, ElectionType } from '../../types/electionGis.types';
+import { ChevronRight, MapPin, Landmark, RefreshCw } from 'lucide-react';
+import type { GeoLevel } from '../../types/electionGis.types';
+import type { MapElectionItem, MapAnalyticsSummary } from '@/redux/actions/mapGis';
 
 interface HeaderProps {
   level: GeoLevel;
@@ -16,13 +9,14 @@ interface HeaderProps {
   selectedPc: string | null;
   selectedAc: string | null;
   selectedBooth: string | null;
-  electionYear: number;
-  electionType: ElectionType;
-  onYearChange: (year: number) => void;
-  onTypeChange: (type: ElectionType) => void;
+  elections: MapElectionItem[];
+  selectedElectionId: string;
+  loadingElections?: boolean;
+  loadingAnalytics?: boolean;
+  summary?: MapAnalyticsSummary | null;
+  onElectionChange: (electionId: string) => void;
   onNavigateLevel: (targetLevel: GeoLevel) => void;
-  onOpenUpload: () => void;
-  onReset: () => void;
+  onRefresh?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -31,161 +25,139 @@ export const Header: React.FC<HeaderProps> = ({
   selectedPc,
   selectedAc,
   selectedBooth,
-  electionYear,
-  electionType,
-  onYearChange,
-  onTypeChange,
+  elections,
+  selectedElectionId,
+  loadingElections = false,
+  loadingAnalytics = false,
+  summary = null,
+  onElectionChange,
   onNavigateLevel,
-  onOpenUpload,
-  onReset,
+  onRefresh,
 }) => {
-  return (
-    <header className="bg-[#0f172a] text-white border-b border-slate-800 shadow-xl px-5 py-3 select-none">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        {/* Left: Brand Logo & Title */}
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-amber-500 flex items-center justify-center shadow-lg shadow-indigo-600/30">
-            <Landmark className="text-white w-5 h-5" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-base font-black tracking-tight text-white leading-tight">
-                Indian Election GIS &amp; Analytics
-              </h1>
-              <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
-                ECI Delimitation
-              </span>
-            </div>
-            <p className="text-[11px] text-slate-400">
-              Interactive Subcontinental Vector Heatmap &bull; 543 PCs &bull; 4,182 ACs
-            </p>
-          </div>
-        </div>
+  const subtitle = summary
+    ? `${summary.totalStates.toLocaleString('en-IN')} States · ${summary.totalPcs.toLocaleString('en-IN')} Parliamentary · ${summary.totalAcs.toLocaleString('en-IN')} Assembly constituencies`
+    : 'Explore boundaries & constituency analytics';
 
-        {/* Center: Interactive Breadcrumbs */}
-        <div className="hidden lg:flex items-center gap-1.5 bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-300">
+  return (
+    <header className="flex items-center gap-5 h-[68px] px-5 bg-white dark:bg-slate-900 border-b border-[#E3E8F0] dark:border-slate-800 flex-none select-none">
+      {/* Left: Brand Icon + Title + Subtitle */}
+      <div className="flex items-center gap-3 min-w-0">
+        <div className="w-[42px] h-[42px] rounded-xl bg-[#4338CA] flex items-center justify-center shrink-0 shadow-[0_6px_14px_rgba(67,56,202,0.28)]">
+          <Landmark aria-hidden="true" className="w-[22px] h-[22px] text-white" />
+        </div>
+        <div className="min-w-0">
+          <h1 className="text-[17px] leading-[22px] font-extrabold text-[#0F172A] dark:text-white tracking-[-0.01em] whitespace-nowrap">
+            Indian Election GIS &amp; Analytics
+          </h1>
+          <p className="text-xs leading-4 text-[#475569] dark:text-slate-400 whitespace-nowrap truncate">
+            {subtitle}
+          </p>
+        </div>
+      </div>
+
+      {/* Interactive Drill-Down Breadcrumbs (shown when drilled in) */}
+      {selectedState && (
+        <nav aria-label="Location breadcrumb" className="hidden xl:flex items-center gap-1.5 text-xs text-[#334155] dark:text-slate-300 min-w-0 pl-3 border-l border-[#E3E8F0] dark:border-slate-800">
           <button
+            type="button"
             onClick={() => onNavigateLevel('india')}
-            className={`flex items-center gap-1 font-bold hover:text-white transition-colors cursor-pointer ${
-              level === 'india' ? 'text-indigo-400' : 'text-slate-400'
+            className="font-semibold text-[#475569] dark:text-slate-400 hover:text-[#4338CA] transition-colors cursor-pointer shrink-0"
+          >
+            India
+          </button>
+          <ChevronRight size={13} className="text-slate-400 shrink-0" />
+          <button
+            type="button"
+            onClick={() => onNavigateLevel('state')}
+            className={`font-semibold hover:text-[#4338CA] transition-colors cursor-pointer truncate ${
+              level === 'state' ? 'text-[#4338CA]' : 'text-[#475569] dark:text-slate-400'
             }`}
           >
-            <Home size={13} />
-            <span>India</span>
+            {selectedState}
           </button>
-
-          {selectedState && (
-            <>
-              <ChevronRight size={13} className="text-slate-600" />
-              <button
-                onClick={() => onNavigateLevel('state')}
-                className={`font-bold hover:text-white transition-colors cursor-pointer ${
-                  level === 'state' ? 'text-indigo-400' : 'text-slate-400'
-                }`}
-              >
-                {selectedState}
-              </button>
-            </>
-          )}
-
           {selectedPc && (
             <>
-              <ChevronRight size={13} className="text-slate-600" />
+              <ChevronRight size={13} className="text-slate-400 shrink-0" />
               <button
+                type="button"
                 onClick={() => onNavigateLevel('pc')}
-                className={`font-bold hover:text-white transition-colors cursor-pointer ${
-                  level === 'pc' ? 'text-indigo-400' : 'text-slate-400'
+                className={`font-semibold hover:text-[#4338CA] transition-colors cursor-pointer truncate ${
+                  level === 'pc' ? 'text-[#4338CA]' : 'text-[#475569] dark:text-slate-400'
                 }`}
               >
                 PC: {selectedPc}
               </button>
             </>
           )}
-
           {selectedAc && (
             <>
-              <ChevronRight size={13} className="text-slate-600" />
+              <ChevronRight size={13} className="text-slate-400 shrink-0" />
               <button
+                type="button"
                 onClick={() => onNavigateLevel('ac')}
-                className={`font-bold hover:text-white transition-colors cursor-pointer ${
-                  level === 'ac' ? 'text-indigo-400' : 'text-slate-400'
+                className={`font-semibold hover:text-[#4338CA] transition-colors cursor-pointer truncate ${
+                  level === 'ac' ? 'text-[#4338CA]' : 'text-[#475569] dark:text-slate-400'
                 }`}
               >
                 AC: {selectedAc}
               </button>
             </>
           )}
-
           {selectedBooth && (
             <>
-              <ChevronRight size={13} className="text-slate-600" />
-              <span className="font-bold text-amber-400 flex items-center gap-1">
+              <ChevronRight size={13} className="text-slate-400 shrink-0" />
+              <span className="font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-1 truncate">
                 <MapPin size={11} />
                 <span>{selectedBooth}</span>
               </span>
             </>
           )}
-        </div>
+        </nav>
+      )}
 
-        {/* Right: Year Selector, Type Selector, Upload, Reset */}
-        <div className="flex items-center gap-2.5">
-          {/* Election Type Toggle */}
-          <div className="flex items-center bg-slate-900 border border-slate-800 rounded-xl p-1 text-xs font-bold">
-            <button
-              onClick={() => onTypeChange('LS')}
-              className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
-                electionType === 'LS'
-                  ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              Lok Sabha
-            </button>
-            <button
-              onClick={() => onTypeChange('VS')}
-              className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
-                electionType === 'VS'
-                  ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              Vidhan Sabha
-            </button>
-          </div>
+      <div className="flex-1" />
 
-          {/* Election Year Dropdown */}
-          <div className="flex items-center bg-slate-900 border border-slate-800 rounded-xl px-2.5 py-1 text-xs font-bold">
-            <Calendar size={13} className="text-slate-400 mr-1.5" />
-            <select
-              value={electionYear}
-              onChange={(e) => onYearChange(Number(e.target.value))}
-              aria-label="Select election year"
-              className="bg-transparent text-white font-bold cursor-pointer focus:outline-hidden"
-            >
-              <option value={2024} className="bg-slate-900 text-white">2024 (General)</option>
-              <option value={2019} className="bg-slate-900 text-white">2019</option>
-              <option value={2014} className="bg-slate-900 text-white">2014</option>
-            </select>
-          </div>
+      {/* Right: Real Elections Selector + Refresh */}
+      <div className="flex items-center gap-3 shrink-0">
+        <select
+          aria-label="Election"
+          disabled={loadingElections || elections.length === 0}
+          value={selectedElectionId}
+          onChange={(e) => onElectionChange(e.target.value)}
+          className="w-[220px] h-[44px] px-3.5 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-800 text-[#0F172A] dark:text-white text-sm font-medium focus:outline-none focus:border-[#4338CA] focus:ring-2 focus:ring-[#4338CA]/20 cursor-pointer disabled:bg-[#F1F5F9] dark:disabled:bg-slate-800/60 disabled:text-[#475569] disabled:cursor-not-allowed"
+        >
+          {loadingElections ? (
+            <option value="">Loading elections...</option>
+          ) : elections.length === 0 ? (
+            <option value="">No election added yet</option>
+          ) : (
+            <>
+              <option value="">No election selected</option>
+              {elections.map((el) => (
+                <option key={el.id} value={el.id}>
+                  {el.name} ({el.electionType})
+                </option>
+              ))}
+            </>
+          )}
+        </select>
 
-          {/* Upload Data Button */}
+        {onRefresh && (
           <button
-            onClick={onOpenUpload}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold shadow-md shadow-emerald-900/30 transition-all cursor-pointer"
+            type="button"
+            aria-label="Refresh"
+            onClick={onRefresh}
+            disabled={loadingElections || loadingAnalytics}
+            className="w-[44px] h-[44px] rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-[#F1F5F9] dark:hover:bg-slate-700 flex items-center justify-center cursor-pointer transition-colors disabled:opacity-60"
           >
-            <Upload size={14} />
-            <span>Upload Data</span>
+            <RefreshCw
+              aria-hidden="true"
+              className={`w-[18px] h-[18px] text-[#334155] dark:text-slate-300 ${
+                loadingElections || loadingAnalytics ? 'animate-spin' : ''
+              }`}
+            />
           </button>
-
-          {/* Reset View Button */}
-          <button
-            onClick={onReset}
-            title="Reset All Filters and Zoom"
-            className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-xl transition-colors cursor-pointer"
-          >
-            <RefreshCw size={14} />
-          </button>
-        </div>
+        )}
       </div>
     </header>
   );

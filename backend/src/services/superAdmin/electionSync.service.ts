@@ -73,9 +73,9 @@ export class ElectionSyncService {
         INSERT INTO elections (
           id, name, election_code, election_type, election_date, counting_date,
           state_id, pc_id, ac_id, is_active, is_default, status,
-          total_voters_snapshot, target_votes, description, created_at, updated_at
+          description, created_at, updated_at
         ) VALUES (
-          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, NOW(), NOW()
+          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, NOW(), NOW()
         )
         ON CONFLICT (id) DO UPDATE SET
           name = EXCLUDED.name,
@@ -88,8 +88,6 @@ export class ElectionSyncService {
           ac_id = EXCLUDED.ac_id,
           is_active = EXCLUDED.is_active,
           status = EXCLUDED.status,
-          total_voters_snapshot = EXCLUDED.total_voters_snapshot,
-          target_votes = EXCLUDED.target_votes,
           description = EXCLUDED.description,
           updated_at = NOW();
       `;
@@ -107,8 +105,6 @@ export class ElectionSyncService {
         election.isActive,
         !hasDefault, // If tenant currently has no default election, pin this as default
         election.status,
-        election.totalVotersSnapshot,
-        election.targetVotes,
         election.description,
       ]);
 

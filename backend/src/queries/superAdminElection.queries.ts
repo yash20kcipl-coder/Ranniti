@@ -16,8 +16,6 @@ export interface SuperAdminElectionRecord {
   isActive: boolean;
   isDefault: boolean;
   status: 'UPCOMING' | 'ACTIVE' | 'COMPLETED' | 'ARCHIVED';
-  totalVotersSnapshot: number;
-  targetVotes: number;
   description: string | null;
   assignedTenantsCount: number;
   assignedTenants?: Array<{
@@ -57,8 +55,6 @@ const mapSuperAdminElectionRow = (row: any): SuperAdminElectionRecord => ({
   isActive: Boolean(row.is_active),
   isDefault: Boolean(row.is_default),
   status: row.status || 'UPCOMING',
-  totalVotersSnapshot: parseInt(row.total_voters_snapshot || '0', 10),
-  targetVotes: parseInt(row.target_votes || '0', 10),
   description: row.description || null,
   assignedTenantsCount: parseInt(row.assigned_tenants_count || '0', 10),
   assignedTenants: row.assigned_tenants && Array.isArray(row.assigned_tenants) ? row.assigned_tenants : [],
@@ -222,8 +218,6 @@ export const superAdminElectionQueries = {
       acId?: string;
       isActive?: boolean;
       status?: string;
-      totalVotersSnapshot?: number;
-      targetVotes?: number;
       description?: string;
       tenantIds?: string[];
     },
@@ -237,11 +231,11 @@ export const superAdminElectionQueries = {
         INSERT INTO elections (
           name, election_code, election_type, election_date, counting_date,
           state_id, pc_id, ac_id, is_active, is_default, status,
-          total_voters_snapshot, target_votes, description, created_at, updated_at
+          description, created_at, updated_at
         ) VALUES (
           $1, $2, $3, $4, $5,
           $6, $7, $8, $9, $10, $11,
-          $12, $13, $14, NOW(), NOW()
+          $12, NOW(), NOW()
         )
         RETURNING *;
       `;
@@ -257,8 +251,6 @@ export const superAdminElectionQueries = {
         payload.isActive !== undefined ? payload.isActive : true,
         false,
         payload.status || 'UPCOMING',
-        payload.totalVotersSnapshot || 0,
-        payload.targetVotes || 0,
         payload.description?.trim() || null,
       ];
 
@@ -306,8 +298,6 @@ export const superAdminElectionQueries = {
       acId?: string;
       isActive?: boolean;
       status?: string;
-      totalVotersSnapshot?: number;
-      targetVotes?: number;
       description?: string;
       tenantIds?: string[];
     }>,
@@ -330,11 +320,9 @@ export const superAdminElectionQueries = {
           ac_id = CASE WHEN $8::text IS NOT NULL THEN $8::uuid ELSE ac_id END,
           is_active = COALESCE($9, is_active),
           status = COALESCE($10, status),
-          total_voters_snapshot = COALESCE($11, total_voters_snapshot),
-          target_votes = COALESCE($12, target_votes),
-          description = CASE WHEN $13::text IS NOT NULL THEN $13 ELSE description END,
+          description = CASE WHEN $11::text IS NOT NULL THEN $11 ELSE description END,
           updated_at = NOW()
-        WHERE id = $14
+        WHERE id = $12
         RETURNING *;
       `;
 
@@ -349,8 +337,6 @@ export const superAdminElectionQueries = {
         payload.acId !== undefined ? payload.acId || null : null,
         payload.isActive !== undefined ? payload.isActive : null,
         payload.status ?? null,
-        payload.totalVotersSnapshot !== undefined ? payload.totalVotersSnapshot : null,
-        payload.targetVotes !== undefined ? payload.targetVotes : null,
         payload.description !== undefined ? payload.description?.trim() || null : null,
         id,
       ];
