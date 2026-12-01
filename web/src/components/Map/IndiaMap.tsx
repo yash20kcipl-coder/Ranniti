@@ -14,14 +14,14 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { MapControls } from './MapControls';
 import { mapService } from '../../services/mapService';
 import { Map, Marker, setWorkerUrl, LngLatBounds } from 'maplibre-gl';
-import maplibreWorkerCode from 'maplibre-gl/dist/maplibre-gl-worker.mjs?raw';
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import pcRawData from '../maps/india_pc_simplified.json';
 import { geoDataService } from '../../services/geoDataService';
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 
 if (typeof window !== 'undefined') {
-  const workerBlob = new Blob([maplibreWorkerCode], { type: 'application/javascript' });
-  setWorkerUrl(URL.createObjectURL(workerBlob));
+  // Serve the MapLibre worker as a same-origin static asset so strict CSP (worker-src 'self') does not block blob: URLs
+  setWorkerUrl(maplibreWorkerUrl);
 }
 
 const INDIA_BOUNDS: [[number, number], [number, number]] = [
@@ -1068,6 +1068,10 @@ export const IndiaMap: React.FC<IndiaMapProps> = ({
     });
 
     mapRef.current = map;
+
+    map.on('error', (e) => {
+      console.error('MapLibre error:', e?.error || e);
+    });
 
     // Safe layer addition on load
     map.on('load', () => {
