@@ -273,7 +273,7 @@ export class MasterVoterSyncQueueService {
 
           // Non-identifying columns to update on conflict (self-referential influencer IDs are restored in Pass 2 by EPIC)
           const updateAssigns = columns
-            .filter((c) => !['id', 'epic_no', 'created_at', 'family_influencer_id', 'social_influencer_id'].includes(c))
+            .filter((c) => !['id', 'epic_no', 'created_at', 'updated_at', 'family_influencer_id', 'social_influencer_id'].includes(c))
             .map((c) => {
               // Preserve tenant-specific annotations if already set in tenant DB
               if (['caste_id', 'party_id', 'religion_id', 'mobile_no', 'booth_id', 'family_id'].includes(c)) {
