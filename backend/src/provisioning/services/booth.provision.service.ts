@@ -38,7 +38,21 @@ export class BoothProvisionService {
     const rows = res.rows;
 
     if (rows.length > 0) {
-      await bulkUpsert(tenantPool, this.TABLE_NAME, this.COLUMNS, rows);
+      // Ensure referenced ward_id and village_id exist in tenant DB to prevent FK violations
+      const [wardRes, villageRes] = await Promise.all([
+        tenantPool.query(`SELECT id FROM wards`),
+        tenantPool.query(`SELECT id FROM villages`),
+      ]);
+      const validWardIds = new Set<string>(wardRes.rows.map((w: any) => w.id));
+      const validVillageIds = new Set<string>(villageRes.rows.map((v: any) => v.id));
+
+      const safeRows = rows.map((r: any) => ({
+        ...r,
+        ward_id: r.ward_id && validWardIds.has(r.ward_id) ? r.ward_id : null,
+        village_id: r.village_id && validVillageIds.has(r.village_id) ? r.village_id : null,
+      }));
+
+      await bulkUpsert(tenantPool, this.TABLE_NAME, this.COLUMNS, safeRows);
     }
 
     logger.info(`[BoothProvisionService] Synced ${rows.length} booths.`);

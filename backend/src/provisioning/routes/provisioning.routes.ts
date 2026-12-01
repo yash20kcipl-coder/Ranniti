@@ -23,6 +23,7 @@ router.use(authenticateJwt, requireSuperAdmin);
 // Orchestration Endpoints
 router.get('/:tenantId/status', provisioningController.getStatus);
 router.post('/:tenantId/start', provisioningController.startProvisioning);
+router.post('/:tenantId/resume', provisioningController.startProvisioning);
 router.post('/:tenantId/sync-incremental', provisioningController.syncIncremental);
 router.post('/:tenantId/remove-constituencies', provisioningController.removeConstituencies);
 

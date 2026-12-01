@@ -1,5 +1,6 @@
 import { query } from './dbPool';
 import { RoleQueries } from './role.queries';
+import { CacheService } from '../services/cache.service';
 import { Tenant } from '../models/tenant.model';
 
 // ─── Shared SELECT projection (no JOIN to admin_users) ────────────────────────
@@ -305,5 +306,33 @@ export class TenantQueries {
    */
   static async deleteTenant(tenantId: string): Promise<void> {
     await query(`DELETE FROM tenants WHERE id = $1`, [tenantId]);
+  }
+
+  /**
+   * Checks (with short Redis cache) whether a tenant DB still exists and is not suspended.
+   */
+  static async isTenantDbActive(tenantDbName: string): Promise<boolean> {
+    if (!tenantDbName || !tenantDbName.trim()) return false;
+    const dbName = tenantDbName.trim();
+    return CacheService.getOrSet(`ranniti:tenant:active:${dbName}`, 60, async () => {
+      const res = await query(
+        `SELECT status FROM tenants WHERE tenant_db_name = $1 LIMIT 1`,
+        [dbName]
+      );
+      const status = res.rows[0]?.status;
+      return Boolean(status && status !== 'suspended');
+    });
+  }
+
+  /**
+   * Immediately invalidates cached tenant auth/status keys on delete or status change.
+   */
+  static async invalidateTenantDbStatusCache(tenantDbName?: string | null, tenantId?: string | null): Promise<void> {
+    if (tenantDbName && tenantDbName.trim()) {
+      await CacheService.del(`ranniti:tenant:active:${tenantDbName.trim()}`).catch(() => {});
+    }
+    if (tenantId) {
+      await CacheService.del(`ranniti:tenant:db:${tenantId}`).catch(() => {});
+    }
   }
 }

@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { verifyJwtToken, JwtPayload } from '../utils/jwt';
+import { TenantQueries } from '../queries/tenant.queries';
 import { ApiError } from '../utils/apiError';
 
 // Extend Express Request to include authenticated user details
@@ -14,7 +15,7 @@ declare global {
 /**
  * Express Middleware to authenticate incoming request JWT Bearer Token
  */
-export const authenticateJwt = (req: Request, _res: Response, next: NextFunction): void => {
+export const authenticateJwt = async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -25,6 +26,12 @@ export const authenticateJwt = (req: Request, _res: Response, next: NextFunction
 
   try {
     const payload = verifyJwtToken(token);
+    if (payload.role !== 'super_admin' && payload.tenantDbName) {
+      const isActive = await TenantQueries.isTenantDbActive(payload.tenantDbName);
+      if (!isActive) {
+        return next(ApiError.unauthorized('Tenant account has been deleted or disabled'));
+      }
+    }
     req.user = payload;
     next();
   } catch (error) {

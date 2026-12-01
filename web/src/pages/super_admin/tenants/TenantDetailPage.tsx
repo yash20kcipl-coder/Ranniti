@@ -52,8 +52,8 @@ import React, { useState, useCallback, useMemo } from 'react';
 import { useAppDispatch, useAppSelector } from '@/redux/hooks';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { useDebouncedEffect } from '@/hooks/useDebouncedEffect';
+import { useMasterData } from '@/hooks/useMasterData';
 import { ConfirmModal } from '@/components/common/ConfirmModal';
-import { fetchSuperAdminMasterCategoryData as fetchMasterCategoryData } from '@/redux/actions/masterSuperAdmin';
 
 // Clean, readable label mappings for lookup tables (prevents ugly text truncation)
 const TABLE_FRIENDLY_NAMES: Record<string, { label: string; short: string }> = {
@@ -113,9 +113,8 @@ export const TenantDetailPage: React.FC = () => {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
 
-  const pcs = useAppSelector((state) => (state.master as any)?.pcs || []);
-  const acs = useAppSelector((state) => (state.master as any)?.acs || []);
-  const parties = useAppSelector((state) => (state.master as any)?.parties || []);
+  const { pcs, acs, parties, fetchingCategories } = useMasterData(['pcs', 'acs', 'parties']);
+  const isPartiesLoading = Boolean(fetchingCategories?.parties);
 
   const [tenant, setTenant] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
@@ -255,16 +254,6 @@ export const TenantDetailPage: React.FC = () => {
 
   useDebouncedEffect(
     () => {
-      if (!pcs.length) {
-        dispatch(fetchMasterCategoryData('pcs', '/masters/pcs', false));
-      }
-      if (!acs.length) {
-        dispatch(fetchMasterCategoryData('acs', '/masters/acs', false));
-      }
-      if (!parties.length) {
-        dispatch(fetchMasterCategoryData('parties', '/masters/parties', false));
-      }
-
       if (id) {
         setLoading(true);
         dispatch(fetchTenantById(id))
@@ -1513,14 +1502,15 @@ export const TenantDetailPage: React.FC = () => {
                     .filter((pid) => {
                       const q = partySearch.trim().toLowerCase();
                       if (!q) return true;
-                      const party = parties.find((p: any) => p.id === pid);
+                      const party = parties.find((p: any) => String(p.id).toLowerCase() === String(pid).toLowerCase());
                       return (
                         String(party?.name || '').toLowerCase().includes(q) ||
                         String(party?.abbreviation || '').toLowerCase().includes(q)
                       );
                     })
                     .map((pid) => {
-                      const party = parties.find((p: any) => p.id === pid);
+                      const party = parties.find((p: any) => String(p.id).toLowerCase() === String(pid).toLowerCase());
+                      const displayLabel = party?.name || (isPartiesLoading ? 'Loading...' : pid);
                       return (
                         <div
                           key={pid}
@@ -1531,8 +1521,8 @@ export const TenantDetailPage: React.FC = () => {
                               className="w-2.5 h-2.5 rounded-full shrink-0 border border-black/10"
                               style={{ backgroundColor: party?.color || '#64748b' }}
                             />
-                            <span className="truncate" title={party?.name || pid}>
-                              {party?.name || pid}
+                            <span className="truncate" title={displayLabel}>
+                              {displayLabel}
                             </span>
                           </div>
                           {party?.abbreviation && (

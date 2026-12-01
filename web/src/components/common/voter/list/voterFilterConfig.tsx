@@ -227,13 +227,21 @@ export function buildVoterFilterFields(
         options: (draft: Record<string, any>) => {
           const curDistrict = draft.districtId !== undefined ? draft.districtId : districtId;
           const curState = draft.stateId !== undefined ? draft.stateId : stateId;
+          const districtPcIds = curDistrict
+            ? new Set(
+                acs
+                  .filter((a: any) => String(a.districtId) === curDistrict && a.pcId)
+                  .map((a: any) => String(a.pcId))
+              )
+            : null;
           return [
             { label: 'All PCs', value: '' },
             ...pcs
               .filter(
                 (p: any) =>
                   (!curState || String(p.stateId) === curState) &&
-                  (!curDistrict || String(p.districtId) === curDistrict)
+                  (!curDistrict ||
+                    (p.districtId ? String(p.districtId) === curDistrict : districtPcIds?.has(String(p.id))))
               )
               .map((p: any) => ({ label: p.name || p.pcName, value: String(p.id) })),
           ];

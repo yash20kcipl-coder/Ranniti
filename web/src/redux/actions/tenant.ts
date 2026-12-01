@@ -151,7 +151,7 @@ export const fetchTenantProvisioningStatus = (id: string) => {
 export const retryTenantProvisioning = (id: string) => {
   return async (dispatch: AppDispatch) => {
     try {
-      const res = await api.post(`/provisioning/${id}/start`);
+      const res = await api.post(`/super-admin/provisioning/${id}/start`);
       dispatch(fetchTenantUsers(false));
       return res.data?.data || res.data;
     } catch (err) {
@@ -167,7 +167,7 @@ export const retryTenantProvisioning = (id: string) => {
 export const resumeTenantProvisioning = (id: string) => {
   return async (dispatch: AppDispatch) => {
     try {
-      const res = await api.post(`/provisioning/${id}/resume`);
+      const res = await api.post(`/super-admin/provisioning/${id}/resume`);
       dispatch(fetchTenantUsers(false));
       return res.data?.data || res.data;
     } catch (err) {

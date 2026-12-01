@@ -94,10 +94,9 @@ export const seedSettings = async (tenantDbName?: string): Promise<void> => {
           polling_date,
           election_type,
           fcm_project_id,
-          push_triggers,
           field_rules
         ) VALUES (
-          $1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb
+          $1, $2, $3, $4, $5, $6, $7, $8::jsonb
         )
       `, [
         'Rajesh Patil',
@@ -107,16 +106,6 @@ export const seedSettings = async (tenantDbName?: string): Promise<void> => {
         '2026-11-20',
         'Assembly',
         'ranniti-campaign-2026',
-        JSON.stringify({
-          dailyBriefing: true,
-          briefingTime: '07:00',
-          surveyMilestones: true,
-          pollDayTurnout: true,
-          urgentBroadcasts: true,
-          quietHoursEnabled: true,
-          quietHoursStart: '22:00',
-          quietHoursEnd: '06:30',
-        }),
         JSON.stringify({
           geofencingEnabled: true,
           geofenceRadiusMeters: 200,

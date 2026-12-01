@@ -12,7 +12,8 @@ import { RoleQueries } from '../../queries/role.queries';
 import { query as masterQuery } from '../../queries/dbPool';
 import { TenantQueries } from '../../queries/tenant.queries';
 import { generateTenantPassword } from '../../utils/password';
-import { getTenantDbPool } from '../../utils/tenantDbProvisioner';
+import { getTenantDbPool, TenantDbProvisioner } from '../../utils/tenantDbProvisioner';
+import { TenantPoolManager } from '../../services/pool/tenantPoolManager';
 import { TenantAdminAuthQueries } from '../../queries/auth/tenantAdminAuth.queries';
 import { superAdminElectionQueries } from '../../queries/superAdminElection.queries';
 import { ElectionSyncService } from '../../services/superAdmin/electionSync.service';
@@ -354,6 +355,7 @@ export class TenantController {
     }
 
     const updated = await TenantQueries.updateTenantStatus(id, status);
+    await TenantQueries.invalidateTenantDbStatusCache(existing.tenantDbName, id);
     const formatted = attachFileUrls(updated, ['avatar'], req);
     const response = ApiResponse.success(formatted, `Tenant status updated to ${status}`);
     res.status(response.statusCode).json(response.body);
@@ -369,7 +371,14 @@ export class TenantController {
       throw new ApiError(404, 'Tenant not found');
     }
 
+    if (existing.tenantDbName) {
+      await TenantPoolManager.closePool(existing.tenantDbName).catch(() => {});
+      await TenantDbProvisioner.dropTenantDatabase(existing.tenantDbName);
+      await CacheService.invalidatePattern(`ranniti:tenant:${existing.tenantDbName}:*`).catch(() => {});
+    }
+
     await TenantQueries.deleteTenant(id);
+    await TenantQueries.invalidateTenantDbStatusCache(existing.tenantDbName, id);
     const response = ApiResponse.success({ id }, 'Tenant account deleted successfully');
     res.status(response.statusCode).json(response.body);
   });

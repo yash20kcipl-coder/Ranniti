@@ -114,6 +114,7 @@ export const voterQuerySchema = z.object({
     search: z.string().optional(),
     stateId: z.string().optional(),
     districtId: z.string().optional(),
+    pcId: z.string().optional(),
     boothId: z.string().optional(),
     acId: z.string().optional(),
     sectionNo: z.string().optional(),

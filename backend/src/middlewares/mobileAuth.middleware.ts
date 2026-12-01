@@ -1,5 +1,6 @@
 import { ApiError } from '../utils/apiError';
 import { asyncHandler } from '../utils/asyncHandler';
+import { TenantQueries } from '../queries/tenant.queries';
 import { Request, Response, NextFunction } from 'express';
 import { verifyJwtToken, JwtPayload } from '../utils/jwt';
 import { mobileAuthService } from '../services/mobileAuth.service';
@@ -37,6 +38,13 @@ export const authenticateMobileUser = asyncHandler(async (req: Request, _res: Re
   const ALLOWED_APP_ROLES = ['pc_leader', 'ac_leader', 'sub_leader', 'supporter'];
   if (!ALLOWED_APP_ROLES.includes(payload.role)) {
     return next(ApiError.forbidden('Forbidden: Web administrative accounts cannot access Mobile Application endpoints'));
+  }
+
+  if (tenantDbName) {
+    const isActive = await TenantQueries.isTenantDbActive(tenantDbName);
+    if (!isActive) {
+      return next(ApiError.unauthorized('Tenant account has been deleted or disabled'));
+    }
   }
 
   try {

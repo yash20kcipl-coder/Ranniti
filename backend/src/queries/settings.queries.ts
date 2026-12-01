@@ -180,7 +180,6 @@ export const settingsQueries = {
     const apnsKeyId = data.apnsKeyId !== undefined ? data.apnsKeyId : current.apnsKeyId;
     const apnsBundleId = data.apnsBundleId !== undefined ? data.apnsBundleId : current.apnsBundleId;
     const apnsAuthKey = data.apnsAuthKey !== undefined ? data.apnsAuthKey : current.apnsAuthKey;
-    const pushTriggers = JSON.stringify(data.pushTriggers !== undefined ? data.pushTriggers : current.pushTriggers);
 
     const candidateName = data.candidateName !== undefined ? data.candidateName : current.candidateName;
     const partyName = data.partyName !== undefined ? data.partyName : current.partyName;
@@ -201,17 +200,16 @@ export const settingsQueries = {
         apns_key_id = $6,
         apns_bundle_id = $7,
         apns_auth_key = $8,
-        push_triggers = $9::jsonb,
-        candidate_name = $10,
-        party_name = $11,
-        party_symbol_url = $12,
-        candidate_photo_url = $13,
-        polling_date = $14,
-        election_type = $15,
-        field_rules = $16::jsonb,
-        survey_field_points = $17::jsonb,
+        candidate_name = $9,
+        party_name = $10,
+        party_symbol_url = $11,
+        candidate_photo_url = $12,
+        polling_date = $13,
+        election_type = $14,
+        field_rules = $15::jsonb,
+        survey_field_points = $16::jsonb,
         updated_at = NOW()
-      WHERE id = $18
+      WHERE id = $17
       RETURNING *
     `;
 
@@ -224,7 +222,6 @@ export const settingsQueries = {
       apnsKeyId,
       apnsBundleId,
       apnsAuthKey,
-      pushTriggers,
       candidateName,
       partyName,
       partySymbolUrl,

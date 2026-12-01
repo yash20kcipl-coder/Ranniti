@@ -343,7 +343,9 @@ export class TenantSyncService {
       masterLookupSync['wards'] = {
         master: wardMasterCount,
         tenant: wardTenantCount,
-        synced: wardMasterCount === wardTenantCount,
+        synced:
+          wardMasterCount === wardTenantCount ||
+          (wardMasterCount === 0 && wardTenantCount > 0 && wardTenantCount <= Math.max(1, resolvedAcIds.length)),
       };
 
       // Scoped tables: Polling Booths
@@ -540,6 +542,29 @@ export class TenantSyncService {
            WHERE NOT (id = ANY($1::uuid[]))
              AND id NOT IN (SELECT DISTINCT party_id FROM voters WHERE party_id IS NOT NULL)`,
           [mPartyIds]
+        );
+      }
+
+      // Assembly Constituencies: remove out-of-scope ACs if unreferenced by voters, booths, or wards
+      if (resolvedAcIds.length > 0) {
+        await tenantPool.query(
+          `DELETE FROM assembly_constituencies
+           WHERE NOT (id = ANY($1::uuid[]))
+             AND id NOT IN (SELECT DISTINCT ac_id FROM voters WHERE ac_id IS NOT NULL)
+             AND id NOT IN (SELECT DISTINCT ac_id FROM booths WHERE ac_id IS NOT NULL)
+             AND id NOT IN (SELECT DISTINCT ac_id FROM wards WHERE ac_id IS NOT NULL)`,
+          [resolvedAcIds]
+        );
+      }
+
+      // Parliamentary Constituencies: remove out-of-scope PCs if unreferenced by voters or ACs
+      if (resolvedPcIds.length > 0) {
+        await tenantPool.query(
+          `DELETE FROM parliamentary_constituencies
+           WHERE NOT (id = ANY($1::uuid[]))
+             AND id NOT IN (SELECT DISTINCT pc_id FROM voters WHERE pc_id IS NOT NULL)
+             AND id NOT IN (SELECT DISTINCT pc_id FROM assembly_constituencies WHERE pc_id IS NOT NULL)`,
+          [resolvedPcIds]
         );
       }
 

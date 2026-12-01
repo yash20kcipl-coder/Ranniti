@@ -1,6 +1,7 @@
 import { ApiError } from '../utils/apiError';
 import { verifyJwtToken } from '../utils/jwt';
 import { CacheService } from '../services/cache.service';
+import { TenantQueries } from '../queries/tenant.queries';
 import { Request, Response, NextFunction } from 'express';
 import { TenantPoolManager } from '../services/pool/tenantPoolManager';
 
@@ -51,6 +52,13 @@ export const tenantAuth = async (req: Request, _res: Response, next: NextFunctio
 
     if (!tenantDbName) {
       return next(ApiError.badRequest('Tenant database specification missing in token or headers'));
+    }
+
+    if (payload.role !== 'super_admin') {
+      const isActive = await TenantQueries.isTenantDbActive(tenantDbName);
+      if (!isActive) {
+        return next(ApiError.unauthorized('Tenant account has been deleted or disabled'));
+      }
     }
 
     // Attach dynamic connection pool and database name for tenant database
