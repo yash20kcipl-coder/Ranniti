@@ -1,6 +1,5 @@
 import {
   Search,
-  Bell,
   LogOut,
   Shield,
   ChevronDown,

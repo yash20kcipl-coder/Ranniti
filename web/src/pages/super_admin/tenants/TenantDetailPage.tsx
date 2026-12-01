@@ -44,15 +44,15 @@ import {
   type TenantDbSyncStatus,
 } from '@/redux/actions/tenant';
 import toast from 'react-hot-toast';
+import { useAppDispatch } from '@/redux/hooks';
+import { useMasterData } from '@/hooks/useMasterData';
 import { formatPhoneNumber } from '@/utils/phoneUtils';
 import { SafeImage } from '@/components/common/SafeImage';
 import { FormInput } from '@/components/common/FormInput';
 import { PageHeader } from '@/components/common/PageHeader';
 import React, { useState, useCallback, useMemo } from 'react';
-import { useAppDispatch, useAppSelector } from '@/redux/hooks';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { useDebouncedEffect } from '@/hooks/useDebouncedEffect';
-import { useMasterData } from '@/hooks/useMasterData';
 import { ConfirmModal } from '@/components/common/ConfirmModal';
 
 // Clean, readable label mappings for lookup tables (prevents ugly text truncation)
