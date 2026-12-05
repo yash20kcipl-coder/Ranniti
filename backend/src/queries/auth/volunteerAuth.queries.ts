@@ -59,10 +59,16 @@ export class VolunteerAuthQueries {
   static async assignBoothsToVolunteer(userId: string, boothIds: string[], tenantDbName: string): Promise<void> {
     if (!tenantDbName) return;
     await TenantPoolManager.query(tenantDbName, `DELETE FROM user_booth_assignments WHERE user_id = $1`, [userId]);
-    if (boothIds && boothIds.length > 0) {
-      for (const boothId of boothIds) {
-        await TenantPoolManager.query(tenantDbName, `INSERT INTO user_booth_assignments (user_id, booth_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [userId, boothId]);
-      }
+    const uniqueBooths = Array.from(new Set((boothIds || []).filter(Boolean)));
+    if (uniqueBooths.length > 0) {
+      await TenantPoolManager.query(
+        tenantDbName,
+        `INSERT INTO user_booth_assignments (user_id, booth_id)
+         SELECT $1::uuid, b_id
+         FROM UNNEST($2::uuid[]) AS b_id
+         ON CONFLICT DO NOTHING`,
+        [userId, uniqueBooths]
+      );
     }
   }
 

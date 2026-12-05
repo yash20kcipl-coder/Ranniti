@@ -45,7 +45,7 @@ export async function resolveVolunteerVoterLink(
                        TRIM(CONCAT_WS(' ', first_name, middle_name, surname))) AS "voterName",
               mobile_no AS "mobileNo", booth_id AS "boothId", ac_id AS "acId"
        FROM voters
-       WHERE UPPER(epic_no) = UPPER($1)
+       WHERE epic_no = $1 OR epic_no = LOWER($1)
        LIMIT 1`,
       [trimmedEpic]
     );
@@ -127,7 +127,7 @@ export async function autoLinkVolunteersByEpic(
 
   if (epicNos !== undefined && cleanEpics.length === 0) return;
 
-  const filterClause = cleanEpics.length > 0 ? `AND UPPER(v.epic_no) = ANY($1::text[])` : '';
+  const filterClause = cleanEpics.length > 0 ? `AND v.epic_no = ANY($1::text[])` : '';
   const params = cleanEpics.length > 0 ? [cleanEpics] : [];
 
   await TenantPoolManager.query(
@@ -139,7 +139,7 @@ export async function autoLinkVolunteersByEpic(
      FROM voters v
      WHERE tu.voter_id IS NULL
        AND tu.epic_no IS NOT NULL
-       AND UPPER(tu.epic_no) = UPPER(v.epic_no)
+       AND UPPER(tu.epic_no) = v.epic_no
        ${filterClause}
        AND NOT EXISTS (
          SELECT 1 FROM tenant_users other WHERE other.voter_id = v.id AND other.id <> tu.id

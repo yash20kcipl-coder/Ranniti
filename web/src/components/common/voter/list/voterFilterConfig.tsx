@@ -820,6 +820,44 @@ const EpicCell: React.FC<{ epicNo?: string; isDead?: boolean }> = ({ epicNo, isD
   );
 };
 
+const getVolunteerTypeMeta = (role?: string | null, roleName?: string | null) => {
+  const normalizedRole = String(role || '').trim().toLowerCase();
+  const displayLabel = roleName?.trim();
+
+  switch (normalizedRole) {
+    case 'pc_leader':
+      return {
+        label: displayLabel || 'PC Leader',
+        badgeClass:
+          'bg-purple-100 text-purple-700 dark:bg-purple-950/70 dark:text-purple-300 border-purple-200/80 dark:border-purple-800/60',
+      };
+    case 'ac_leader':
+      return {
+        label: displayLabel || 'AC Leader',
+        badgeClass:
+          'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300 border-indigo-200/80 dark:border-indigo-800/60',
+      };
+    case 'sub_leader':
+      return {
+        label: displayLabel || 'Sub-Leader',
+        badgeClass:
+          'bg-amber-100 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300 border-amber-200/80 dark:border-amber-800/60',
+      };
+    case 'supporter':
+      return {
+        label: displayLabel || 'Booth Supporter',
+        badgeClass:
+          'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-800/60',
+      };
+    default:
+      return {
+        label: displayLabel || 'Volunteer',
+        badgeClass:
+          'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-800/60',
+      };
+  }
+};
+
 const RoleIconWithTooltip = ({
   label,
   subText,
@@ -891,6 +929,7 @@ export function buildVoterTableColumns(): Column<any>[] {
         const isSocialInf = Boolean(row.socialInfluencerScope || socialCount > 0);
         const isBothInf = isFamilyInf && isSocialInf;
         const isVol = Boolean(row.isVolunteer);
+        const volMeta = isVol ? getVolunteerTypeMeta(row.volunteerRole, row.volunteerRoleName) : null;
 
         return (
           <div className="flex items-center gap-2.5">
@@ -938,16 +977,13 @@ export function buildVoterTableColumns(): Column<any>[] {
                     <SocialInfluencerIcon size={12} />
                   </RoleIconWithTooltip>
                 ) : null}
-                {isVol && (
+                {isVol && volMeta && (
                   <RoleIconWithTooltip
                     label="Volunteer"
                     subText={
-                      row.volunteerRoleName &&
-                      row.volunteerRoleName.trim().toLowerCase() !== 'volunteer'
-                        ? row.volunteerRoleName
-                        : undefined
+                      volMeta.label.toLowerCase() !== 'volunteer' ? volMeta.label : undefined
                     }
-                    className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 shrink-0"
+                    className={`inline-flex items-center justify-center w-5 h-5 rounded-md border shrink-0 ${volMeta.badgeClass}`}
                   >
                     <VolunteerShieldIcon size={12} />
                   </RoleIconWithTooltip>

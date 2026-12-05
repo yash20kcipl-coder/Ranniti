@@ -438,7 +438,7 @@ export const VolunteerFormModal: React.FC<VolunteerFormModalProps> = ({
         )}
 
         {/* 5. Mobile App Access Control */}
-        <div className="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/40">
+        <div className="px-3 py-2.5 rounded-md border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/40">
           <FormInput
             type="switch"
             label="Allow Mobile App Access"
@@ -448,11 +448,6 @@ export const VolunteerFormModal: React.FC<VolunteerFormModalProps> = ({
                 ...editingVolunteer,
                 hasMobileAccess: (e.target as HTMLInputElement).checked,
               })
-            }
-            helperText={
-              editingVolunteer?.hasMobileAccess === false
-                ? 'Field-only volunteer (no mobile app login).'
-                : 'Can log in to the mobile app using mobile or email.'
             }
           />
         </div>

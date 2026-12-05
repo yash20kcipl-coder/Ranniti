@@ -480,11 +480,14 @@ export class MobileTeamService {
     if (payload.assignedBoothIds !== undefined && Array.isArray(payload.assignedBoothIds)) {
       await TenantPoolManager.query(tenantDbName, 'DELETE FROM user_booth_assignments WHERE user_id = $1', [memberId]);
       const uniqueBooths = Array.from(new Set(payload.assignedBoothIds.filter(Boolean)));
-      for (const bId of uniqueBooths) {
+      if (uniqueBooths.length > 0) {
         await TenantPoolManager.query(
           tenantDbName,
-          'INSERT INTO user_booth_assignments (user_id, booth_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
-          [memberId, bId]
+          `INSERT INTO user_booth_assignments (user_id, booth_id)
+           SELECT $1::uuid, b_id
+           FROM UNNEST($2::uuid[]) AS b_id
+           ON CONFLICT DO NOTHING`,
+          [memberId, uniqueBooths]
         );
       }
     }
