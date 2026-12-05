@@ -21,7 +21,6 @@ import { useFilterParams, cleanParams } from '@/hooks/useFilterParams';
 import { FilterBar } from '@/components/common/FilterBar';
 import { DataTable } from '@/components/common/DataTable';
 import { PageHeader } from '@/components/common/PageHeader';
-import type { FamilyInfluencerTarget, SocialInfluencerTarget } from '@/components/common/influencer';
 
 // Screen Subcomponents & Utilities
 import {
@@ -83,20 +82,15 @@ export const VotersPage: React.FC = () => {
       socialInfluencerScope: savedFilters?.socialInfluencerScope ?? '',
       influencerStatus: savedFilters?.influencerStatus ?? '',
       influencerRole: savedFilters?.influencerRole ?? '',
+      isVolunteer: savedFilters?.isVolunteer ?? '',
     },
     initialPage: savedFilters?.page ?? 1,
     initialLimit: savedFilters?.limit ?? 25,
   });
   // ─── UI Modal State ──────────────────────────────────────────────────────────
   const { boothId } = filterParams;
-  const [linkModalOpen, setLinkModalOpen] = useState(false);
-  const [familyModalOpen, setFamilyModalOpen] = useState(false);
-  const [socialModalOpen, setSocialModalOpen] = useState(false);
-  const [linkTargetVoterIds, setLinkTargetVoterIds] = useState<string[]>([]);
+  const [manageInfluencerVoter, setManageInfluencerVoter] = useState<any | null>(null);
   const [activeRowMenuId, setActiveRowMenuId] = useState<string | null>(null);
-  const [linkInfluencerType, setLinkInfluencerType] = useState<'family' | 'social'>('family');
-  const [targetFamilyInfluencer, setTargetFamilyInfluencer] = useState<FamilyInfluencerTarget | null>(null);
-  const [targetSocialInfluencer, setTargetSocialInfluencer] = useState<SocialInfluencerTarget | null>(null);
   const [familyInfluencers, setFamilyInfluencers] = useState<any[]>([]);
   const [socialInfluencers, setSocialInfluencers] = useState<any[]>([]);
   const [selectedVoter, setSelectedVoter] = useState<any>(null);
@@ -370,10 +364,7 @@ export const VotersPage: React.FC = () => {
             setActiveRowMenuId={setActiveRowMenuId}
             onView={() => navigate(`/dashboard/voters/${row.id}`)}
             onEdit={() => navigate(`/dashboard/voters/${row.id}/edit`)}
-            onSetFamilyInfluencer={(target) => { setTargetFamilyInfluencer(target); setFamilyModalOpen(true); }}
-            onSetSocialInfluencer={(target) => { setTargetSocialInfluencer(target); setSocialModalOpen(true); }}
-            onLinkFamilyHead={(voterId) => { setLinkTargetVoterIds([voterId]); setLinkInfluencerType('family'); setLinkModalOpen(true); }}
-            onLinkSocialLeader={(voterId) => { setLinkTargetVoterIds([voterId]); setLinkInfluencerType('social'); setLinkModalOpen(true); }}
+            onManageInfluencer={(voter) => setManageInfluencerVoter(voter)}
           />
         )}
       />
@@ -383,19 +374,8 @@ export const VotersPage: React.FC = () => {
         setIsDeleteModalOpen={setIsDeleteModalOpen}
         selectedVoter={selectedVoter}
         onDeleteConfirm={handleDeleteConfirm}
-        familyModalOpen={familyModalOpen}
-        setFamilyModalOpen={setFamilyModalOpen}
-        targetFamilyInfluencer={targetFamilyInfluencer}
-        setTargetFamilyInfluencer={setTargetFamilyInfluencer}
-        socialModalOpen={socialModalOpen}
-        setSocialModalOpen={setSocialModalOpen}
-        targetSocialInfluencer={targetSocialInfluencer}
-        setTargetSocialInfluencer={setTargetSocialInfluencer}
-        linkModalOpen={linkModalOpen}
-        setLinkModalOpen={setLinkModalOpen}
-        linkTargetVoterIds={linkTargetVoterIds}
-        setLinkTargetVoterIds={setLinkTargetVoterIds}
-        linkInfluencerType={linkInfluencerType}
+        manageInfluencerVoter={manageInfluencerVoter}
+        setManageInfluencerVoter={setManageInfluencerVoter}
         onInfluencerSuccess={handleInfluencerSuccess}
       />
 

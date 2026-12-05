@@ -17,6 +17,7 @@ export interface TenantRolePackage {
 export interface VoterPermissions {
   canViewVoter: boolean;
   canEditContact: boolean;
+  canEditSyncedContact?: boolean;
   canEditDemographics: boolean;
   canEditInclination: boolean;
   canEditVoterStatus: boolean;

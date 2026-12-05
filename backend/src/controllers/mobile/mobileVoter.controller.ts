@@ -25,6 +25,7 @@ export class MobileVoterController {
       isFamilyInfluencer: query.isFamilyInfluencer !== undefined ? String(query.isFamilyInfluencer) === 'true' : undefined,
       socialInfluencerScope: (query.socialInfluencerScope as string) || (String(query.isSocialInfluencer) === 'true' ? 'any' : undefined),
       influencerRole: (query.influencerRole && query.influencerRole !== 'all') ? (query.influencerRole as string) : '',
+      isVolunteer: (query.isVolunteer !== undefined && query.isVolunteer !== '' && query.isVolunteer !== 'all') ? String(query.isVolunteer) : '',
       society: (query.society as string) || '',
       page: query.page ? parseInt(query.page as string, 10) : 1,
       limit: query.limit ? parseInt(query.limit as string, 10) : 25,

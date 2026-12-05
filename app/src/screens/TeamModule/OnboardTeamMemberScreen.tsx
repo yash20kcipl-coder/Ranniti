@@ -7,6 +7,7 @@ import {
   ActivityIndicator,
   FlatList,
   TextInput,
+  Switch,
 } from 'react-native';
 import {
   fetchCreatableRolesAction,
@@ -100,6 +101,53 @@ export const OnboardTeamMemberScreen: React.FC = () => {
   );
   const [isAttachmentModalOpen, setIsAttachmentModalOpen] = useState(false);
   const [status, setStatus] = useState<string>(memberToEdit?.status || 'active');
+  const [epicNo, setEpicNo] = useState<string>(memberToEdit?.epicNo || '');
+  const [linkedVoterId, setLinkedVoterId] = useState<string | null>(memberToEdit?.voterId || null);
+  const [voterLookupLoading, setVoterLookupLoading] = useState(false);
+  const [hasMobileAccess, setHasMobileAccess] = useState<boolean>(
+    memberToEdit?.hasMobileAccess !== false
+  );
+
+  const handleLookupVoterByEpic = async () => {
+    const trimmed = epicNo.trim().toUpperCase();
+    if (!trimmed) return;
+    try {
+      setVoterLookupLoading(true);
+      const res = await apiClient.get('/mobile/voters', {
+        params: { search: trimmed, limit: 10 },
+      });
+      const raw = res?.data?.data || res?.data;
+      const list: any[] = Array.isArray(raw) ? raw : raw?.voters || raw?.items || [];
+      const found = list.find(
+        (v) => String(v.epicNo || '').trim().toUpperCase() === trimmed
+      );
+      if (!found) {
+        toast.error(t('voterIdNotFound'));
+        setLinkedVoterId(null);
+        return;
+      }
+      setLinkedVoterId(found.id);
+      setEpicNo(found.epicNo);
+      const fullName = [
+        found.engFirstName || found.firstName,
+        found.engMiddleName || found.middleName,
+        found.engSurname || found.surname,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .trim();
+      const voterMobile = String(found.mobileNo || '')
+        .replace(/\D/g, '')
+        .slice(-10);
+      if (!name.trim() && fullName) setName(fullName);
+      if (!mobile.trim() && voterMobile) setMobile(voterMobile);
+      toast.success(`${t('linkedVoterLabel')}: ${found.epicNo}`);
+    } catch {
+      toast.error(t('voterIdNotFound'));
+    } finally {
+      setVoterLookupLoading(false);
+    }
+  };
 
   // Fetch AC master options if logged in user is a PC Leader
   useEffect(() => {
@@ -294,6 +342,9 @@ export const OnboardTeamMemberScreen: React.FC = () => {
         assignedBoothIds: selectedBoothIds,
         status: status,
         avatar: avatarUri || undefined,
+        voterId: linkedVoterId,
+        epicNo: epicNo.trim() || undefined,
+        hasMobileAccess,
       };
 
       dispatch(
@@ -314,6 +365,9 @@ export const OnboardTeamMemberScreen: React.FC = () => {
         assignedAcId: effectiveAcId,
         assignedBoothIds: selectedBoothIds,
         avatar: avatarUri || undefined,
+        voterId: linkedVoterId,
+        epicNo: epicNo.trim() || undefined,
+        hasMobileAccess,
       };
 
       dispatch(
@@ -483,6 +537,53 @@ export const OnboardTeamMemberScreen: React.FC = () => {
           </View>
 
           <View>
+            {/* Optional Voter ID Link */}
+            <View style={styles.voterLinkBox}>
+              <View style={styles.voterLinkHeader}>
+                <Text style={styles.voterLinkTitle}>{t('linkVoterProfileOptional')}</Text>
+                {Boolean(linkedVoterId) && (
+                  <TouchableOpacity
+                    onPress={() => {
+                      setLinkedVoterId(null);
+                      setEpicNo('');
+                    }}
+                  >
+                    <Text style={styles.unlinkText}>{t('unlinkVoter')}</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+              <View style={styles.voterLookupRow}>
+                <View style={{ flex: 1 }}>
+                  <AppTextInput
+                    placeholder={t('voterIdEpicPlaceholder')}
+                    autoCapitalize="characters"
+                    value={epicNo}
+                    onChangeText={(val) => {
+                      const upper = val.toUpperCase();
+                      setEpicNo(upper);
+                      if (!upper.trim()) setLinkedVoterId(null);
+                    }}
+                  />
+                </View>
+                <TouchableOpacity
+                  style={[styles.verifyBtn, (!epicNo.trim() || voterLookupLoading) && { opacity: 0.5 }]}
+                  disabled={!epicNo.trim() || voterLookupLoading}
+                  onPress={handleLookupVoterByEpic}
+                  activeOpacity={0.8}
+                >
+                  {voterLookupLoading ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.verifyBtnText}>{t('verifyVoterId')}</Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+              {Boolean(linkedVoterId) && (
+                <Text style={styles.linkedVoterSuccess}>
+                  ✓ {t('linkedVoterLabel')}: {epicNo}
+                </Text>
+              )}
+            </View>
 
             <AppTextInput
               label={t('fullName') + ' *'}
@@ -509,8 +610,22 @@ export const OnboardTeamMemberScreen: React.FC = () => {
               onChangeText={setEmail}
             />
 
+            {/* Mobile App Access Toggle */}
+            <View style={styles.accessToggleCard}>
+              <View style={{ flex: 1, paddingRight: 12 }}>
+                <Text style={styles.accessToggleTitle}>{t('allowMobileAppAccess')}</Text>
+                <Text style={styles.accessToggleHint}>{t('mobileAppAccessHint')}</Text>
+              </View>
+              <Switch
+                value={hasMobileAccess}
+                onValueChange={setHasMobileAccess}
+                trackColor={{ false: '#CBD5E1', true: `${theme.colors.primary}60` }}
+                thumbColor={hasMobileAccess ? theme.colors.primary : '#94A3B8'}
+              />
+            </View>
+
             {/* Auto-Generated Password Preview (Create Mode) */}
-            {!isEditing && Boolean(name.trim() && mobile.trim()) && (
+            {!isEditing && hasMobileAccess && Boolean(name.trim() && mobile.trim()) && (
               <View style={styles.passwordPreviewCard}>
                 <View style={styles.passwordPreviewLeft}>
                   <MaterialDesignIcons name="lock" size={18} color={theme.colors.primary} />
@@ -1281,5 +1396,77 @@ const createStyles = (theme: Theme) =>
     statusChipTextActive: {
       fontFamily: FontFamily.bold,
       color: theme.colors.primary || '#1E40AF',
+    },
+    voterLinkBox: {
+      padding: 12,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: theme.colors.border || '#E2E8F0',
+      backgroundColor: theme.colors.subtleSurface || '#F8FAFC',
+      marginBottom: 12,
+    },
+    voterLinkHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 6,
+    },
+    voterLinkTitle: {
+      fontFamily: FontFamily.semiBold,
+      fontSize: rfValue(12),
+      color: theme.colors.text || '#0F172A',
+    },
+    unlinkText: {
+      fontFamily: FontFamily.semiBold,
+      fontSize: rfValue(11),
+      color: '#DC2626',
+    },
+    voterLookupRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    verifyBtn: {
+      backgroundColor: theme.colors.primary || '#1E40AF',
+      paddingHorizontal: 14,
+      paddingVertical: 11,
+      borderRadius: 10,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginBottom: 8,
+    },
+    verifyBtnText: {
+      fontFamily: FontFamily.bold,
+      fontSize: rfValue(12),
+      color: '#FFFFFF',
+    },
+    linkedVoterSuccess: {
+      fontFamily: FontFamily.semiBold,
+      fontSize: rfValue(11),
+      color: '#15803D',
+      marginTop: 2,
+    },
+    accessToggleCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      padding: 12,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: theme.colors.border || '#E2E8F0',
+      backgroundColor: theme.colors.subtleSurface || '#F8FAFC',
+      marginTop: 8,
+      marginBottom: 8,
+    },
+    accessToggleTitle: {
+      fontFamily: FontFamily.semiBold,
+      fontSize: rfValue(12.5),
+      color: theme.colors.text || '#0F172A',
+    },
+    accessToggleHint: {
+      fontFamily: FontFamily.regular,
+      fontSize: rfValue(10.5),
+      color: theme.colors.textSecondary || '#64748B',
+      marginTop: 2,
     },
   });

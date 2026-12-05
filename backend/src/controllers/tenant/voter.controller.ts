@@ -34,6 +34,7 @@ export class VoterController {
       socialInfluencerScope: (req.query.socialInfluencerScope as string) || (req.query.isSocialInfluencer === 'true' ? 'any' : undefined),
       influencerStatus: req.query.influencerStatus as string,
       influencerRole: req.query.influencerRole as string,
+      isVolunteer: req.query.isVolunteer as string,
       cachedTotal: req.query.cachedTotal ? parseInt(req.query.cachedTotal as string, 10) : undefined,
     };
 

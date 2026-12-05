@@ -48,7 +48,14 @@ export const authenticateMobileUser = asyncHandler(async (req: Request, _res: Re
   }
 
   try {
-    req.mobileUser = await mobileAuthService.getMobileProfileFast(userId, tenantDbName);
+    const mobileUser = await mobileAuthService.getMobileProfileFast(userId, tenantDbName);
+    if (mobileUser.status && mobileUser.status !== 'active') {
+      return next(ApiError.forbidden(`Account is ${mobileUser.status}. Please contact administrator.`));
+    }
+    if (mobileUser.hasMobileAccess === false) {
+      return next(ApiError.forbidden('Mobile app access is disabled for this volunteer. Please contact your campaign administrator.'));
+    }
+    req.mobileUser = mobileUser;
   } catch (error: any) {
     if (error?.statusCode === 404 || error?.message?.toLowerCase().includes('not found')) {
       return next(ApiError.unauthorized('Mobile user profile not found. Please log in again.'));

@@ -53,7 +53,7 @@ export const VoterSyncReportPage: React.FC = () => {
 
   useDebouncedEffect(
     () => {
-      dispatch(fetchTenantVolunteers());
+      dispatch(fetchTenantVolunteers({ hasMobileAccess: 'true' }));
     },
     150,
     [dispatch]
@@ -78,7 +78,8 @@ export const VoterSyncReportPage: React.FC = () => {
   );
 
   const volunteerOptions: Option[] = useMemo(() => {
-    const filtered = role ? volunteers.filter((v) => v.role === role) : volunteers;
+    const appEnabled = volunteers.filter((v) => v.hasMobileAccess !== false);
+    const filtered = role ? appEnabled.filter((v) => v.role === role) : appEnabled;
     return [
       { label: 'All Volunteers', value: '' },
       ...filtered.map((v) => ({
@@ -241,6 +242,11 @@ export const VoterSyncReportPage: React.FC = () => {
               <TableMonoText muted>
                 {row.volunteerMobile ? formatPhoneNumber(row.volunteerMobile) : 'No Phone'}
               </TableMonoText>
+              {row.volunteerEpicNo && (
+                <span className="text-[9px] font-mono font-semibold text-indigo-600 dark:text-indigo-400">
+                  {row.volunteerEpicNo}
+                </span>
+              )}
             </div>
           </div>
         ),

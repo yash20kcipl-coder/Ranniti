@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { ALL_ROLES } from './auth.schema';
 
+const optionalBooleanFromForm = z
+  .union([z.boolean(), z.enum(['true', 'false']).transform((v) => v === 'true')])
+  .optional();
+
 export const createAdminUserSchema = z.object({
   body: z.object({
     name: z.string().min(2, 'Name must be at least 2 characters long'),
@@ -13,7 +17,10 @@ export const createAdminUserSchema = z.object({
     tenantDbName: z.string().nullable().optional(),
     parentLeaderId: z.string().uuid().nullable().optional(),
     assignedAcId: z.string().uuid().nullable().optional(),
-    assignedBoothIds: z.array(z.string().uuid()).optional(),
+    assignedBoothIds: z.array(z.string().uuid()).nullable().optional(),
+    voterId: z.string().uuid().nullable().optional().or(z.literal('')),
+    epicNo: z.string().nullable().optional(),
+    hasMobileAccess: optionalBooleanFromForm,
   }),
 });
 
@@ -31,7 +38,10 @@ export const updateAdminUserSchema = z.object({
     status: z.enum(['active', 'inactive', 'suspended']).optional(),
     parentLeaderId: z.string().uuid().nullable().optional(),
     assignedAcId: z.string().uuid().nullable().optional(),
-    assignedBoothIds: z.array(z.string().uuid()).optional(),
+    assignedBoothIds: z.array(z.string().uuid()).nullable().optional(),
+    voterId: z.string().uuid().nullable().optional().or(z.literal('')),
+    epicNo: z.string().nullable().optional(),
+    hasMobileAccess: optionalBooleanFromForm,
   }),
 });
 

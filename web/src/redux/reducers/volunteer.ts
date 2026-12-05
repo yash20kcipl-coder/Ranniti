@@ -13,6 +13,9 @@ export interface VolunteerRecord {
   assignedAcId?: string | null;
   assignedBoothIds?: string[];
   assignedBoothCount?: number;
+  voterId?: string | null;
+  epicNo?: string | null;
+  hasMobileAccess?: boolean;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -23,6 +26,8 @@ export interface VolunteerBoothCoverage {
   acLeadersCount: number;
   subLeadersCount: number;
   supportersCount: number;
+  mobileAppEnabledCount?: number;
+  noAppAccessCount?: number;
   totalBooths: number;
   coveredBooths: number;
   coveragePercentage: number;
@@ -40,6 +45,8 @@ export interface VolunteerKpiStats {
   totalVoterTouches: number;
   activeVolunteersCount: number;
   totalVolunteersCount: number;
+  mobileAppEnabledCount?: number;
+  noAppAccessCount?: number;
 }
 
 export interface VolunteerRoleBreakdownItem {
@@ -59,6 +66,9 @@ export interface VolunteerLeaderboardItem {
   avatar: string | null;
   role: string;
   roleName: string;
+  voterId?: string | null;
+  epicNo?: string | null;
+  hasMobileAccess?: boolean;
   assignedBoothsCount: number;
   assignedVotersCount: number;
   uniqueVotersTouched: number;

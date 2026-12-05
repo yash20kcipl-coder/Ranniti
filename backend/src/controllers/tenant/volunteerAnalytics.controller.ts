@@ -15,12 +15,13 @@ export class VolunteerAnalyticsController {
       return;
     }
 
-    const { timeRange, role, boothId } = req.query;
+    const { timeRange, role, boothId, hasMobileAccess } = req.query;
 
     const filters: VolunteerAnalyticsFilters = {
       timeRange: (timeRange as '7d' | '30d' | 'all') || '30d',
       role: role ? String(role) : undefined,
       boothId: boothId ? String(boothId) : undefined,
+      hasMobileAccess: hasMobileAccess ? (String(hasMobileAccess) as 'all' | 'true' | 'false') : undefined,
     };
 
     const analytics = await volunteerAnalyticsService.getVolunteerAnalytics(tenantDbName, filters);

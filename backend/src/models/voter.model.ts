@@ -69,6 +69,11 @@ export interface Voter {
   socialInfluencedCount?: number;
   socialInfluencerScope?: 'booth' | 'ac' | null;
 
+  isVolunteer?: boolean;
+  volunteerId?: string | null;
+  volunteerRole?: string | null;
+  volunteerRoleName?: string | null;
+
   familyId?: string | null;
   familyRelation?: string | null;
 
@@ -145,6 +150,7 @@ export interface VoterFilterParams {
   socialInfluencerScope?: 'booth' | 'ac' | 'any' | string;
   influencerStatus?: string;
   influencerRole?: string;
+  isVolunteer?: boolean | string;
   cachedTotal?: number;
   society?: string;
   userId?: string;

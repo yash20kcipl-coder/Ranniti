@@ -2,6 +2,7 @@ export const SET_SYNC_LOADING = 'SET_SYNC_LOADING';
 export const SET_SYNCED_VOTERS = 'SET_SYNCED_VOTERS';
 export const SET_SYNCING_DEVICE = 'SET_SYNCING_DEVICE';
 export const REMOVE_SYNCED_VOTER = 'REMOVE_SYNCED_VOTER';
+export const UPDATE_SYNCED_VOTER = 'UPDATE_SYNCED_VOTER';
 export const SET_DEVICE_CONTACTS = 'SET_DEVICE_CONTACTS';
 export const RESET_SYNCED_VOTERS = 'RESET_SYNCED_VOTERS';
 export const APPEND_SYNCED_VOTERS = 'APPEND_SYNCED_VOTERS';
@@ -116,6 +117,16 @@ const contactSyncReducer = (state = initialState, action: any): ContactSyncState
         ...state,
         syncedVoters: filtered,
         totalSyncedCount: Math.max(0, state.totalSyncedCount - 1),
+      };
+    }
+
+    case UPDATE_SYNCED_VOTER: {
+      const updatedItem: SyncedContactVoter = action.payload;
+      return {
+        ...state,
+        syncedVoters: state.syncedVoters.map((v) =>
+          v.voterId === updatedItem.voterId ? { ...v, ...updatedItem } : v
+        ),
       };
     }
 

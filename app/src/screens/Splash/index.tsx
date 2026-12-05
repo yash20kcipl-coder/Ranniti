@@ -45,7 +45,7 @@ const Splash: React.FC = () => {
 
     try {
       const storedToken = await Storage.get(STORAGE_KEYS.TOKEN);
-      const token = storedToken || auth?.token;
+      const token = storedToken || (auth?.isLoggedIn ? auth?.token : null);
 
       if (token) {
         (globalThis as any).token = token;

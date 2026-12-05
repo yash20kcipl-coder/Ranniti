@@ -16,7 +16,7 @@ export class TenantReportController {
       return;
     }
 
-    const { page, limit, search, role, volunteerId, boothId, startDate, endDate } = req.query;
+    const { page, limit, search, role, volunteerId, boothId, startDate, endDate, hasMobileAccess } = req.query;
 
     const result = await tenantReportService.getVoterSyncReport(tenantDbName, {
       page: page ? Number(page) : 1,
@@ -27,6 +27,7 @@ export class TenantReportController {
       boothId: boothId ? String(boothId) : undefined,
       startDate: startDate ? String(startDate) : undefined,
       endDate: endDate ? String(endDate) : undefined,
+      hasMobileAccess: hasMobileAccess ? (String(hasMobileAccess) as 'all' | 'true' | 'false') : undefined,
     });
 
     const formattedItems = result.items.map((item) =>
@@ -121,7 +122,7 @@ export class TenantReportController {
       return;
     }
 
-    const { search, role, volunteerId, boothId, startDate, endDate } = req.query;
+    const { search, role, volunteerId, boothId, startDate, endDate, hasMobileAccess } = req.query;
     await tenantReportService.exportVoterSyncExcel(
       tenantDbName,
       {
@@ -131,6 +132,7 @@ export class TenantReportController {
         boothId: boothId ? String(boothId) : undefined,
         startDate: startDate ? String(startDate) : undefined,
         endDate: endDate ? String(endDate) : undefined,
+        hasMobileAccess: hasMobileAccess ? (String(hasMobileAccess) as 'all' | 'true' | 'false') : undefined,
       },
       res
     );
@@ -164,12 +166,13 @@ export class TenantReportController {
       return;
     }
 
-    const { timeRange, role } = req.query;
+    const { timeRange, role, hasMobileAccess } = req.query;
     await tenantReportService.exportVolunteerOutreachExcel(
       tenantDbName,
       {
         timeRange: timeRange === '7d' || timeRange === 'all' ? timeRange : '30d',
         role: role ? String(role) : undefined,
+        hasMobileAccess: hasMobileAccess ? (String(hasMobileAccess) as 'all' | 'true' | 'false') : undefined,
       },
       res
     );

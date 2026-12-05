@@ -130,6 +130,22 @@ export class TenantQueries {
   }
 
   /**
+   * Marks any orphaned 'provisioning' tenants as 'failed' on server startup
+   * so interrupted runs surface a retryable state instead of spinning forever.
+   */
+  static async markOrphanedProvisioningAsFailed(): Promise<number> {
+    const res = await query(
+      `UPDATE tenants
+       SET status = 'failed',
+           error_message = 'Provisioning interrupted by server restart',
+           updated_at = NOW()
+       WHERE status = 'provisioning'`,
+      []
+    );
+    return res.rowCount || 0;
+  }
+
+  /**
    * Retrieves a single tenant by primary key.
    */
   static async getById(tenantId: string): Promise<Tenant | null> {

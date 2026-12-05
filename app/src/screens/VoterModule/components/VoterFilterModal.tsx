@@ -99,7 +99,7 @@ export const VoterFilterModal: React.FC<VoterFilterModalProps> = ({
       },
       {
         id: 'any',
-        title: `🌟 ${t('anyInfluencer') || 'Any Influencer'}`,
+        title: `🤝 ${t('anyInfluencer') || 'Any Influencer'}`,
         desc: t('allRegisteredFieldLeaders') || 'All registered field leaders',
         icon: 'star-circle-outline',
       },

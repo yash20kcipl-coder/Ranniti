@@ -45,7 +45,7 @@ export const Dashboard: React.FC = () => {
 
   useEffect(() => {
     dispatch(checkAndSyncDatasetsAction());
-    dispatch(fetchAssignedBoothsAction(1, false, '', 500));
+    dispatch(fetchAssignedBoothsAction(1, false, '', 2000));
   }, [dispatch]);
 
   useFocusEffect(
@@ -100,10 +100,10 @@ export const Dashboard: React.FC = () => {
   }, [navigation]);
 
   const handleNavigateElectionPolling = useCallback(() => {
-    if (navigation?.navigate) {
+    if (activeElectionName && navigation?.navigate) {
       navigation.navigate(SCREENS.ELECTION_POLLING);
     }
-  }, [navigation]);
+  }, [activeElectionName, navigation]);
 
   const totalScore = dashboard.surveyScore?.myStats?.summary?.totalScore || 0;
   const rank = dashboard.surveyScore?.rank || 0;
@@ -149,6 +149,7 @@ export const Dashboard: React.FC = () => {
                 <DashboardBoothFilter
                   variant="hero-text"
                   booths={boothsState.booths}
+                  totalBooths={boothsState.pagination.total || dashboard.assignedBoothsCount || boothsState.booths.length}
                   selectedBoothId={selectedBoothId}
                   onSelectBooth={setSelectedBoothId}
                   loading={boothsState.loading && boothsState.booths.length === 0}
@@ -218,6 +219,7 @@ export const Dashboard: React.FC = () => {
                 <DashboardBoothFilter
                   variant="light-pill"
                   booths={boothsState.booths}
+                  totalBooths={boothsState.pagination.total || dashboard.assignedBoothsCount || boothsState.booths.length}
                   selectedBoothId={selectedBoothId}
                   onSelectBooth={setSelectedBoothId}
                   loading={boothsState.loading && boothsState.booths.length === 0}
@@ -275,7 +277,7 @@ export const Dashboard: React.FC = () => {
             dispatch(fetchDashboardMetricsAction(selectedBoothId || undefined));
             dispatch(fetchMySurveyScoreAction('30d'));
             dispatch(fetchProfileAndRoleAccessAction());
-            dispatch(fetchAssignedBoothsAction(1, false, '', 500));
+            dispatch(fetchAssignedBoothsAction(1, false, '', 2000));
           }}
         >
           {/* Primary Metrics Grid Section (Booths & Voters) */}

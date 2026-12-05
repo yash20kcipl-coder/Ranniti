@@ -33,6 +33,9 @@ export interface VolunteerLeaderboardEntry {
   mobile: string;
   avatar: string | null;
   role: string;
+  voterId: string | null;
+  epicNo: string | null;
+  hasMobileAccess: boolean;
   totalScore: number;
   votersSurveyed: number;
   fieldsUpdated: number;
@@ -67,6 +70,7 @@ export interface SurveyScoringFilters {
   boothId?: string;
   role?: string;
   search?: string;
+  hasMobileAccess?: 'all' | 'true' | 'false' | boolean;
   page?: number;
   limit?: number;
 }
@@ -195,7 +199,11 @@ export class SurveyScoringService {
       timeFilter = "AND vfu.created_at >= NOW() - INTERVAL '30 days'";
     }
 
-    const whereConditions: string[] = ["u.status = 'active'"];
+    const whereConditions: string[] = [
+      "u.status = 'active'",
+      "u.has_mobile_access = true",
+      "u.role IN ('pc_leader', 'ac_leader', 'leader', 'sub_leader', 'supporter')",
+    ];
     const params: any[] = [];
     let pIdx = 1;
 
@@ -212,8 +220,15 @@ export class SurveyScoringService {
     }
 
     if (filters.search && filters.search.trim()) {
-      whereConditions.push(`(u.name ILIKE $${pIdx} OR u.mobile ILIKE $${pIdx})`);
+      whereConditions.push(`(u.name ILIKE $${pIdx} OR u.mobile ILIKE $${pIdx} OR v.epic_no ILIKE $${pIdx} OR u.epic_no ILIKE $${pIdx})`);
       params.push(`%${filters.search.trim()}%`);
+      pIdx++;
+    }
+
+    if (filters.hasMobileAccess !== undefined && String(filters.hasMobileAccess) !== '' && filters.hasMobileAccess !== 'all') {
+      const boolVal = filters.hasMobileAccess === true || String(filters.hasMobileAccess).toLowerCase() === 'true';
+      whereConditions.push(`u.has_mobile_access = $${pIdx}`);
+      params.push(boolVal);
       pIdx++;
     }
 
@@ -241,6 +256,9 @@ export class SurveyScoringService {
         u.mobile,
         u.avatar,
         u.role,
+        u.voter_id AS "voterId",
+        COALESCE(v.epic_no, u.epic_no) AS "epicNo",
+        u.has_mobile_access AS "hasMobileAccess",
         COALESCE(vs.total_score, 0)::int AS "totalScore",
         COALESCE(vs.voters_surveyed, 0)::int AS "votersSurveyed",
         COALESCE(vs.fields_updated, 0)::int AS "fieldsUpdated",
@@ -250,6 +268,7 @@ export class SurveyScoringService {
         COALESCE(vs.status_points, 0)::int AS "statusPoints",
         vs.last_active_at AS "lastActiveAt"
       FROM tenant_users u
+      LEFT JOIN voters v ON v.id = u.voter_id
       LEFT JOIN volunteer_scores vs ON vs.volunteer_id = u.id
       WHERE ${whereClause}
       ORDER BY "totalScore" DESC, "votersSurveyed" DESC, u.name ASC
@@ -263,6 +282,9 @@ export class SurveyScoringService {
       mobile: row.mobile,
       avatar: row.avatar,
       role: row.role,
+      voterId: row.voterId || null,
+      epicNo: row.epicNo || null,
+      hasMobileAccess: row.hasMobileAccess !== false,
       totalScore: row.totalScore,
       votersSurveyed: row.votersSurveyed,
       fieldsUpdated: row.fieldsUpdated,

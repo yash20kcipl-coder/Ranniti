@@ -16,6 +16,9 @@ export interface VolunteerLeaderboardRow {
   mobile: string;
   avatar: string | null;
   role: string;
+  voterId?: string | null;
+  epicNo?: string | null;
+  hasMobileAccess?: boolean;
   totalScore: number;
   votersSurveyed: number;
   fieldsUpdated: number;
@@ -108,6 +111,7 @@ export const fetchSurveyLeaderboard = (filters: {
   boothId?: string;
   role?: string;
   search?: string;
+  hasMobileAccess?: string;
 } = {}) => {
   return async (dispatch: AppDispatch) => {
     dispatch(setSurveyLeaderboardLoading(true));

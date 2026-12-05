@@ -105,13 +105,16 @@ export class MobileAuthService {
       }
 
       const activeMobileProfiles = allProfiles.filter(
-        (p) => p.status === 'active' && ALLOWED_MOBILE_ROLES.includes(p.role as any)
+        (p) => p.status === 'active' && p.hasMobileAccess !== false && ALLOWED_MOBILE_ROLES.includes(p.role as any)
       );
 
       if (activeMobileProfiles.length === 0) {
         const first = allProfiles[0];
         if (first.status !== 'active') {
           throw ApiError.forbidden(`Account is ${first.status}. Please contact administrator.`);
+        }
+        if (first.hasMobileAccess === false) {
+          throw ApiError.forbidden('Mobile app access is disabled for this volunteer. Please contact your campaign administrator.');
         }
         throw ApiError.forbidden('Admin and Super Admin accounts must log in via the Web Portal.');
       }
@@ -141,6 +144,10 @@ export class MobileAuthService {
 
     if (user.status !== 'active') {
       throw ApiError.forbidden(`Account is ${user.status}. Please contact administrator.`);
+    }
+
+    if (user.hasMobileAccess === false) {
+      throw ApiError.forbidden('Mobile app access is disabled for this volunteer. Please contact your campaign administrator.');
     }
 
     if (!ALLOWED_MOBILE_ROLES.includes(user.role as any)) {
@@ -202,6 +209,10 @@ export class MobileAuthService {
       throw ApiError.forbidden(`Account is ${user.status}. Please contact administrator.`);
     }
 
+    if (user.hasMobileAccess === false) {
+      throw ApiError.forbidden('Mobile app access is disabled for this volunteer. Please contact your campaign administrator.');
+    }
+
     if (!ALLOWED_MOBILE_ROLES.includes(user.role as any)) {
       throw ApiError.forbidden('Admin and Super Admin accounts must log in via the Web Portal.');
     }
@@ -231,13 +242,16 @@ export class MobileAuthService {
       }
 
       const activeMobileProfiles = allProfiles.filter(
-        (p) => p.status === 'active' && ALLOWED_MOBILE_ROLES.includes(p.role as any)
+        (p) => p.status === 'active' && p.hasMobileAccess !== false && ALLOWED_MOBILE_ROLES.includes(p.role as any)
       );
 
       if (activeMobileProfiles.length === 0) {
         const first = allProfiles[0];
         if (first.status !== 'active') {
           throw ApiError.forbidden(`Account is ${first.status}. Please contact administrator.`);
+        }
+        if (first.hasMobileAccess === false) {
+          throw ApiError.forbidden('Mobile app access is disabled for this volunteer. Please contact your campaign administrator.');
         }
         throw ApiError.forbidden('Admin and Super Admin accounts must log in via the Web Portal.');
       }
@@ -274,6 +288,10 @@ export class MobileAuthService {
       throw ApiError.forbidden(`Account is ${user.status}. Please contact administrator.`);
     }
 
+    if (user.hasMobileAccess === false) {
+      throw ApiError.forbidden('Mobile app access is disabled for this volunteer. Please contact your campaign administrator.');
+    }
+
     if (!ALLOWED_MOBILE_ROLES.includes(user.role as any)) {
       throw ApiError.forbidden('Admin and Super Admin accounts must log in via the Web Portal.');
     }
@@ -299,7 +317,7 @@ export class MobileAuthService {
   ): Promise<Array<VolunteerProfileSummary & { isCurrent: boolean }>> {
     const allProfiles = await VolunteerAuthQueries.findAllVolunteersByIdentifier(identifier);
     return allProfiles
-      .filter((p) => p.status === 'active' && ALLOWED_MOBILE_ROLES.includes(p.role as any))
+      .filter((p) => p.status === 'active' && p.hasMobileAccess !== false && ALLOWED_MOBILE_ROLES.includes(p.role as any))
       .map((p) => ({
         ...p,
         isCurrent: p.tenantDbName === currentTenantDbName,
@@ -322,6 +340,10 @@ export class MobileAuthService {
 
     if (user.status !== 'active') {
       throw ApiError.forbidden(`Account is ${user.status}. Please contact administrator.`);
+    }
+
+    if (user.hasMobileAccess === false) {
+      throw ApiError.forbidden('Mobile app access is disabled for this volunteer. Please contact your campaign administrator.');
     }
 
     if (!ALLOWED_MOBILE_ROLES.includes(user.role as any)) {

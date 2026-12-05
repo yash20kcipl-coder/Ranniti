@@ -6,6 +6,7 @@ import { mobileAccessService } from './mobileAccess.service';
 import { TenantPoolManager } from '../pool/tenantPoolManager';
 import { AuthQueries, UserRecord } from '../../queries/auth.queries';
 import { generateVolunteerDefaultPassword } from '../../utils/volunteerPassword';
+import { resolveVolunteerVoterLink } from '../../utils/volunteerVoterLink';
 
 export interface OnboardTeamMemberPayload {
   name: string;
@@ -17,6 +18,9 @@ export interface OnboardTeamMemberPayload {
   assignedAcId?: string;
   assignedBoothIds?: string[];
   accessibleTabs?: any;
+  voterId?: string | null;
+  epicNo?: string | null;
+  hasMobileAccess?: boolean;
 }
 
 export class MobileTeamService {
@@ -96,6 +100,13 @@ export class MobileTeamService {
       currentUser.tenantDbName
     );
 
+    const resolvedLink = currentUser.tenantDbName
+      ? await resolveVolunteerVoterLink(currentUser.tenantDbName, {
+          voterId: payload.voterId,
+          epicNo: payload.epicNo,
+        })
+      : undefined;
+
     const passwordHash = await hashPassword(finalPassword);
     const createdUser = await AuthQueries.createTenantUser(
       {
@@ -108,6 +119,9 @@ export class MobileTeamService {
         assignedAcId: targetAcId,
         assignedBoothIds: payload.assignedBoothIds || [],
         accessibleTabs: finalAccessibleTabs,
+        voterId: resolvedLink ? resolvedLink.voterId : payload.voterId,
+        epicNo: resolvedLink ? resolvedLink.epicNo : payload.epicNo,
+        hasMobileAccess: payload.hasMobileAccess !== undefined ? Boolean(payload.hasMobileAccess) : true,
       },
       currentUser.tenantDbName!
     );
@@ -189,6 +203,9 @@ export class MobileTeamService {
           pu.name AS "parentLeaderName",
           u.assigned_ac_id AS "assignedAcId",
           ac.name AS "assignedAcName",
+          u.voter_id AS "voterId",
+          COALESCE(v.epic_no, u.epic_no) AS "epicNo",
+          u.has_mobile_access AS "hasMobileAccess",
           COALESCE(u.accessible_tabs, tur.accessible_tabs) AS "accessibleTabs",
           u.created_at AS "createdAt",
           COALESCE(
@@ -209,6 +226,7 @@ export class MobileTeamService {
         LEFT JOIN tenant_users pu ON pu.id = u.parent_leader_id
         LEFT JOIN tenant_user_roles tur ON tur.role_key = u.role
         LEFT JOIN assembly_constituencies ac ON ac.id = u.assigned_ac_id
+        LEFT JOIN voters v ON v.id = u.voter_id
         ${whereClause}
         ORDER BY u.created_at DESC
         LIMIT $${paramIndex} OFFSET $${paramIndex + 1}
@@ -280,6 +298,9 @@ export class MobileTeamService {
       assignedAcId?: string;
       assignedBoothIds?: string[];
       accessibleTabs?: any;
+      voterId?: string | null;
+      epicNo?: string | null;
+      hasMobileAccess?: boolean;
     }
   ) {
     if (currentUser.id === memberId) {
@@ -429,6 +450,25 @@ export class MobileTeamService {
       updateValues.push(JSON.stringify(payload.accessibleTabs));
     }
 
+    if (payload.voterId !== undefined || payload.epicNo !== undefined) {
+      const resolvedLink = await resolveVolunteerVoterLink(
+        tenantDbName,
+        { voterId: payload.voterId, epicNo: payload.epicNo },
+        memberId
+      );
+      if (resolvedLink !== undefined) {
+        updateFields.push(`voter_id = $${pIdx++}`);
+        updateValues.push(resolvedLink.voterId);
+        updateFields.push(`epic_no = $${pIdx++}`);
+        updateValues.push(resolvedLink.epicNo);
+      }
+    }
+
+    if (payload.hasMobileAccess !== undefined) {
+      updateFields.push(`has_mobile_access = $${pIdx++}`);
+      updateValues.push(Boolean(payload.hasMobileAccess));
+    }
+
     if (updateFields.length > 0) {
       updateFields.push(`updated_at = NOW()`);
       updateValues.push(memberId);
@@ -464,6 +504,9 @@ export class MobileTeamService {
         pu.name AS "parentLeaderName",
         u.assigned_ac_id AS "assignedAcId",
         ac.name AS "assignedAcName",
+        u.voter_id AS "voterId",
+        COALESCE(v.epic_no, u.epic_no) AS "epicNo",
+        u.has_mobile_access AS "hasMobileAccess",
         COALESCE(u.accessible_tabs, tur.accessible_tabs) AS "accessibleTabs",
         u.created_at AS "createdAt",
         COALESCE(
@@ -483,6 +526,7 @@ export class MobileTeamService {
       LEFT JOIN tenant_users pu ON pu.id = u.parent_leader_id
       LEFT JOIN tenant_user_roles tur ON tur.role_key = u.role
       LEFT JOIN assembly_constituencies ac ON ac.id = u.assigned_ac_id
+      LEFT JOIN voters v ON v.id = u.voter_id
       WHERE u.id = $1
       LIMIT 1
     `;

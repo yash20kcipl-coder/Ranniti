@@ -15,6 +15,7 @@ export interface VolunteerProfileSummary {
   tenantDbName: string;
   organizationName: string;
   hasMpin: boolean;
+  hasMobileAccess: boolean;
 }
 
 export interface VolunteerUserRecord {
@@ -39,6 +40,9 @@ export interface VolunteerUserRecord {
   assignedAcName?: string | null;
   assignedPcName?: string | null;
   parentLeaderId?: string | null;
+  voterId?: string | null;
+  epicNo?: string | null;
+  hasMobileAccess?: boolean;
   role: 'pc_leader' | 'ac_leader' | 'sub_leader' | 'supporter' | string;
 }
 
@@ -71,6 +75,7 @@ export class VolunteerAuthQueries {
         SELECT id, name, email, password_hash AS "passwordHash", mpin_hash AS "mpinHash", 
                role, role_name AS "roleName", mobile, avatar, status, tenant_db_name AS "tenantDbName",
                parent_leader_id AS "parentLeaderId", assigned_ac_id AS "assignedAcId",
+               voter_id AS "voterId", epic_no AS "epicNo", has_mobile_access AS "hasMobileAccess",
                accessible_tabs AS "accessibleTabs",
                created_at AS "createdAt", updated_at AS "updatedAt"
         FROM tenant_users 
@@ -83,6 +88,7 @@ export class VolunteerAuthQueries {
         SELECT id, name, email, password_hash AS "passwordHash", mpin_hash AS "mpinHash", 
                role, role_name AS "roleName", mobile, avatar, status, tenant_db_name AS "tenantDbName",
                parent_leader_id AS "parentLeaderId", assigned_ac_id AS "assignedAcId",
+               voter_id AS "voterId", epic_no AS "epicNo", has_mobile_access AS "hasMobileAccess",
                accessible_tabs AS "accessibleTabs",
                created_at AS "createdAt", updated_at AS "updatedAt"
         FROM tenant_users 
@@ -132,6 +138,7 @@ export class VolunteerAuthQueries {
         u.id, u.name, u.email, u.password_hash AS "passwordHash", u.mpin_hash AS "mpinHash", 
         u.role, u.role_name AS "roleName", u.mobile, u.avatar, u.status, u.tenant_db_name AS "tenantDbName",
         u.parent_leader_id AS "parentLeaderId", u.assigned_ac_id AS "assignedAcId",
+        u.voter_id AS "voterId", COALESCE(v.epic_no, u.epic_no) AS "epicNo", u.has_mobile_access AS "hasMobileAccess",
         u.accessible_tabs AS "accessibleTabs",
         u.created_at AS "createdAt", u.updated_at AS "updatedAt",
         a.name AS "assignedAcName",
@@ -144,6 +151,7 @@ export class VolunteerAuthQueries {
           ARRAY[]::uuid[]
         ) AS "assignedBoothIds"
       FROM tenant_users u
+      LEFT JOIN voters v ON v.id = u.voter_id
       LEFT JOIN assembly_constituencies a ON a.id = u.assigned_ac_id
       LEFT JOIN parliamentary_constituencies p ON p.id = a.pc_id
       LEFT JOIN LATERAL (SELECT id, name FROM parliamentary_constituencies LIMIT 1) def_p ON true
@@ -198,6 +206,9 @@ export class VolunteerAuthQueries {
       assignedAcId?: string | null;
       assignedBoothIds?: string[];
       accessibleTabs?: any;
+      voterId?: string | null;
+      epicNo?: string | null;
+      hasMobileAccess?: boolean;
     },
     tenantDbName: string
   ): Promise<VolunteerUserRecord> {
@@ -230,13 +241,16 @@ export class VolunteerAuthQueries {
         ? 'Volunteer'
         : (ROLE_NAME_MAP[data.role] || data.roleName || null);
 
+    const hasMobileAccess = data.hasMobileAccess !== undefined ? Boolean(data.hasMobileAccess) : true;
+
     const res = await TenantPoolManager.query(
       tenantDbName,
-      `INSERT INTO tenant_users (name, email, password_hash, role, role_name, mobile, avatar, tenant_db_name, parent_leader_id, assigned_ac_id, accessible_tabs)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+      `INSERT INTO tenant_users (name, email, password_hash, role, role_name, mobile, avatar, tenant_db_name, parent_leader_id, assigned_ac_id, accessible_tabs, voter_id, epic_no, has_mobile_access)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
        RETURNING id, name, email, password_hash AS "passwordHash", 
                  role, role_name AS "roleName", mobile, avatar, status, tenant_db_name AS "tenantDbName",
                  parent_leader_id AS "parentLeaderId", assigned_ac_id AS "assignedAcId",
+                 voter_id AS "voterId", epic_no AS "epicNo", has_mobile_access AS "hasMobileAccess",
                  accessible_tabs AS "accessibleTabs",
                  created_at AS "createdAt", updated_at AS "updatedAt"`,
       [
@@ -251,6 +265,9 @@ export class VolunteerAuthQueries {
         validParentLeaderId,
         data.assignedAcId || null,
         data.accessibleTabs ? JSON.stringify(data.accessibleTabs) : null,
+        data.voterId || null,
+        data.epicNo ? data.epicNo.trim().toUpperCase() : null,
+        hasMobileAccess,
       ]
     );
     const user = res.rows[0];
@@ -268,7 +285,7 @@ export class VolunteerAuthQueries {
 
   static async updateVolunteerProfile(
     id: string,
-    data: { name?: string; mobile?: string; avatar?: string; status?: string; role?: string; roleName?: string; assignedAcId?: string; parentLeaderId?: string; assignedBoothIds?: string[] },
+    data: { name?: string; mobile?: string; avatar?: string; status?: string; role?: string; roleName?: string; assignedAcId?: string; parentLeaderId?: string; assignedBoothIds?: string[]; voterId?: string | null; epicNo?: string | null; hasMobileAccess?: boolean },
     tenantDbName: string
   ): Promise<VolunteerUserRecord> {
     const fields: string[] = [];
@@ -326,6 +343,18 @@ export class VolunteerAuthQueries {
     if (data.assignedAcId !== undefined) {
       fields.push(`assigned_ac_id = $${paramIdx++}`);
       params.push(data.assignedAcId || null);
+    }
+    if (data.voterId !== undefined) {
+      fields.push(`voter_id = $${paramIdx++}`);
+      params.push(data.voterId || null);
+    }
+    if (data.epicNo !== undefined) {
+      fields.push(`epic_no = $${paramIdx++}`);
+      params.push(data.epicNo ? data.epicNo.trim().toUpperCase() : null);
+    }
+    if (data.hasMobileAccess !== undefined) {
+      fields.push(`has_mobile_access = $${paramIdx++}`);
+      params.push(Boolean(data.hasMobileAccess));
     }
     if (data.parentLeaderId !== undefined) {
       let validParentLeaderId: string | null = null;
@@ -416,6 +445,7 @@ export class VolunteerAuthQueries {
       const sql = last10
         ? `
           SELECT id, name, email, mobile, avatar, role, role_name AS "roleName", status,
+                 has_mobile_access AS "hasMobileAccess",
                  (mpin_hash IS NOT NULL AND mpin_hash <> '') AS "hasMpin"
           FROM tenant_users
           WHERE LOWER(email) = $1
@@ -425,6 +455,7 @@ export class VolunteerAuthQueries {
         `
         : `
           SELECT id, name, email, mobile, avatar, role, role_name AS "roleName", status,
+                 has_mobile_access AS "hasMobileAccess",
                  (mpin_hash IS NOT NULL AND mpin_hash <> '') AS "hasMpin"
           FROM tenant_users
           WHERE LOWER(email) = $1 OR mobile = $1
@@ -451,6 +482,7 @@ export class VolunteerAuthQueries {
             tenantDbName: tRow.tenant_db_name,
             organizationName: tRow.organization_name || tRow.tenant_db_name,
             hasMpin: Boolean(row.hasMpin),
+            hasMobileAccess: row.hasMobileAccess !== false,
           } as VolunteerProfileSummary;
         })
       );

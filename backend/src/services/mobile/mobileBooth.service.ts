@@ -41,7 +41,7 @@ export class MobileBoothService {
     } = {}
   ): Promise<MobileBoothListResult> {
     const pageNum = Math.max(1, Number(options.page) || 1);
-    const limitNum = Math.max(1, Math.min(200, Number(options.limit) || 25));
+    const limitNum = Math.max(1, Math.min(2000, Number(options.limit) || 25));
     const offsetNum = (pageNum - 1) * limitNum;
     const search = options.search?.trim();
 

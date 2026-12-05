@@ -28,6 +28,8 @@ export interface VoterPermissionsJson {
   canViewVoter?: boolean;
   canCreateVoter?: boolean;
   canEditContact?: boolean;
+  canEditSyncedContact?: boolean;
+  can_edit_synced_contact?: boolean;
   canEditDemographics?: boolean;
   canEditInclination?: boolean;
   canEditVoterStatus?: boolean;

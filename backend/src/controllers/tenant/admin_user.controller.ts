@@ -29,6 +29,7 @@ export class AdminUserController {
       search: req.query.search as string,
       status: req.query.status as string,
       acId: req.query.acId as string,
+      hasMobileAccess: req.query.hasMobileAccess as string,
     };
 
     const volunteers = await adminUserService.getTenantVolunteers(tenantDbName, filters);

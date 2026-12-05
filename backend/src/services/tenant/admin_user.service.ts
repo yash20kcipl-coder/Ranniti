@@ -4,6 +4,7 @@ import { AuthQueries } from '../../queries/auth.queries';
 import { AdminUser } from '../../models/admin_user.model';
 import { TenantPoolManager } from '../pool/tenantPoolManager';
 import { hashPassword, generateTenantPassword } from '../../utils/password';
+import { resolveVolunteerVoterLink } from '../../utils/volunteerVoterLink';
 
 export class AdminUserService {
   async getAllAdminUsers(tenantDbName?: string | null): Promise<AdminUser[]> {
@@ -31,6 +32,7 @@ export class AdminUserService {
       search?: string;
       status?: string;
       acId?: string;
+      hasMobileAccess?: string | boolean;
     } = {}
   ): Promise<any[]> {
     const conditions: string[] = [`1=1`];
@@ -54,9 +56,15 @@ export class AdminUserService {
       params.push(filters.acId.trim());
     }
 
+    if (filters.hasMobileAccess !== undefined && filters.hasMobileAccess !== '' && filters.hasMobileAccess !== 'all') {
+      const boolVal = filters.hasMobileAccess === true || String(filters.hasMobileAccess).toLowerCase() === 'true';
+      conditions.push(`u.has_mobile_access = $${idx++}`);
+      params.push(boolVal);
+    }
+
     if (filters.search && filters.search.trim()) {
       const term = `%${filters.search.trim()}%`;
-      conditions.push(`(u.name ILIKE $${idx} OR u.email ILIKE $${idx} OR u.mobile ILIKE $${idx})`);
+      conditions.push(`(u.name ILIKE $${idx} OR u.email ILIKE $${idx} OR u.mobile ILIKE $${idx} OR v.epic_no ILIKE $${idx} OR u.epic_no ILIKE $${idx})`);
       params.push(term);
       idx++;
     }
@@ -66,14 +74,18 @@ export class AdminUserService {
              u.tenant_db_name AS "tenantDbName", u.parent_leader_id AS "parentLeaderId",
              parent.name AS "parentLeaderName",
              u.assigned_ac_id AS "assignedAcId",
+             u.voter_id AS "voterId",
+             COALESCE(v.epic_no, u.epic_no) AS "epicNo",
+             u.has_mobile_access AS "hasMobileAccess",
              COALESCE(ARRAY_AGG(uba.booth_id) FILTER (WHERE uba.booth_id IS NOT NULL), '{}') AS "assignedBoothIds",
              COUNT(uba.booth_id)::int AS "assignedBoothCount",
              u.created_at AS "createdAt", u.updated_at AS "updatedAt"
       FROM tenant_users u
       LEFT JOIN tenant_users parent ON parent.id = u.parent_leader_id
+      LEFT JOIN voters v ON v.id = u.voter_id
       LEFT JOIN user_booth_assignments uba ON u.id = uba.user_id
       WHERE ${conditions.join(' AND ')}
-      GROUP BY u.id, parent.name
+      GROUP BY u.id, parent.name, v.epic_no, u.epic_no
       ORDER BY 
         CASE u.role
           WHEN 'pc_leader' THEN 1
@@ -98,6 +110,8 @@ export class AdminUserService {
          COUNT(DISTINCT u.id) FILTER (WHERE u.role = 'ac_leader')::int AS "acLeadersCount",
          COUNT(DISTINCT u.id) FILTER (WHERE u.role = 'sub_leader')::int AS "subLeadersCount",
          COUNT(DISTINCT u.id) FILTER (WHERE u.role = 'supporter')::int AS "supportersCount",
+         COUNT(DISTINCT u.id) FILTER (WHERE u.has_mobile_access = true)::int AS "mobileAppEnabledCount",
+         COUNT(DISTINCT u.id) FILTER (WHERE u.has_mobile_access = false)::int AS "noAppAccessCount",
          COUNT(DISTINCT CASE WHEN u.role IN ('supporter', 'sub_leader') THEN uba.booth_id END)::int AS "coveredBooths",
          COUNT(DISTINCT CASE WHEN u.role = 'supporter' THEN uba.booth_id END)::int AS "supporterCoveredBooths",
          COUNT(DISTINCT CASE WHEN u.role = 'sub_leader' THEN uba.booth_id END)::int AS "wardCoveredBooths"
@@ -129,6 +143,8 @@ export class AdminUserService {
       acLeadersCount: row.acLeadersCount || 0,
       subLeadersCount: row.subLeadersCount || 0,
       supportersCount: row.supportersCount || 0,
+      mobileAppEnabledCount: row.mobileAppEnabledCount || 0,
+      noAppAccessCount: row.noAppAccessCount || 0,
       totalBooths,
       coveredBooths,
       supporterCoveredBooths,
@@ -176,12 +192,14 @@ export class AdminUserService {
         `SELECT u.id, u.name, u.email, u.role, u.role_name AS "roleName", u.mobile, u.avatar, u.status,
                 u.tenant_db_name AS "tenantDbName", u.parent_leader_id AS "parentLeaderId",
                 u.assigned_ac_id AS "assignedAcId",
+                u.voter_id AS "voterId", COALESCE(v.epic_no, u.epic_no) AS "epicNo", u.has_mobile_access AS "hasMobileAccess",
                 COALESCE(ARRAY_AGG(uba.booth_id) FILTER (WHERE uba.booth_id IS NOT NULL), '{}') AS "assignedBoothIds",
                 u.created_at AS "createdAt", u.updated_at AS "updatedAt"
          FROM tenant_users u
+         LEFT JOIN voters v ON v.id = u.voter_id
          LEFT JOIN user_booth_assignments uba ON u.id = uba.user_id
          WHERE u.id = $1
-         GROUP BY u.id`,
+         GROUP BY u.id, v.epic_no, u.epic_no`,
         [id]
       );
       if (res.rows[0]) return res.rows[0];
@@ -235,7 +253,19 @@ export class AdminUserService {
 
     const FIELD_ROLES = ['pc_leader', 'ac_leader', 'leader', 'sub_leader', 'supporter'];
     if (targetDbName && FIELD_ROLES.includes(currentUser.role)) {
-      const updated = await AuthQueries.updateTenantUserProfile(id, input, targetDbName);
+      const nextInput = { ...input };
+      if (input.voterId !== undefined || input.epicNo !== undefined) {
+        const resolved = await resolveVolunteerVoterLink(
+          targetDbName,
+          { voterId: input.voterId, epicNo: input.epicNo },
+          id
+        );
+        if (resolved !== undefined) {
+          nextInput.voterId = resolved.voterId;
+          nextInput.epicNo = resolved.epicNo;
+        }
+      }
+      const updated = await AuthQueries.updateTenantUserProfile(id, nextInput, targetDbName);
       return updated as any;
     }
 

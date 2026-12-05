@@ -58,6 +58,7 @@ export const PLATFORM_AVAILABLE_VOLUNTEER_PERMISSIONS: AvailableVolunteerPermiss
   voterPermissions: [
     { key: 'canViewVoter', label: 'View Voter Records' },
     { key: 'canEditContact', label: 'Edit Contact Details' },
+    { key: 'canEditSyncedContact', label: 'Edit Synced Voter Details' },
     { key: 'canEditDemographics', label: 'Edit Demographics' },
     { key: 'canEditInclination', label: 'Edit Political Inclination' },
     { key: 'canEditVoterStatus', label: 'Edit Voter Status' },

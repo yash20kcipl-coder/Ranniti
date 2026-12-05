@@ -4,6 +4,7 @@
  */
 function unwrapValue(val: any): any {
   if (!val) return val;
+  if (Array.isArray(val)) return val;
   if (val instanceof File || val instanceof Blob) return val;
   if (typeof val === 'object') {
     if ('target' in val && val.target && 'value' in val.target) {

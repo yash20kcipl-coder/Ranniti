@@ -9,6 +9,8 @@ export interface VolunteerKpiStats {
   totalVoterTouches: number;
   activeVolunteersCount: number;
   totalVolunteersCount: number;
+  mobileAppEnabledCount: number;
+  noAppAccessCount: number;
 }
 
 export interface VolunteerRoleBreakdownItem {
@@ -28,6 +30,9 @@ export interface VolunteerLeaderboardItem {
   avatar: string | null;
   role: string;
   roleName: string;
+  voterId: string | null;
+  epicNo: string | null;
+  hasMobileAccess: boolean;
   assignedBoothsCount: number;
   assignedVotersCount: number;
   uniqueVotersTouched: number;
@@ -50,6 +55,7 @@ export interface VolunteerAnalyticsFilters {
   timeRange?: '7d' | '30d' | 'all';
   role?: string;
   boothId?: string;
+  hasMobileAccess?: 'all' | 'true' | 'false' | boolean;
 }
 
 export class VolunteerAnalyticsService {
@@ -72,7 +78,11 @@ export class VolunteerAnalyticsService {
     const syncTimeFilter = timeIntervalClause ? `WHERE synced_at >= ${timeIntervalClause}` : '';
     const actTimeFilter = timeIntervalClause ? `WHERE created_at >= ${timeIntervalClause}` : '';
 
-    const conditions: string[] = ["u.status = 'active'"];
+    const conditions: string[] = [
+      "u.status = 'active'",
+      "u.has_mobile_access = true",
+      "u.role IN ('pc_leader', 'ac_leader', 'leader', 'sub_leader', 'supporter')",
+    ];
     const params: any[] = [];
     let paramIdx = 1;
 
@@ -85,6 +95,13 @@ export class VolunteerAnalyticsService {
     if (filters.boothId && filters.boothId.trim() && filters.boothId !== 'all') {
       conditions.push(`EXISTS (SELECT 1 FROM user_booth_assignments uba WHERE uba.user_id = u.id AND uba.booth_id = $${paramIdx}::uuid)`);
       params.push(filters.boothId.trim());
+      paramIdx++;
+    }
+
+    if (filters.hasMobileAccess !== undefined && String(filters.hasMobileAccess) !== '' && filters.hasMobileAccess !== 'all') {
+      const boolVal = filters.hasMobileAccess === true || String(filters.hasMobileAccess).toLowerCase() === 'true';
+      conditions.push(`u.has_mobile_access = $${paramIdx}`);
+      params.push(boolVal);
       paramIdx++;
     }
 
@@ -146,6 +163,9 @@ export class VolunteerAnalyticsService {
         u.avatar,
         u.role,
         COALESCE(u.role_name, u.role) AS "roleName",
+        u.voter_id AS "voterId",
+        COALESCE(v.epic_no, u.epic_no) AS "epicNo",
+        u.has_mobile_access AS "hasMobileAccess",
         COALESCE(sc.contacts_synced, 0)::int AS "contactsSynced",
         COALESCE(ac.calls_count, 0)::int AS "callsCount",
         COALESCE(ac.whatsapp_count, 0)::int AS "whatsAppCount",
@@ -155,6 +175,7 @@ export class VolunteerAnalyticsService {
         COALESCE(ut.unique_voters_touched, 0)::int AS "uniqueVotersTouched",
         (COALESCE(sc.contacts_synced, 0) + COALESCE(ac.calls_count, 0) + COALESCE(ac.whatsapp_count, 0) + COALESCE(ac.sms_count, 0))::int AS "totalTouches"
       FROM tenant_users u
+      LEFT JOIN voters v ON v.id = u.voter_id
       LEFT JOIN sync_counts sc ON sc.volunteer_id = u.id
       LEFT JOIN activity_counts ac ON ac.volunteer_id = u.id
       LEFT JOIN booth_counts bc ON bc.volunteer_id = u.id
@@ -173,6 +194,8 @@ export class VolunteerAnalyticsService {
       let totalWhatsAppSent = 0;
       let totalSmsSent = 0;
       let activeVolunteersCount = 0;
+      let mobileAppEnabledCount = 0;
+      let noAppAccessCount = 0;
 
       const roleMap: Record<string, VolunteerRoleBreakdownItem> = {};
 
@@ -188,6 +211,11 @@ export class VolunteerAnalyticsService {
 
         if (row.totalTouches > 0) {
           activeVolunteersCount++;
+        }
+        if (row.hasMobileAccess === false) {
+          noAppAccessCount++;
+        } else {
+          mobileAppEnabledCount++;
         }
 
         // Aggregate by role
@@ -227,6 +255,9 @@ export class VolunteerAnalyticsService {
           avatar: r.avatar,
           role: r.role,
           roleName: r.roleName,
+          voterId: r.voterId || null,
+          epicNo: r.epicNo || null,
+          hasMobileAccess: r.hasMobileAccess !== false,
           assignedBoothsCount: r.assignedBoothsCount,
           assignedVotersCount: assignedVoters,
           uniqueVotersTouched: uniqueTouched,
@@ -251,6 +282,8 @@ export class VolunteerAnalyticsService {
           totalVoterTouches,
           activeVolunteersCount,
           totalVolunteersCount: rows.length,
+          mobileAppEnabledCount,
+          noAppAccessCount,
         },
         roleBreakdown,
         leaderboard,

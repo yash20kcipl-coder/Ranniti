@@ -33,6 +33,9 @@ export interface UserRecord {
   assignedPc?: string | null;
   assignedBoothIds?: string[];
   accessibleTabs?: any;
+  voterId?: string | null;
+  epicNo?: string | null;
+  hasMobileAccess?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -155,7 +158,7 @@ export class AuthQueries {
 
   static async updateTenantUserProfile(
     id: string,
-    data: { name?: string; mobile?: string; avatar?: string; status?: string; role?: string; roleName?: string; assignedAcId?: string; parentLeaderId?: string; assignedBoothIds?: string[] },
+    data: { name?: string; mobile?: string; avatar?: string; status?: string; role?: string; roleName?: string; assignedAcId?: string; parentLeaderId?: string; assignedBoothIds?: string[]; voterId?: string | null; epicNo?: string | null; hasMobileAccess?: boolean },
     tenantDbName: string
   ): Promise<UserRecord> {
     const volunteer = await VolunteerAuthQueries.updateVolunteerProfile(id, data, tenantDbName);
@@ -382,6 +385,9 @@ export class AuthQueries {
       assignedAcId?: string | null;
       assignedBoothIds?: string[];
       accessibleTabs?: any;
+      voterId?: string | null;
+      epicNo?: string | null;
+      hasMobileAccess?: boolean;
     },
     tenantDbName: string
   ): Promise<UserRecord> {

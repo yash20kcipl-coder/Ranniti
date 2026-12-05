@@ -25,13 +25,16 @@ export class OtpService {
     }
 
     const activeMobileProfiles = allProfiles.filter(
-      (p) => p.status === 'active' && ALLOWED_MOBILE_ROLES.includes(p.role as any)
+      (p) => p.status === 'active' && p.hasMobileAccess !== false && ALLOWED_MOBILE_ROLES.includes(p.role as any)
     );
 
     if (activeMobileProfiles.length === 0) {
       const first = allProfiles[0];
       if (first.status !== 'active') {
         throw ApiError.forbidden(`Account is ${first.status}. Please contact your campaign administrator.`);
+      }
+      if (first.hasMobileAccess === false) {
+        throw ApiError.forbidden('Mobile app access is disabled for this volunteer. Please contact your campaign administrator.');
       }
       throw ApiError.forbidden('Admin and Super Admin accounts must log in via the Web Portal.');
     }
@@ -142,13 +145,16 @@ export class OtpService {
       }
 
       const activeMobileProfiles = allProfiles.filter(
-        (p) => p.status === 'active' && ALLOWED_MOBILE_ROLES.includes(p.role as any)
+        (p) => p.status === 'active' && p.hasMobileAccess !== false && ALLOWED_MOBILE_ROLES.includes(p.role as any)
       );
 
       if (activeMobileProfiles.length === 0) {
         const first = allProfiles[0];
         if (first.status !== 'active') {
           throw ApiError.forbidden(`Account is ${first.status}. Please contact your campaign administrator.`);
+        }
+        if (first.hasMobileAccess === false) {
+          throw ApiError.forbidden('Mobile app access is disabled for this volunteer. Please contact your campaign administrator.');
         }
         throw ApiError.forbidden('Admin and Super Admin accounts must log in via the Web Portal.');
       }
@@ -163,6 +169,10 @@ export class OtpService {
 
     if (user.status !== 'active') {
       throw ApiError.forbidden(`Account is ${user.status}. Please contact your campaign administrator.`);
+    }
+
+    if (user.hasMobileAccess === false) {
+      throw ApiError.forbidden('Mobile app access is disabled for this volunteer. Please contact your campaign administrator.');
     }
 
     if (!ALLOWED_MOBILE_ROLES.includes(user.role as any)) {

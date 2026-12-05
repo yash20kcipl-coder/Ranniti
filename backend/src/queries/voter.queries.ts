@@ -6,6 +6,7 @@ import { formatTitleCase, formatPersonName, formatAddressCase, normalizeVoterSta
 import { TenantPoolManager } from '../services/pool/tenantPoolManager';
 import { MasterAutoSyncService } from '../services/sync/masterAutoSync.service';
 import { syncBoothTotalVoters, syncTenantTotalVoters, invalidateTenantDashboardCache } from '../utils/boothCountSync';
+import { autoLinkVolunteersByEpic } from '../utils/volunteerVoterLink';
 import { Voter, VoterFilterParams, VoterStats, InfluencerOption, FamilyCandidateParams, SocialCandidateParams, SocietyGroupItem } from '../models/voter.model';
 
 async function executeVoterQuery(sqlStr: string, queryValues: any[] = [], tenantDbName?: string | null) {
@@ -268,6 +269,8 @@ export class VoterQueries {
       conditions.push(`v.is_family_influencer = TRUE`);
     } else if (params.influencerRole === 'social') {
       conditions.push(`v.social_influencer_scope IS NOT NULL`);
+    } else if (params.influencerRole === 'both') {
+      conditions.push(`(v.is_family_influencer = TRUE AND v.social_influencer_scope IS NOT NULL)`);
     } else if (params.influencerRole === 'any') {
       conditions.push(`(v.is_family_influencer = TRUE OR v.social_influencer_scope IS NOT NULL)`);
     } else {
@@ -301,7 +304,30 @@ export class VoterQueries {
       paramIndex++;
     }
 
+    const isTenantContext = Boolean(params.tenantDbName && params.tenantDbName.trim());
+    if (isTenantContext && params.isVolunteer !== undefined && params.isVolunteer !== '' && params.isVolunteer !== 'all') {
+      const wantVol = params.isVolunteer === true || String(params.isVolunteer).toLowerCase() === 'true';
+      conditions.push(
+        wantVol
+          ? `EXISTS (SELECT 1 FROM tenant_users tu_f WHERE tu_f.voter_id = v.id OR (tu_f.voter_id IS NULL AND tu_f.epic_no IS NOT NULL AND UPPER(tu_f.epic_no) = UPPER(v.epic_no)))`
+          : `NOT EXISTS (SELECT 1 FROM tenant_users tu_f WHERE tu_f.voter_id = v.id OR (tu_f.voter_id IS NULL AND tu_f.epic_no IS NOT NULL AND UPPER(tu_f.epic_no) = UPPER(v.epic_no)))`
+      );
+    }
+
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+    const volunteerJoin = isTenantContext
+      ? `LEFT JOIN tenant_users tu ON (tu.voter_id = v.id OR (tu.voter_id IS NULL AND tu.epic_no IS NOT NULL AND UPPER(tu.epic_no) = UPPER(v.epic_no)))`
+      : '';
+    const volunteerSelect = isTenantContext
+      ? `(tu.id IS NOT NULL) AS "isVolunteer",
+        tu.id AS "volunteerId",
+        tu.role AS "volunteerRole",
+        COALESCE(tu.role_name, tu.role) AS "volunteerRoleName",`
+      : `FALSE AS "isVolunteer",
+        NULL::uuid AS "volunteerId",
+        NULL::text AS "volunteerRole",
+        NULL::text AS "volunteerRoleName",`;
 
     let uscJoin = '';
     let uscSelect = 'NULL::text AS "phoneContactName",';
@@ -397,6 +423,7 @@ export class VoterQueries {
         COALESCE(sic.cnt, 0) AS "socialInfluencedCount",
         COALESCE(v.social_influencer_scope, CASE WHEN COALESCE(sic.cnt, 0) > 0 THEN 'booth' ELSE NULL END) AS "socialInfluencerScope",
 
+        ${volunteerSelect}
         ${uscSelect}
         v.family_id AS "familyId",
 
@@ -404,6 +431,7 @@ export class VoterQueries {
         v.updated_at AS "updatedAt"
       FROM paged_voters pv
       JOIN voters v ON pv.id = v.id
+      ${volunteerJoin}
       ${uscJoin}
       LEFT JOIN states st ON v.state_id = st.id
       LEFT JOIN districts dt ON v.district_id = dt.id
@@ -656,6 +684,12 @@ export class VoterQueries {
         }).catch((err) => {
           logger.error(`[VoterQueries] Master auto-sync queue error for voter create '${created.id}':`, err);
         });
+      });
+    }
+
+    if (created && tenantDbName && tenantDbName.trim()) {
+      autoLinkVolunteersByEpic(tenantDbName.trim(), [created.epicNo]).catch((err) => {
+        logger.error(`[VoterQueries] Auto-link volunteer error for voter '${created.id}':`, err);
       });
     }
 
@@ -939,6 +973,13 @@ export class VoterQueries {
 
     // Auto-sync successfully inserted batch chunk from Tenant to Master DB in background
     if (tenantDbName && slice.length > 0) {
+      autoLinkVolunteersByEpic(
+        tenantDbName,
+        slice.map((v) => v.epicNo).filter(Boolean)
+      ).catch((linkErr) => {
+        logger.error(`[VoterQueries.createVotersBatch] Auto-link volunteer error:`, linkErr);
+      });
+
       const tenantPool = TenantPoolManager.getPool(tenantDbName);
       MasterAutoSyncService.syncVotersBatchToMaster(tenantPool, slice)
         .catch((syncErr) => {

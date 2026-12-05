@@ -78,6 +78,38 @@ export class ProvisioningController {
   });
 
   /**
+   * POST /provisioning/:tenantId/resume
+   * Resumes provisioning from last checkpoint (e.g., indexing) without wiping copied voters
+   */
+  resumeProvisioning = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const tenantId = req.params.tenantId as string;
+    if (!tenantId) {
+      throw new ApiError(400, 'Tenant ID is required');
+    }
+
+    const tenant = await TenantQueries.getById(tenantId);
+    if (!tenant) {
+      throw new ApiError(404, 'Tenant not found');
+    }
+
+    const { resolvedAcIds, resolvedPcIds } = await resolveConstituencyScope(
+      tenant.acIds || [],
+      tenant.pcIds || []
+    );
+
+    tenantProvisioningService
+      .resumeProvisioningAsync(tenant.id, tenant.tenantDbName, resolvedAcIds, resolvedPcIds)
+      .catch(() => {});
+
+    const response = ApiResponse.success(
+      { tenantId: tenant.id, status: 'provisioning' },
+      'Provisioning resume initiated successfully',
+      202
+    );
+    res.status(response.statusCode).json(response.body);
+  });
+
+  /**
    * POST /provisioning/:tenantId/sync-incremental
    * Syncs new ACs/PCs added to an existing tenant
    */

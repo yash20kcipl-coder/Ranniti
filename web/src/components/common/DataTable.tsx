@@ -23,6 +23,9 @@ export {
   type TableTextProps,
 };
 
+export const DEFAULT_TABLE_PAGE_SIZE = 25;
+export const TABLE_PAGE_SIZE_OPTIONS = [10, 25, 50, 100] as const;
+
 export interface Column<T> {
   key: string;
   header: string;
@@ -89,8 +92,9 @@ export function DataTable<T extends Record<string, any>>({
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(DEFAULT_TABLE_PAGE_SIZE);
   const [selectedIds, setSelectedIds] = useState<Set<string | number>>(new Set());
+  const tableScrollRef = React.useRef<HTMLDivElement>(null);
 
   // Filter Data
   const filteredData = useMemo(() => {
@@ -161,18 +165,52 @@ export function DataTable<T extends Record<string, any>>({
     }
   };
 
+  const activePage = serverPagination ? serverPagination.page : currentPage;
+  const activeLimit = serverPagination ? serverPagination.limit : pageSize;
+  const totalCount = serverPagination ? serverPagination.total : sortedData.length;
+  const effectiveTotalPages = Math.max(1, serverPagination ? serverPagination.totalPages || 1 : totalPages);
+  const rangeStart = totalCount === 0 ? 0 : (activePage - 1) * activeLimit + 1;
+  const rangeEnd = Math.min(totalCount, activePage * activeLimit);
+
+  const handlePageChange = (newPage: number) => {
+    const clamped = Math.max(1, Math.min(effectiveTotalPages, newPage));
+    if (serverPagination) {
+      serverPagination.onPageChange(clamped);
+    } else {
+      setCurrentPage(clamped);
+    }
+    tableScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const pageNumbers = useMemo(() => {
+    if (effectiveTotalPages <= 7) {
+      return Array.from({ length: effectiveTotalPages }, (_, i) => i + 1);
+    }
+    const pages: (number | 'ellipsis-left' | 'ellipsis-right')[] = [1];
+    const start = Math.max(2, activePage - 1);
+    const end = Math.min(effectiveTotalPages - 1, activePage + 1);
+
+    if (start > 2) pages.push('ellipsis-left');
+    for (let p = start; p <= end; p++) {
+      pages.push(p);
+    }
+    if (end < effectiveTotalPages - 1) pages.push('ellipsis-right');
+    pages.push(effectiveTotalPages);
+    return pages;
+  }, [activePage, effectiveTotalPages]);
+
   return (
-    <div className={`relative bg-white dark:bg-slate-900 rounded-xl shadow-xs dark:border-slate-800 overflow-hidden ${className}`}>
+    <div className={`sticky top-0 z-10 flex flex-col max-h-[calc(100vh-7.25rem)] bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden ${className}`}>
       {/* Integrated Search & FilterBar Toolbar */}
       {filterBar && (
-        <div className="border-b border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
+        <div className="shrink-0 border-b border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
           {filterBar}
         </div>
       )}
 
       {/* Table Header Controls */}
       {showHeader && (
-        <div className={`p-4 border-b border-slate-200/80 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white dark:bg-slate-900 ${headerClassName}`}>
+        <div className={`shrink-0 p-4 border-b border-slate-200/80 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white dark:bg-slate-900 ${headerClassName}`}>
           <div className="flex items-center gap-3">
             <div>
               <div className="flex items-center gap-2.5">
@@ -217,10 +255,15 @@ export function DataTable<T extends Record<string, any>>({
         </div>
       )}
 
-      {/* Main Table */}
-      <div className="overflow-x-auto">
+      {/* Main Table (Scrollable Inner Content) */}
+      <div ref={tableScrollRef} className="relative flex-1 min-h-0 overflow-auto scroll-smooth">
+        {loading && paginatedData.length > 0 && (
+          <div className="sticky top-0 left-0 right-0 h-0.5 bg-indigo-100 dark:bg-indigo-950 overflow-hidden z-20">
+            <div className="h-full w-1/3 bg-indigo-600 dark:bg-indigo-400 animate-pulse rounded-full" />
+          </div>
+        )}
         <table className="w-full text-left border-collapse text-xs">
-          <thead>
+          <thead className="sticky top-0 z-10">
             <tr className="bg-[#1e293b] dark:bg-[#0f172a] border-b-2 border-slate-700/90 text-slate-200 dark:text-slate-200 uppercase tracking-wider text-[10px] font-bold font-slab shadow-2xs">
               {selectable && (
                 <th className="p-3.5 w-10 text-center">
@@ -256,8 +299,8 @@ export function DataTable<T extends Record<string, any>>({
           </thead>
 
           <tbody>
-            {loading ? (
-              Array.from({ length: serverPagination ? Math.min(serverPagination.limit, 10) : pageSize }).map((_, i) => (
+            {loading && paginatedData.length === 0 ? (
+              Array.from({ length: Math.min(activeLimit, 10) }).map((_, i) => (
                 <tr key={i} className={`animate-pulse ${rowBorder ? 'border-b border-slate-200/70 dark:border-slate-800' : ''} ${i % 2 === 0 ? 'bg-white dark:bg-slate-900' : 'bg-slate-50/70 dark:bg-slate-800/30'}`}>
                   {selectable && <td className="p-4"><div className="w-4 h-4 bg-slate-200 dark:bg-slate-700 rounded mx-auto" /></td>}
                   {columns.map((c) => (
@@ -335,69 +378,79 @@ export function DataTable<T extends Record<string, any>>({
       </div>
 
       {/* Pagination Footer */}
-      <div className="px-4 py-2.5 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs bg-slate-50/90 dark:bg-slate-800/60">
-        <div className="flex items-center gap-2">
-          <span className="text-slate-500 dark:text-slate-400 text-[11px] font-medium">Show</span>
-          <select
-            value={serverPagination ? serverPagination.limit : pageSize}
-            onChange={(e) => {
-              const newSize = Number(e.target.value);
-              if (serverPagination) {
-                serverPagination.onLimitChange?.(newSize);
-              } else {
-                setPageSize(newSize);
-                setCurrentPage(1);
-              }
-            }}
-            className="px-2 py-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md text-slate-700 dark:text-slate-300 font-semibold text-[11px] shadow-2xs focus:outline-none focus:ring-1 focus:ring-indigo-500/20 focus:border-indigo-500 transition-colors cursor-pointer"
-          >
-            {[10, 25, 50, 100].map((size) => (
-              <option key={size} value={size}>
-                {size}
-              </option>
-            ))}
-          </select>
-          <span className="text-slate-500 dark:text-slate-400 text-[11px]">
-            entries ({(serverPagination ? serverPagination.total : sortedData.length).toLocaleString()} total)
+      <div className="shrink-0 px-4 py-2.5 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-2.5 text-xs bg-slate-50/95 dark:bg-slate-900/95">
+        <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-1.5">
+            <span className="text-slate-500 dark:text-slate-400 text-[11px] font-medium">Rows</span>
+            <select
+              value={activeLimit}
+              onChange={(e) => {
+                const newSize = Number(e.target.value);
+                if (serverPagination) {
+                  serverPagination.onLimitChange?.(newSize);
+                } else {
+                  setPageSize(newSize);
+                  setCurrentPage(1);
+                }
+                tableScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="px-2 py-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md text-slate-700 dark:text-slate-300 font-semibold text-[11px] shadow-2xs focus:outline-none focus:ring-1 focus:ring-indigo-500/20 focus:border-indigo-500 transition-colors cursor-pointer"
+            >
+              {TABLE_PAGE_SIZE_OPTIONS.map((size) => (
+                <option key={size} value={size}>
+                  {size}
+                </option>
+              ))}
+            </select>
+          </div>
+          <span className="text-slate-500 dark:text-slate-400 text-[11px] font-medium">
+            Showing <strong className="text-slate-800 dark:text-slate-200">{rangeStart.toLocaleString()}–{rangeEnd.toLocaleString()}</strong> of{' '}
+            <strong className="text-slate-800 dark:text-slate-200">{totalCount.toLocaleString()}</strong>
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="mr-1.5 text-slate-500 dark:text-slate-400 text-[11px]">
-            Page <strong className="text-slate-800 dark:text-slate-200 font-bold text-[11px]">{serverPagination ? serverPagination.page : currentPage}</strong> of{' '}
-            <strong className="text-slate-800 dark:text-slate-200 font-bold text-[11px]">
-              {serverPagination ? serverPagination.totalPages || 1 : totalPages}
-            </strong>
-          </span>
+        <div className="flex items-center gap-1.5 flex-wrap justify-center">
           <button
-            onClick={() => {
-              if (serverPagination) {
-                serverPagination.onPageChange(Math.max(1, serverPagination.page - 1));
-              } else {
-                setCurrentPage((p) => Math.max(1, p - 1));
-              }
-            }}
-            disabled={serverPagination ? serverPagination.page <= 1 : currentPage === 1}
-            className="w-7 h-7 flex items-center justify-center rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 disabled:opacity-35 disabled:cursor-not-allowed shadow-2xs transition-colors cursor-pointer"
+            type="button"
+            onClick={() => handlePageChange(activePage - 1)}
+            disabled={activePage <= 1}
+            className="h-7 px-2 flex items-center justify-center gap-1 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 disabled:opacity-35 disabled:cursor-not-allowed shadow-2xs transition-colors cursor-pointer text-[11px] font-medium"
+            title="Previous page"
           >
-            <ChevronLeft size={14} />
+            <ChevronLeft size={13} />
+            <span className="hidden md:inline">Prev</span>
           </button>
+
+          {pageNumbers.map((item) =>
+            typeof item === 'number' ? (
+              <button
+                key={item}
+                type="button"
+                onClick={() => handlePageChange(item)}
+                className={`min-w-[28px] h-7 px-2 flex items-center justify-center rounded-md border text-[11px] font-semibold transition-all cursor-pointer ${
+                  item === activePage
+                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                    : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
+                }`}
+              >
+                {item.toLocaleString()}
+              </button>
+            ) : (
+              <span key={item} className="px-1 text-slate-400 dark:text-slate-500 text-[11px] select-none">
+                ...
+              </span>
+            )
+          )}
+
           <button
-            onClick={() => {
-              if (serverPagination) {
-                serverPagination.onPageChange(Math.min(serverPagination.totalPages, serverPagination.page + 1));
-              } else {
-                setCurrentPage((p) => Math.min(totalPages, p + 1));
-              }
-            }}
-            disabled={
-              serverPagination
-                ? serverPagination.page >= (serverPagination.totalPages || 1)
-                : currentPage === totalPages
-            }
-            className="w-7 h-7 flex items-center justify-center rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 disabled:opacity-35 disabled:cursor-not-allowed shadow-2xs transition-colors cursor-pointer"
+            type="button"
+            onClick={() => handlePageChange(activePage + 1)}
+            disabled={activePage >= effectiveTotalPages}
+            className="h-7 px-2 flex items-center justify-center gap-1 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 disabled:opacity-35 disabled:cursor-not-allowed shadow-2xs transition-colors cursor-pointer text-[11px] font-medium"
+            title="Next page"
           >
-            <ChevronRight size={14} />
+            <span className="hidden md:inline">Next</span>
+            <ChevronRight size={13} />
           </button>
         </div>
       </div>

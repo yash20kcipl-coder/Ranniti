@@ -4,6 +4,7 @@ import {
   SET_SYNCED_VOTERS,
   APPEND_SYNCED_VOTERS,
   REMOVE_SYNCED_VOTER,
+  UPDATE_SYNCED_VOTER,
   SET_DEVICE_CONTACTS,
   DeviceContactItem,
 } from '../reducers/contactSync';
@@ -140,6 +141,29 @@ export const removeSyncedContactAction = (voterId: string) => {
     } catch (e: any) {
       const errorMsg = e?.response?.data?.message || 'Failed to remove synced contact';
       toast.error(errorMsg);
+    }
+  };
+};
+
+export const updateSyncedContactMobileAction = (
+  voterId: string,
+  payload: { mobileNo: string; contactName?: string },
+  onSuccess?: () => void
+) => {
+  return async (dispatch: Dispatch) => {
+    try {
+      const response = await apiClient.patch(`/mobile/voters/synced-contacts/${voterId}`, payload);
+      const updated = response?.data?.data || response?.data;
+      if (updated) {
+        dispatch({ type: UPDATE_SYNCED_VOTER, payload: updated });
+      }
+      toast.success('Mobile number updated successfully');
+      if (onSuccess) onSuccess();
+      return true;
+    } catch (e: any) {
+      const errorMsg = e?.response?.data?.message || 'Failed to update mobile number';
+      toast.error(errorMsg);
+      return false;
     }
   };
 };

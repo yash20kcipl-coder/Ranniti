@@ -48,6 +48,7 @@ export interface FamilyInfluencerAssignModalProps {
   influencer: FamilyInfluencerTarget | null;
   onSuccess?: () => void;
   isSuperAdmin?: boolean;
+  embedded?: boolean;
 }
 
 export const FamilyInfluencerAssignModal: React.FC<FamilyInfluencerAssignModalProps> = ({
@@ -56,6 +57,7 @@ export const FamilyInfluencerAssignModal: React.FC<FamilyInfluencerAssignModalPr
   influencer,
   onSuccess,
   isSuperAdmin,
+  embedded = false,
 }) => {
   const dispatch = useAppDispatch();
   const currentUser = useAppSelector((state) => state.user.myprofile || state.user.user);
@@ -85,6 +87,7 @@ export const FamilyInfluencerAssignModal: React.FC<FamilyInfluencerAssignModalPr
   const [voterCandidates, setVoterCandidates] = useState<any[]>([]);
   const [selectedVoterIds, setSelectedVoterIds] = useState<string[]>([]);
   const [liveInfluencerMeta, setLiveInfluencerMeta] = useState<any>(null);
+  const preloadedLinkedRef = React.useRef<Set<string>>(new Set());
 
   // Reset defaults on modal open
   React.useEffect(() => {
@@ -97,6 +100,8 @@ export const FamilyInfluencerAssignModal: React.FC<FamilyInfluencerAssignModalPr
       setGenderFilter('');
       setPage(1);
       setSelectedVoterIds([]);
+      setLiveInfluencerMeta(null);
+      preloadedLinkedRef.current = new Set();
     }
   }, [isOpen, influencer?.id]);
 
@@ -133,6 +138,15 @@ export const FamilyInfluencerAssignModal: React.FC<FamilyInfluencerAssignModalPr
           setVoterCandidates(list);
           setTotalCount(total);
           setTotalPages(pages);
+
+          // Pre-select voters already linked to this family influencer (once per voter per modal open)
+          const newlySeenLinked = list
+            .filter((v: any) => v.familyInfluencerId === influencer.id && !preloadedLinkedRef.current.has(v.id))
+            .map((v: any) => v.id);
+          if (newlySeenLinked.length > 0) {
+            newlySeenLinked.forEach((vid: string) => preloadedLinkedRef.current.add(vid));
+            setSelectedVoterIds((prev) => Array.from(new Set([...prev, ...newlySeenLinked])));
+          }
 
           if (res?.influencer) {
             setLiveInfluencerMeta(res.influencer);
@@ -287,17 +301,11 @@ export const FamilyInfluencerAssignModal: React.FC<FamilyInfluencerAssignModalPr
   const influencerSectionNo = infMeta?.sectionNo || influencer?.sectionNo;
   const linkedCount = infMeta?.familyInfluencedCount ?? influencer?.familyInfluencedCount ?? 0;
 
-  return (
-    <Modal
-      maxWidth="5xl"
-      onClose={onClose}
-      title="Set Family Influencer"
-      isOpen={isOpen && Boolean(influencer)}
-    >
+  const content = (
       <div className="space-y-4 py-1">
 
-        {/* 1. PREMIUM INFLUENCER PROFILE HEADER CARD */}
-        {infMeta && (
+        {/* 1. INFLUENCER HEADER CARD (hidden when embedded in unified modal) */}
+        {!embedded && infMeta && (
           <div className="p-3.5 rounded-2xl bg-gradient-to-r from-purple-50 via-indigo-50/50 to-purple-50/40 dark:from-purple-950/60 dark:via-slate-900/80 dark:to-indigo-950/50 border border-purple-200 dark:border-purple-500/30 shadow-sm dark:shadow-md">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3">
@@ -376,6 +384,24 @@ export const FamilyInfluencerAssignModal: React.FC<FamilyInfluencerAssignModalPr
           </div>
         )}
 
+        {embedded && Number(linkedCount) > 0 && (
+          <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-purple-50/70 dark:bg-purple-950/30 border border-purple-200/70 dark:border-purple-800/50 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-purple-700 dark:text-purple-300">
+              <Users className="w-3.5 h-3.5" />
+              <span>{linkedCount} linked family member(s)</span>
+            </span>
+            <button
+              type="button"
+              onClick={handleRemoveFamilyTag}
+              disabled={removingTag || submitting}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-500/15 dark:hover:bg-rose-500/25 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30 text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <XCircle className="w-3 h-3" />
+              <span>{removingTag ? 'Removing...' : 'Remove Family Role'}</span>
+            </button>
+          </div>
+        )}
+
         {/* 2. SEARCH & MULTI-FILTER CONTROLS BAR */}
         <div className="space-y-2">
           <div className="relative flex items-center">
@@ -407,80 +433,82 @@ export const FamilyInfluencerAssignModal: React.FC<FamilyInfluencerAssignModalPr
           </div>
 
           {/* Quick Filter Chips */}
-          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-            {influencerHouseNo && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {influencerHouseNo && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSameHouseOnly(!sameHouseOnly);
+                    setPage(1);
+                  }}
+                  className={`py-1 px-2.5 rounded-lg text-[11px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${sameHouseOnly
+                    ? 'bg-emerald-600 text-white shadow-xs border border-emerald-500'
+                    : 'bg-white dark:bg-slate-900/80 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
+                    }`}
+                >
+                  <Home className={`w-3 h-3 ${sameHouseOnly ? 'text-white' : 'text-emerald-600 dark:text-emerald-400'}`} />
+                  <span>Same House (#{influencerHouseNo})</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => {
-                  setSameHouseOnly(!sameHouseOnly);
+                  setSameSurnameOnly(!sameSurnameOnly);
                   setPage(1);
                 }}
-                className={`py-1.5 px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${sameHouseOnly
-                  ? 'bg-emerald-600 text-white shadow-md shadow-emerald-900/30 border border-emerald-500'
-                  : 'bg-white dark:bg-slate-900/80 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shadow-sm dark:shadow-none'
+                className={`py-1 px-2.5 rounded-lg text-[11px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${sameSurnameOnly
+                  ? 'bg-purple-600 text-white shadow-xs border border-purple-500'
+                  : 'bg-white dark:bg-slate-900/80 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
                   }`}
               >
-                <Home className={`w-3.5 h-3.5 ${sameHouseOnly ? 'text-white' : 'text-emerald-600 dark:text-emerald-400'}`} />
-                <span>Same House (#{influencerHouseNo})</span>
+                <Users className={`w-3 h-3 ${sameSurnameOnly ? 'text-white' : 'text-purple-600 dark:text-purple-400'}`} />
+                <span>Same Surname</span>
               </button>
-            )}
 
-            <button
-              type="button"
-              onClick={() => {
-                setSameSurnameOnly(!sameSurnameOnly);
-                setPage(1);
-              }}
-              className={`py-1.5 px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${sameSurnameOnly
-                ? 'bg-purple-600 text-white shadow-md shadow-purple-900/30 border border-purple-500'
-                : 'bg-white dark:bg-slate-900/80 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shadow-sm dark:shadow-none'
-                }`}
-            >
-              <Users className={`w-3.5 h-3.5 ${sameSurnameOnly ? 'text-white' : 'text-purple-600 dark:text-purple-400'}`} />
-              <span>Same Surname Only</span>
-            </button>
+              {influencerSectionNo && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSameSectionOnly(!sameSectionOnly);
+                    setPage(1);
+                  }}
+                  className={`py-1 px-2.5 rounded-lg text-[11px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${sameSectionOnly
+                    ? 'bg-amber-600 text-white shadow-xs border border-amber-500'
+                    : 'bg-white dark:bg-slate-900/80 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
+                    }`}
+                >
+                  <MapPin className={`w-3 h-3 ${sameSectionOnly ? 'text-white' : 'text-amber-600 dark:text-amber-400'}`} />
+                  <span>Same Sec (#{influencerSectionNo})</span>
+                </button>
+              )}
 
-            {influencerSectionNo && (
               <button
                 type="button"
                 onClick={() => {
-                  setSameSectionOnly(!sameSectionOnly);
+                  setUnassignedOnly(!unassignedOnly);
                   setPage(1);
                 }}
-                className={`py-1.5 px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${sameSectionOnly
-                  ? 'bg-amber-600 text-white shadow-md shadow-amber-900/30 border border-amber-500'
-                  : 'bg-white dark:bg-slate-900/80 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shadow-sm dark:shadow-none'
+                className={`py-1 px-2.5 rounded-lg text-[11px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${unassignedOnly
+                  ? 'bg-indigo-600 text-white shadow-xs border border-indigo-500'
+                  : 'bg-white dark:bg-slate-900/80 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
                   }`}
               >
-                <MapPin className={`w-3.5 h-3.5 ${sameSectionOnly ? 'text-white' : 'text-amber-600 dark:text-amber-400'}`} />
-                <span>Same Section (#{influencerSectionNo})</span>
+                <CheckCircle2 className={`w-3 h-3 ${unassignedOnly ? 'text-white' : 'text-indigo-600 dark:text-indigo-400'}`} />
+                <span>Unassigned</span>
               </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => {
-                setUnassignedOnly(!unassignedOnly);
-                setPage(1);
-              }}
-              className={`py-1.5 px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${unassignedOnly
-                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-900/30 border border-indigo-500'
-                : 'bg-white dark:bg-slate-900/80 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shadow-sm dark:shadow-none'
-                }`}
-            >
-              <CheckCircle2 className={`w-3.5 h-3.5 ${unassignedOnly ? 'text-white' : 'text-indigo-600 dark:text-indigo-400'}`} />
-              <span>Unassigned Only</span>
-            </button>
+            </div>
 
             {/* Gender Quick Switcher */}
-            <div className="flex items-center rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-0.5 text-xs ml-auto">
+            <div className="flex items-center rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-0.5 text-[11px]">
               <button
                 type="button"
                 onClick={() => {
                   setGenderFilter('');
                   setPage(1);
                 }}
-                className={`py-1 px-2.5 rounded-lg font-medium transition-colors ${!genderFilter ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                className={`py-0.5 px-2 rounded-md font-medium transition-colors cursor-pointer ${!genderFilter ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                   }`}
               >
                 All
@@ -491,7 +519,7 @@ export const FamilyInfluencerAssignModal: React.FC<FamilyInfluencerAssignModalPr
                   setGenderFilter(genderFilter === 'Male' ? '' : 'Male');
                   setPage(1);
                 }}
-                className={`py-1 px-2.5 rounded-lg font-medium transition-colors ${genderFilter === 'Male' ? 'bg-indigo-100 dark:bg-indigo-600/40 text-indigo-700 dark:text-indigo-200 font-semibold' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                className={`py-0.5 px-2 rounded-md font-medium transition-colors cursor-pointer ${genderFilter === 'Male' ? 'bg-indigo-100 dark:bg-indigo-600/40 text-indigo-700 dark:text-indigo-200 font-semibold' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                   }`}
               >
                 Male
@@ -502,7 +530,7 @@ export const FamilyInfluencerAssignModal: React.FC<FamilyInfluencerAssignModalPr
                   setGenderFilter(genderFilter === 'Female' ? '' : 'Female');
                   setPage(1);
                 }}
-                className={`py-1 px-2.5 rounded-lg font-medium transition-colors ${genderFilter === 'Female' ? 'bg-purple-100 dark:bg-purple-600/40 text-purple-700 dark:text-purple-200 font-semibold' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                className={`py-0.5 px-2 rounded-md font-medium transition-colors cursor-pointer ${genderFilter === 'Female' ? 'bg-purple-100 dark:bg-purple-600/40 text-purple-700 dark:text-purple-200 font-semibold' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                   }`}
               >
                 Female
@@ -517,7 +545,7 @@ export const FamilyInfluencerAssignModal: React.FC<FamilyInfluencerAssignModalPr
             <table className="w-full text-left text-xs text-slate-800 dark:text-slate-200 border-collapse">
               <thead className="bg-slate-100/90 dark:bg-slate-900/95 text-slate-700 dark:text-slate-300 font-bold border-b border-slate-200 dark:border-slate-800 sticky top-0 backdrop-blur z-10">
                 <tr>
-                  <th className="py-2.5 px-3 w-10 text-center">
+                  <th className="py-2 px-3 w-10 text-center">
                     <input
                       type="checkbox"
                       checked={isAllPageSelected}
@@ -525,14 +553,9 @@ export const FamilyInfluencerAssignModal: React.FC<FamilyInfluencerAssignModalPr
                       className="w-4 h-4 rounded border-slate-300 dark:border-slate-700 accent-purple-600 dark:accent-purple-500 focus:ring-purple-500 focus:ring-offset-white dark:focus:ring-offset-slate-900 bg-white dark:bg-slate-900 cursor-pointer"
                     />
                   </th>
-                  <th className="py-2.5 px-3 whitespace-nowrap">Serial</th>
-                  <th className="py-2.5 px-3 whitespace-nowrap">Section</th>
-                  <th className="py-2.5 px-3 whitespace-nowrap">Voter Name (English & Local)</th>
-                  <th className="py-2.5 px-3 whitespace-nowrap">EPIC No</th>
-                  <th className="py-2.5 px-3 whitespace-nowrap">House No</th>
-                  <th className="py-2.5 px-3 whitespace-nowrap">Gender / Age</th>
-                  <th className="py-2.5 px-3 whitespace-nowrap">Mobile</th>
-                  <th className="py-2.5 px-3 whitespace-nowrap text-right">Current Status</th>
+                  <th className="py-2 px-3 whitespace-nowrap">Voter</th>
+                  <th className="py-2 px-3 whitespace-nowrap">Details</th>
+                  <th className="py-2 px-3 whitespace-nowrap text-right">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/60">
@@ -543,28 +566,13 @@ export const FamilyInfluencerAssignModal: React.FC<FamilyInfluencerAssignModalPr
                         <div className="w-4 h-4 rounded bg-slate-200 dark:bg-slate-800/80 mx-auto" />
                       </td>
                       <td className="py-3 px-3">
-                        <div className="w-8 h-3.5 rounded bg-slate-200 dark:bg-slate-800/80" />
-                      </td>
-                      <td className="py-3 px-3">
-                        <div className="w-6 h-3.5 rounded bg-slate-200 dark:bg-slate-800/80" />
-                      </td>
-                      <td className="py-3 px-3">
                         <div className="flex flex-col gap-1.5">
-                          <div className="w-36 h-3.5 rounded bg-slate-200 dark:bg-slate-800/90" />
-                          <div className="w-20 h-2.5 rounded bg-slate-200 dark:bg-slate-800/60" />
+                          <div className="w-40 h-3.5 rounded bg-slate-200 dark:bg-slate-800/90" />
+                          <div className="w-28 h-2.5 rounded bg-slate-200 dark:bg-slate-800/60" />
                         </div>
                       </td>
                       <td className="py-3 px-3">
-                        <div className="w-24 h-4 rounded bg-slate-200 dark:bg-slate-800/70" />
-                      </td>
-                      <td className="py-3 px-3">
-                        <div className="w-14 h-3.5 rounded bg-slate-200 dark:bg-slate-800/80" />
-                      </td>
-                      <td className="py-3 px-3">
-                        <div className="w-16 h-3.5 rounded bg-slate-200 dark:bg-slate-800/70" />
-                      </td>
-                      <td className="py-3 px-3">
-                        <div className="w-20 h-3.5 rounded bg-slate-200 dark:bg-slate-800/80" />
+                        <div className="w-24 h-3.5 rounded bg-slate-200 dark:bg-slate-800/70" />
                       </td>
                       <td className="py-3 px-3 text-right">
                         <div className="w-20 h-5 rounded-full bg-slate-200 dark:bg-slate-800/80 ml-auto" />
@@ -573,7 +581,7 @@ export const FamilyInfluencerAssignModal: React.FC<FamilyInfluencerAssignModalPr
                   ))
                 ) : voterCandidates.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="py-8 text-center text-slate-500">
+                    <td colSpan={4} className="py-8 text-center text-slate-500">
                       No matching voters found in this polling booth.
                     </td>
                   </tr>
@@ -582,12 +590,18 @@ export const FamilyInfluencerAssignModal: React.FC<FamilyInfluencerAssignModalPr
                     const isSelected = selectedVoterIds.includes(voter.id);
                     const locName = [voter.firstName, voter.middleName, voter.surname].filter(Boolean).join(' ');
                     const engName = [voter.engFirstName, voter.engMiddleName, voter.engSurname].filter(Boolean).join(' ');
+                    const metaParts = [
+                      voter.epicNo,
+                      voter.serialNo ? `#${voter.serialNo}` : null,
+                      voter.sectionNo ? `Sec ${voter.sectionNo}` : null,
+                      voter.houseNo ? `House ${voter.houseNo}` : null,
+                    ].filter(Boolean);
 
                     return (
                       <tr
                         key={voter.id}
                         onClick={() => toggleSelectVoter(voter.id)}
-                        className={`cursor-pointer transition-colors ${isSelected ? 'bg-purple-50 dark:bg-purple-950/40 text-purple-900 dark:text-purple-100' : 'hover:bg-purple-50/40 dark:hover:bg-slate-900/50'
+                        className={`cursor-pointer select-none transition-colors ${isSelected ? 'bg-purple-50 dark:bg-purple-950/40 text-purple-900 dark:text-purple-100' : 'hover:bg-purple-50/40 dark:hover:bg-slate-900/50'
                           }`}
                       >
                         <td className="py-2.5 px-3 text-center" onClick={(e) => e.stopPropagation()}>
@@ -598,48 +612,46 @@ export const FamilyInfluencerAssignModal: React.FC<FamilyInfluencerAssignModalPr
                             className="w-4 h-4 rounded border-slate-300 dark:border-slate-700 accent-purple-600 dark:accent-purple-500 focus:ring-purple-500 focus:ring-offset-white dark:focus:ring-offset-slate-900 bg-white dark:bg-slate-900 cursor-pointer"
                           />
                         </td>
-                        <td className="py-2.5 px-3 text-slate-700 dark:text-slate-300 font-mono">
-                          {voter.serialNo ? `#${voter.serialNo}` : '-'}
-                        </td>
-                        <td className="py-2.5 px-3 text-slate-700 dark:text-slate-300 font-mono">
-                          {voter.sectionNo || '-'}
-                        </td>
                         <td className="py-2.5 px-3">
-                          <div className="flex flex-col leading-tight">
-                            <span className="font-semibold text-slate-900 dark:text-slate-100 text-xs">
-                              {engName || locName || voter.epicNo}
-                            </span>
+                          <div className="flex flex-col leading-tight gap-0.5">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-semibold text-slate-900 dark:text-slate-100 text-xs">
+                                {engName || locName || voter.epicNo}
+                              </span>
+                              {voter.isSameHouse && (
+                                <span className="px-1.5 py-0.2 text-[9px] font-bold rounded bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">
+                                  Same House
+                                </span>
+                              )}
+                            </div>
                             {locName && engName && locName !== engName && (
-                              <span className="text-[11px] text-purple-700 dark:text-purple-300 font-medium mt-0.5">
+                              <span className="text-[11px] text-slate-600 dark:text-slate-300 font-medium">
                                 {locName}
                               </span>
                             )}
+                            <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                              {metaParts.join(' · ')}
+                            </span>
                           </div>
                         </td>
-                        <td className="py-2.5 px-3">
-                          <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300">
-                            {voter.epicNo}
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-3">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-slate-800 dark:text-slate-200 font-medium">{voter.houseNo || '-'}</span>
-                            {voter.isSameHouse && (
-                              <span className="px-1.5 py-0.5 text-[9px] font-bold rounded bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">
-                                Same House 🏠
+                        <td className="py-2.5 px-3 whitespace-nowrap">
+                          <div className="flex flex-col gap-0.5">
+                            <span className="text-[11px] text-slate-700 dark:text-slate-300">
+                              {voter.gender || '-'}{voter.age ? ` • ${voter.age} yrs` : ''}
+                            </span>
+                            {voter.mobileNo && (
+                              <span className="text-[10.5px] font-mono text-indigo-600 dark:text-indigo-400 font-medium">
+                                {formatPhoneNumber(voter.mobileNo)}
                               </span>
                             )}
                           </div>
                         </td>
-                        <td className="py-2.5 px-3 text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                          {voter.gender || '-'}
-                          {voter.age ? ` • ${voter.age} yrs` : ''}
-                        </td>
-                        <td className="py-2.5 px-3 text-slate-700 dark:text-slate-300 font-mono whitespace-nowrap">
-                          {formatPhoneNumber(voter.mobileNo)}
-                        </td>
                         <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                          {voter.isAlreadyLinked ? (
+                          {voter.familyInfluencerId === influencer?.id ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-50 dark:bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-500/30">
+                              Current Member
+                            </span>
+                          ) : voter.isAlreadyLinked ? (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30">
                               <span>Linked: {voter.familyInfluencerName || 'Another Head'}</span>
                             </span>
@@ -750,6 +762,20 @@ export const FamilyInfluencerAssignModal: React.FC<FamilyInfluencerAssignModalPr
           </div>
         </div>
       </div>
+  );
+
+  if (embedded) {
+    return isOpen && Boolean(influencer) ? content : null;
+  }
+
+  return (
+    <Modal
+      maxWidth="5xl"
+      onClose={onClose}
+      title="Set Family Influencer"
+      isOpen={isOpen && Boolean(influencer)}
+    >
+      {content}
     </Modal>
   );
 };

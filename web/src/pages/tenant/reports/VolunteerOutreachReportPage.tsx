@@ -27,6 +27,7 @@ import { CountUp } from '@/components/common/CountUp';
 import { SafeImage } from '@/components/common/SafeImage';
 import {
   DataTable,
+  DEFAULT_TABLE_PAGE_SIZE,
   TablePrimaryText,
   TableSecondaryText,
   TableMonoText,
@@ -73,7 +74,7 @@ export const VolunteerOutreachReportPage: React.FC = () => {
     count: number;
   } | null>(null);
   const [modalCurrentPage, setModalCurrentPage] = useState(1);
-  const [modalPageSize, setModalPageSize] = useState(15);
+  const [modalPageSize, setModalPageSize] = useState(DEFAULT_TABLE_PAGE_SIZE);
 
   useDebouncedEffect(
     () => {
@@ -129,7 +130,10 @@ export const VolunteerOutreachReportPage: React.FC = () => {
       await dispatch(
         exportReportExcel(
           '/tenant/reports/volunteer-outreach/export',
-          { timeRange, role: roleFilter || undefined },
+          {
+            timeRange,
+            role: roleFilter || undefined,
+          },
           'Volunteer_Outreach_Report.xlsx'
         )
       );
@@ -237,6 +241,11 @@ export const VolunteerOutreachReportPage: React.FC = () => {
               <TablePrimaryText className="truncate max-w-[160px]">
                 {item.name}
               </TablePrimaryText>
+              {item.epicNo && (
+                <span className="text-[9px] font-mono font-semibold text-indigo-600 dark:text-indigo-400">
+                  {item.epicNo}
+                </span>
+              )}
               <TableMonoText muted>
                 {formatPhoneNumber(item.mobile)}
               </TableMonoText>

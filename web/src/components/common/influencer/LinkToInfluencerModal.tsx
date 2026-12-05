@@ -22,6 +22,7 @@ export interface LinkToInfluencerModalProps {
   type?: 'family' | 'social';
   onSuccess?: () => void;
   isSuperAdmin?: boolean;
+  embedded?: boolean;
 }
 
 export const LinkToInfluencerModal: React.FC<LinkToInfluencerModalProps> = ({
@@ -32,6 +33,7 @@ export const LinkToInfluencerModal: React.FC<LinkToInfluencerModalProps> = ({
   type = 'family',
   onSuccess,
   isSuperAdmin,
+  embedded = false,
 }) => {
   const dispatch = useAppDispatch();
   const currentUser = useAppSelector((state) => state.user.myprofile || state.user.user);
@@ -115,14 +117,7 @@ export const LinkToInfluencerModal: React.FC<LinkToInfluencerModalProps> = ({
   const isFamily = type === 'family';
   const roleName = isFamily ? 'Family Influencer (Head of House)' : 'Social Influencer (Community Leader)';
 
-  return (
-    <Modal
-      maxWidth="3xl"
-      onClose={onClose}
-      isOpen={isOpen && voterIds.length > 0}
-      title={`Link to ${isFamily ? 'Family Influencer' : 'Social Influencer'}`}
-      subtitle={`Assigning ${voterIds.length} voter(s) to a registered ${roleName}`}
-    >
+  const content = (
       <div className="space-y-4 py-1">
 
         {/* Search Input Bar */}
@@ -262,6 +257,21 @@ export const LinkToInfluencerModal: React.FC<LinkToInfluencerModalProps> = ({
           </button>
         </div>
       </div>
+  );
+
+  if (embedded) {
+    return isOpen && voterIds.length > 0 ? content : null;
+  }
+
+  return (
+    <Modal
+      maxWidth="3xl"
+      onClose={onClose}
+      isOpen={isOpen && voterIds.length > 0}
+      title={`Link to ${isFamily ? 'Family Influencer' : 'Social Influencer'}`}
+      subtitle={`Assigning ${voterIds.length} voter(s) to a registered ${roleName}`}
+    >
+      {content}
     </Modal>
   );
 };

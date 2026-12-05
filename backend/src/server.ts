@@ -4,6 +4,7 @@ import { config } from './config';
 import { logger } from './utils/logger';
 import { closeRedis } from './config/redis';
 import { closeDbPool } from './queries/dbPool';
+import { TenantQueries } from './queries/tenant.queries';
 import { TenantPoolManager } from './services/pool/tenantPoolManager';
 import { SyncOutboxRetryService } from './services/sync/syncOutboxRetry.service';
 import { MasterVoterSyncQueueService } from './services/sync/masterVoterSyncQueue.service';
@@ -16,6 +17,15 @@ server.listen(config.port, () => {
   logger.info(`Server running in ${config.env} mode on http://localhost:${config.port}`);
   logger.info(`Health check available at http://localhost:${config.port}/api/v1/health`);
   logger.info(`Swagger API docs available at http://localhost:${config.port}/api-docs`);
+
+  // Mark any provisioning runs orphaned by a prior restart/crash as failed
+  TenantQueries.markOrphanedProvisioningAsFailed()
+    .then((count) => {
+      if (count > 0) {
+        logger.warn(`[Startup] Marked ${count} orphaned provisioning tenant(s) as failed.`);
+      }
+    })
+    .catch((err) => logger.error('[Startup] Failed to clean up orphaned provisioning rows:', err));
 
   // Start background outbox retry worker (Tenant -> Master)
   SyncOutboxRetryService.startBackgroundWorker(60000);

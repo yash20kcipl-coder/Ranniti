@@ -69,7 +69,33 @@ export const VolunteerDetailHeader: React.FC<VolunteerDetailHeaderProps> = ({
                 {isActive ? t('activeStatus') : t('inactiveStatus')}
               </Text>
             </View>
+            <View
+              style={[
+                styles.statusBadge,
+                { backgroundColor: member.hasMobileAccess === false ? '#F1F5F9' : '#EEF2FF' },
+              ]}
+            >
+              <MaterialDesignIcons
+                name={member.hasMobileAccess === false ? 'cellphone-off' : 'cellphone-check'}
+                size={12}
+                color={member.hasMobileAccess === false ? '#64748B' : '#4F46E5'}
+              />
+              <Text
+                style={[
+                  styles.statusBadgeText,
+                  { color: member.hasMobileAccess === false ? '#64748B' : '#4F46E5' },
+                ]}
+              >
+                {member.hasMobileAccess === false ? t('noMobileAppAccessBadge') : t('mobileAppEnabledBadge')}
+              </Text>
+            </View>
           </View>
+
+          {Boolean(member.epicNo) && (
+            <Text style={[styles.joinedText, { color: theme.colors.primary, fontFamily: FontFamily.bodyBold }]}>
+              {t('linkedVoterLabel')}: {member.epicNo}
+            </Text>
+          )}
 
           {Boolean(member.createdAt) && (
             <Text style={[styles.joinedText, { color: theme.colors.textSecondary }]}>

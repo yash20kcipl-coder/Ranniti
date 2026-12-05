@@ -79,7 +79,7 @@ export const hasScreenAccess = (accessConfig: any, screenName: string): boolean 
  */
 export const hasVoterPermission = (
   accessConfig: any,
-  permKey: 'canViewVoter' | 'canCreateVoter' | 'canEditContact' | 'canEditDemographics' | 'canEditInclination' | 'canEditVoterStatus' | 'canManageFamily' | 'canExportData'
+  permKey: 'canViewVoter' | 'canCreateVoter' | 'canEditContact' | 'canEditSyncedContact' | 'canEditDemographics' | 'canEditInclination' | 'canEditVoterStatus' | 'canManageFamily' | 'canExportData'
 ): boolean => {
   if (!accessConfig || !accessConfig.voterPermissions) {
     return false;

@@ -11,6 +11,9 @@ router.post('/sync-contacts', authenticateMobileUser, mobileContactSyncControlle
 // Fetch paginated synced voters
 router.get('/synced-contacts', authenticateMobileUser, mobileContactSyncController.getSyncedContacts);
 
+// Update mobile number for a synced contact (permission-gated by canEditSyncedContact)
+router.patch('/synced-contacts/:voterId', authenticateMobileUser, mobileContactSyncController.updateSyncedContactMobile);
+
 // Remove/unlink a synced contact
 router.delete('/synced-contacts/:voterId', authenticateMobileUser, mobileContactSyncController.removeSyncedContact);
 

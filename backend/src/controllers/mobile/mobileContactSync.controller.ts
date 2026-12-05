@@ -85,6 +85,29 @@ export class MobileContactSyncController {
     const response = ApiResponse.success({ voterId }, 'Synced contact removed successfully');
     res.status(response.statusCode).json(response.body);
   });
+
+  /**
+   * Updates the mobile number (and optional contact name) of a synced voter contact.
+   */
+  updateSyncedContactMobile = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const user = req.mobileUser!;
+    const voterId = String(req.params.voterId);
+
+    if (!voterId || voterId === 'undefined') {
+      res.status(400).json(ApiResponse.error('voterId is required', 400).body);
+      return;
+    }
+
+    const { mobileNo, contactName } = req.body;
+    const updatedItem = await mobileContactSyncService.updateSyncedContactMobile(user, voterId, {
+      mobileNo,
+      contactName,
+    });
+
+    const formatted = attachFileUrls(updatedItem, undefined, req);
+    const response = ApiResponse.success(formatted, 'Synced contact mobile updated successfully');
+    res.status(response.statusCode).json(response.body);
+  });
 }
 
 export const mobileContactSyncController = new MobileContactSyncController();

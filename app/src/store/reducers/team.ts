@@ -29,6 +29,9 @@ export interface TeamMember {
   assignedAcName?: string;
   assignedBoothsCount?: number;
   assignedBooths?: AssignedBooth[];
+  voterId?: string | null;
+  epicNo?: string | null;
+  hasMobileAccess?: boolean;
   accessibleTabs?: {
     mobileScreens?: string[];
     webTabs?: string[];

@@ -3,6 +3,7 @@ import { generateJwtToken } from '../utils/jwt';
 import { SuperAdminAuthQueries } from '../queries/auth/superAdminAuth.queries';
 import { AuthQueries, UserRecord } from '../queries/auth.queries';
 import { comparePassword, hashPassword } from '../utils/password';
+import { resolveVolunteerVoterLink } from '../utils/volunteerVoterLink';
 
 export interface LoginResult {
   user: Omit<UserRecord, 'passwordHash'>;
@@ -99,6 +100,9 @@ export class AuthService {
     parentLeaderId?: string | null;
     assignedAcId?: string | null;
     assignedBoothIds?: string[];
+    voterId?: string | null;
+    epicNo?: string | null;
+    hasMobileAccess?: boolean;
   }): Promise<Omit<UserRecord, 'passwordHash'>> {
     const FIELD_ROLES = ['pc_leader', 'ac_leader', 'leader', 'sub_leader', 'supporter'];
     const isFieldRole = data.role && FIELD_ROLES.includes(data.role);
@@ -108,12 +112,19 @@ export class AuthService {
       if (existing) {
         throw ApiError.badRequest('Volunteer account with this email or mobile already exists in this tenant');
       }
+      const resolvedLink = await resolveVolunteerVoterLink(data.tenantDbName, {
+        voterId: data.voterId,
+        epicNo: data.epicNo,
+      });
       const passwordHash = await hashPassword(data.password);
       const user = await AuthQueries.createTenantUser(
         {
           ...data,
           role: data.role!,
           passwordHash,
+          voterId: resolvedLink ? resolvedLink.voterId : data.voterId,
+          epicNo: resolvedLink ? resolvedLink.epicNo : data.epicNo,
+          hasMobileAccess: data.hasMobileAccess !== undefined ? Boolean(data.hasMobileAccess) : true,
         },
         data.tenantDbName
       );

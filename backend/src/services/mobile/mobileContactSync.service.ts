@@ -1,7 +1,10 @@
 import { query } from '../../queries/dbPool';
+import { ApiError } from '../../utils/apiError';
 import { UserRecord } from '../../queries/auth.queries';
 import { TenantPoolManager } from '../pool/tenantPoolManager';
-import { sanitizeIndianContacts, SanitizedContact } from '../../utils/indianPhoneSanitizer';
+import { mobileAccessService } from './mobileAccess.service';
+import { SurveyScoringService } from '../tenant/surveyScoring.service';
+import { sanitizeIndianContacts, normalizeIndianMobile, SanitizedContact } from '../../utils/indianPhoneSanitizer';
 
 export interface MatchedVoterItem {
   voterId: string;
@@ -295,6 +298,136 @@ export class MobileContactSyncService {
       const res = await query(deleteSql, deleteParams);
       return (res.rowCount ?? 0) > 0;
     }
+  }
+
+  /**
+   * Updates the mobile number (and optional contact name) of a synced voter contact,
+   * gated by the `canEditSyncedContact` volunteer role permission.
+   */
+  async updateSyncedContactMobile(
+    user: Omit<UserRecord, 'passwordHash'>,
+    voterId: string,
+    payload: { mobileNo: string; contactName?: string }
+  ): Promise<MatchedVoterItem> {
+    const access = await mobileAccessService.getRoleAccessConfig({
+      role: user.role,
+      tenantDbName: user.tenantDbName,
+      customAccessibleTabs: user.accessibleTabs,
+    });
+
+    if (!access.voterPermissions?.canEditSyncedContact) {
+      throw ApiError.forbidden('You do not have permission to edit synced contact mobile numbers');
+    }
+
+    const normalizedPhone = normalizeIndianMobile(payload.mobileNo);
+    if (!normalizedPhone) {
+      throw ApiError.badRequest('Please enter a valid 10-digit Indian mobile number');
+    }
+
+    const cleanContactName =
+      typeof payload.contactName === 'string' && payload.contactName.trim()
+        ? payload.contactName.trim().slice(0, 150)
+        : undefined;
+
+    const runQuery = async (sql: string, params: any[]) => {
+      if (user.tenantDbName && user.tenantDbName.trim()) {
+        return TenantPoolManager.query(user.tenantDbName.trim(), sql, params);
+      }
+      return query(sql, params);
+    };
+
+    // 1. Verify synced contact exists and voter is within volunteer territory scope
+    const scopeConditions: string[] = ['usc.user_id = $1', 'usc.voter_id = $2'];
+    const scopeParams: any[] = [user.id, voterId];
+    let pIdx = 3;
+
+    if (user.assignedBoothIds && user.assignedBoothIds.length > 0) {
+      scopeConditions.push(`v.booth_id = ANY($${pIdx++}::uuid[])`);
+      scopeParams.push(user.assignedBoothIds);
+    } else if (user.assignedAcId) {
+      scopeConditions.push(`v.ac_id = $${pIdx++}`);
+      scopeParams.push(user.assignedAcId);
+    }
+
+    const existingRes = await runQuery(
+      `SELECT usc.id, v.mobile_no AS "oldMobileNo", v.booth_id AS "boothId"
+       FROM user_synced_contacts usc
+       INNER JOIN voters v ON v.id = usc.voter_id
+       WHERE ${scopeConditions.join(' AND ')}
+       LIMIT 1`,
+      scopeParams
+    );
+
+    if (!existingRes.rows[0]) {
+      throw ApiError.notFound('Synced voter contact not found within your assigned scope');
+    }
+
+    const oldVoterRow = existingRes.rows[0];
+
+    // 2. Update user_synced_contacts
+    if (cleanContactName !== undefined) {
+      await runQuery(
+        `UPDATE user_synced_contacts
+         SET contact_phone = $1, contact_name = $2, synced_at = NOW()
+         WHERE user_id = $3 AND voter_id = $4`,
+        [normalizedPhone, cleanContactName, user.id, voterId]
+      );
+    } else {
+      await runQuery(
+        `UPDATE user_synced_contacts
+         SET contact_phone = $1, synced_at = NOW()
+         WHERE user_id = $2 AND voter_id = $3`,
+        [normalizedPhone, user.id, voterId]
+      );
+    }
+
+    // 3. Update voters.mobile_no
+    await runQuery(
+      `UPDATE voters SET mobile_no = $1, updated_at = NOW() WHERE id = $2`,
+      [normalizedPhone, voterId]
+    );
+
+    // 4. Record survey scoring if voter's mobile_no changed
+    if (oldVoterRow.oldMobileNo !== normalizedPhone) {
+      SurveyScoringService.recordVoterFieldUpdates({
+        volunteerId: user.id,
+        voterId,
+        boothId: oldVoterRow.boothId || null,
+        oldVoter: { mobileNo: oldVoterRow.oldMobileNo } as any,
+        updatedVoter: { mobileNo: normalizedPhone } as any,
+        tenantDbName: user.tenantDbName,
+      }).catch(() => {});
+    }
+
+    // 5. Return refreshed MatchedVoterItem
+    const fetchRes = await runQuery(
+      `SELECT 
+         v.id AS "voterId",
+         v.epic_no AS "epicNo",
+         CONCAT_WS(' ', NULLIF(v.eng_first_name, ''), NULLIF(v.eng_surname, '')) AS "name",
+         CONCAT_WS(' ', NULLIF(v.eng_first_name, ''), NULLIF(v.eng_middle_name, ''), NULLIF(v.eng_surname, '')) AS "englishName",
+         CONCAT_WS(' ', NULLIF(v.first_name, ''), NULLIF(v.middle_name, ''), NULLIF(v.surname, '')) AS "hindiName",
+         v.mobile_no AS "mobileNo",
+         usc.contact_name AS "deviceContactName",
+         usc.contact_phone AS "devicePhone",
+         v.email AS "email",
+         b.name AS "boothName",
+         b.booth_number::text AS "boothNo",
+         v.house_no AS "houseNo",
+         v.village AS "village",
+         NULL::text AS "voterType",
+         v.status AS "status",
+         v.avatar AS "avatar",
+         usc.synced_at AS "syncedAt"
+       FROM user_synced_contacts usc
+       INNER JOIN voters v ON v.id = usc.voter_id
+       LEFT JOIN booths b ON b.id = v.booth_id
+       WHERE usc.user_id = $1 AND usc.voter_id = $2
+       LIMIT 1`,
+      [user.id, voterId]
+    );
+
+    return fetchRes.rows[0];
   }
 }
 

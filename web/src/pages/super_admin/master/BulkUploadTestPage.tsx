@@ -16,6 +16,7 @@ import {
 import { useAppDispatch, useAppSelector } from '@/redux/hooks';
 import { useDebouncedEffect } from '@/hooks/useDebouncedEffect';
 import { PageHeader } from '@/components/common/PageHeader';
+import { DEFAULT_TABLE_PAGE_SIZE } from '@/components/common/DataTable';
 import { FormInput } from '@/components/common/FormInput';
 import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { FailedRecordsModal } from '@/components/common/FailedRecordsModal';
@@ -35,7 +36,7 @@ export const BulkUploadTestPage: React.FC = () => {
   const dispatch = useAppDispatch();
   const demoRecords = useAppSelector((state) => state.master.demoRecords || []);
   const pagination = useAppSelector(
-    (state) => state.master.pagination?.demoRecords || { page: 1, limit: 20, total: 0, totalPages: 1 }
+    (state) => state.master.pagination?.demoRecords || { page: 1, limit: DEFAULT_TABLE_PAGE_SIZE, total: 0, totalPages: 1 }
   );
   const isFetching = useAppSelector((state) => !!state.master.fetchingCategories?.demoRecords);
   const activeJobs = useAppSelector((state) => state.importJobs?.jobs || {});
@@ -64,7 +65,7 @@ export const BulkUploadTestPage: React.FC = () => {
   // Filter & Pagination State
   const [search, setSearch] = useState<string>('');
   const [currentPage, setCurrentPage] = useState<number>(1);
-  const pageSize = 20;
+  const pageSize = DEFAULT_TABLE_PAGE_SIZE;
 
   // Modal State
   const [purgeModalOpen, setPurgeModalOpen] = useState<boolean>(false);

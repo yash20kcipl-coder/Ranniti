@@ -19,7 +19,7 @@ import type { VotingReportBoothItem, VotingReportVoterItem } from '@/redux/reduc
 import { useDebouncedEffect } from '@/hooks/useDebouncedEffect';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Modal } from '@/components/common/Modal';
-import { DataTable, TablePrimaryText, TableSecondaryText, TableMonoText, TableBadge, type Column } from '@/components/common/DataTable';
+import { DataTable, DEFAULT_TABLE_PAGE_SIZE, TablePrimaryText, TableSecondaryText, TableMonoText, TableBadge, type Column } from '@/components/common/DataTable';
 import { FilterBar, type FilterField } from '@/components/common/FilterBar';
 import { FormInput } from '@/components/common/FormInput';
 import { CountUp } from '@/components/common/CountUp';
@@ -48,7 +48,7 @@ export const VotingReportPage: React.FC = () => {
   const [hasVotedFilter, setHasVotedFilter] = useState<string>('');
   const [search, setSearch] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
+  const [pageSize, setPageSize] = useState(DEFAULT_TABLE_PAGE_SIZE);
 
   const [modalTarget, setModalTarget] = useState<{
     booth: VotingReportBoothItem;
@@ -57,7 +57,7 @@ export const VotingReportPage: React.FC = () => {
     count: number;
   } | null>(null);
   const [modalCurrentPage, setModalCurrentPage] = useState(1);
-  const [modalPageSize, setModalPageSize] = useState(15);
+  const [modalPageSize, setModalPageSize] = useState(DEFAULT_TABLE_PAGE_SIZE);
 
   // Load elections list for selector
   useDebouncedEffect(

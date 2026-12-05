@@ -7,6 +7,7 @@ import { LOG_IN, LOG_OUT, SET_AUTH_LOADING, SET_LINKED_PROFILES } from "../reduc
 import { navigateToDashboard, navigateToSwitchProfile, reset } from "../../navigation/navigationUtils";
 import { clearLocalVersions } from "../../utils/syncManager";
 import { bootstrapTenantSyncAction } from "./syncActions";
+import { persistor, RESET_ALL_TENANT_DATA } from "../store";
 
 export const sendOtpAction = (
   mobile: string,
@@ -412,6 +413,10 @@ export const switchProfileAction = (
       if (access) {
         await Storage.save("ACCESS_CONFIG", access);
       }
+
+      // Clear all cached tenant-scoped Redux slices (voters, booths, dashboard, master, contactSync, election, etc.)
+      dispatch({ type: RESET_ALL_TENANT_DATA });
+      await persistor.flush();
 
       dispatch({
         type: LOG_IN,

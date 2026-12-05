@@ -20,6 +20,7 @@ import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
 
 interface DashboardBoothFilterProps {
   booths: BoothItem[];
+  totalBooths?: number;
   selectedBoothId: string;
   onSelectBooth: (boothId: string) => void;
   loading?: boolean;
@@ -29,12 +30,14 @@ interface DashboardBoothFilterProps {
 
 export const DashboardBoothFilter: React.FC<DashboardBoothFilterProps> = ({
   booths,
+  totalBooths,
   selectedBoothId,
   onSelectBooth,
   loading = false,
   embedded = false,
   variant = embedded ? 'embedded' : 'card',
 }) => {
+  const displayCount = totalBooths ?? booths.length;
   const isHeader = variant === 'header';
   const isHeroText = variant === 'hero-text';
   const isLightPill = variant === 'light-pill';
@@ -102,14 +105,14 @@ export const DashboardBoothFilter: React.FC<DashboardBoothFilterProps> = ({
             <Text style={styles.heroTextTitle} numberOfLines={1}>
               {selectedBooth ? `#${selectedBooth.boothNumber} ${selectedBooth.name}` : t('allAssignedBooths')}
             </Text>
-            <Text style={styles.heroTextCount}>({booths.length})</Text>
+            <Text style={styles.heroTextCount}>({displayCount})</Text>
             <MaterialDesignIcons name="chevron-down" size={18} color="#FFFFFF" />
           </View>
         ) : isLightPill ? (
           <View style={styles.lightPillRow}>
             <View style={styles.lightPillTextWrap}>
               <Text style={styles.lightPillSub} numberOfLines={1}>
-                {booths.length} {t('booths')}
+                {displayCount} {t('booths')}
               </Text>
               <Text style={styles.lightPillTitle} numberOfLines={1}>
                 {selectedBooth ? `#${selectedBooth.boothNumber} ${selectedBooth.name}` : t('allAssignedBooths')}
@@ -127,7 +130,7 @@ export const DashboardBoothFilter: React.FC<DashboardBoothFilterProps> = ({
             <Text style={styles.compactLabel} numberOfLines={1}>
               {selectedBooth
                 ? `#${selectedBooth.boothNumber} • ${selectedBooth.name}`
-                : `${t('allAssignedBooths')} (${booths.length})`}
+                : `${t('allAssignedBooths')} (${displayCount})`}
             </Text>
           </View>
         ) : (
@@ -335,7 +338,7 @@ export const DashboardBoothFilter: React.FC<DashboardBoothFilterProps> = ({
                     ]}
                     numberOfLines={1}
                   >
-                    {booths.length} {t('assignedBooths')}
+                    {displayCount} {t('assignedBooths')}
                   </Text>
                 </View>
 

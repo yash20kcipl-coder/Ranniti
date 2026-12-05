@@ -14,6 +14,7 @@ const getLocalHost = () => {
 
 const Url = {
   BaseUrl: __DEV__ ? getLocalHost() : 'https://api.ranniti.app',
+  // BaseUrl: 'https://api.ranniti.app',
 };
 
 export default Url;

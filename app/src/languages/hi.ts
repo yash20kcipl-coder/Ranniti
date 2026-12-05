@@ -724,6 +724,20 @@ export const hi: Record<TranslationKeys, string> = {
   currentlyActive: 'वर्तमान में सक्रिय',
   yourOtherCampaigns: 'आपके अन्य कैंपैन',
   switchCampaignInfoNote: 'स्विच करने से आपको दिखने वाले मतदाता, बूथ और टीम बदल जाते हैं। आप कभी भी वापस स्विच कर सकते हैं।',
+  linkVoterProfileOptional: 'मतदाता प्रोफ़ाइल जोड़ें (वैकल्पिक)',
+  voterIdEpicPlaceholder: 'मतदाता पहचान पत्र (EPIC) नंबर दर्ज करें',
+  verifyVoterId: 'सत्यापित करें',
+  unlinkVoter: 'हटाएं',
+  voterIdNotFound: 'इस मतदाता पहचान पत्र नंबर से कोई मतदाता नहीं मिला',
+  linkedVoterLabel: 'जुड़ा हुआ मतदाता ID',
+  allowMobileAppAccess: 'मोबाइल ऐप एक्सेस की अनुमति दें',
+  mobileAppEnabledBadge: 'ऐप सक्रिय',
+  noMobileAppAccessBadge: 'ऐप एक्सेस नहीं',
+  mobileAppAccessHint: 'बंद होने पर, यह कार्यकर्ता रिपोर्ट और बूथ आवंटन में ट्रैक किया जाएगा लेकिन मोबाइल ऐप में लॉगिन नहीं कर सकेगा।',
+  editSyncedMobile: 'मोबाइल नंबर संपादित करें',
+  editSyncedMobileDesc: 'इस मतदाता का सिंक किया गया मोबाइल नंबर अपडेट करें।',
+  invalidIndianMobile: 'कृपया एक मान्य 10-अंकीय भारतीय मोबाइल नंबर दर्ज करें',
+  failedToLoadVoterDetails: 'मतदाता विवरण लोड करने में विफल',
 };
 
 

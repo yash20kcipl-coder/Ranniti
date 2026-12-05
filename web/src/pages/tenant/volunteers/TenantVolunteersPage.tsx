@@ -1,10 +1,11 @@
 import {
   VolunteerStatsCards,
-  // VolunteerCredentialsBanner,
   VolunteerFormModal,
+  VolunteerBoothModal,
 } from './components';
 import {
   VOLUNTEER_ROLE_OPTIONS,
+  MOBILE_ACCESS_FILTER_OPTIONS,
 } from '@/constants/dropdownOptions';
 import {
   fetchTenantVolunteers,
@@ -76,18 +77,15 @@ export const TenantVolunteersPage: React.FC = () => {
   const [selectedRole, setSelectedRole] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('');
   const [selectedAcFilter, setSelectedAcFilter] = useState('');
+  const [selectedMobileAccess, setSelectedMobileAccess] = useState('');
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingVolunteer, setEditingVolunteer] = useState<Partial<VolunteerRecord> | null>(null);
+  const [boothModalVolunteer, setBoothModalVolunteer] = useState<VolunteerRecord | null>(null);
+  const [isSavingBooths, setIsSavingBooths] = useState(false);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  // Territory selection state for form
-  const [formPcId, setFormPcId] = useState('');
-  const [formAcId, setFormAcId] = useState('');
-  const [formWardId, setFormWardId] = useState('');
-  const [formBoothIds, setFormBoothIds] = useState<string[]>([]);
 
   // Debounced API fetch
   // Debounced API fetch for volunteer table filtering
@@ -98,9 +96,10 @@ export const TenantVolunteersPage: React.FC = () => {
         search: searchTerm,
         status: selectedStatus,
         acId: selectedAcFilter,
+        hasMobileAccess: selectedMobileAccess,
       })
     );
-  }, 250, [dispatch, selectedRole, searchTerm, selectedStatus, selectedAcFilter]);
+  }, 250, [dispatch, selectedRole, searchTerm, selectedStatus, selectedAcFilter, selectedMobileAccess]);
 
   // Fetch campaign overview statistics on mount
   useDebouncedEffect(() => {
@@ -132,11 +131,10 @@ export const TenantVolunteersPage: React.FC = () => {
       parentLeaderId: null,
       assignedAcId: null,
       assignedBoothIds: [],
+      voterId: null,
+      epicNo: null,
+      hasMobileAccess: true,
     });
-    setFormPcId('');
-    setFormAcId('');
-    setFormWardId('');
-    setFormBoothIds([]);
     setIsModalOpen(true);
   };
 
@@ -153,54 +151,10 @@ export const TenantVolunteersPage: React.FC = () => {
       parentLeaderId: volunteer.parentLeaderId,
       assignedAcId: volunteer.assignedAcId,
       assignedBoothIds: volunteer.assignedBoothIds || [],
+      voterId: volunteer.voterId || null,
+      epicNo: volunteer.epicNo || null,
+      hasMobileAccess: volunteer.hasMobileAccess !== false,
     });
-
-    let acIdToUse = volunteer.assignedAcId || '';
-    let pcIdToUse = '';
-
-    // 1. Derive from assignedAcId
-    if (acIdToUse) {
-      const acObj = acs.find((a: any) => a.id === acIdToUse);
-      if (acObj) pcIdToUse = acObj.pcId || acObj.pc_id || '';
-    }
-
-    // 2. Derive from assignedBoothIds if acIdToUse/pcIdToUse not found (e.g. PC Leader)
-    if (!pcIdToUse && volunteer.assignedBoothIds && volunteer.assignedBoothIds.length > 0) {
-      const boothObj = availableBooths.find((b: any) => volunteer.assignedBoothIds?.includes(b.id));
-      if (boothObj) {
-        const bAcId = boothObj.acId || boothObj.ac_id;
-        const acObj = acs.find((a: any) => a.id === bAcId);
-        if (acObj) {
-          pcIdToUse = acObj.pcId || acObj.pc_id || '';
-          if (!acIdToUse && volunteer.role !== 'pc_leader') {
-            acIdToUse = bAcId;
-          }
-        }
-      }
-    }
-
-    // 3. Derive from parent leader
-    if (!pcIdToUse && volunteer.parentLeaderId) {
-      const parent = potentialParentLeaders.find((p) => p.id === volunteer.parentLeaderId);
-      if (parent) {
-        const pAcId = parent.assignedAcId || '';
-        if (pAcId) {
-          if (!acIdToUse) acIdToUse = pAcId;
-          const acObj = acs.find((a: any) => a.id === pAcId);
-          if (acObj) pcIdToUse = acObj.pcId || acObj.pc_id || '';
-        }
-      }
-    }
-
-    // 4. Fallback to first PC if available
-    if (!pcIdToUse && pcs.length > 0) {
-      pcIdToUse = pcs[0].id;
-    }
-
-    setFormPcId(pcIdToUse || '');
-    setFormAcId(acIdToUse || '');
-    setFormWardId('');
-    setFormBoothIds(volunteer.assignedBoothIds || []);
     setIsModalOpen(true);
   };
 
@@ -211,32 +165,52 @@ export const TenantVolunteersPage: React.FC = () => {
       return;
     }
     if (!editingVolunteer?.mobile?.trim()) {
-      toast.error('Mobile number is required for mobile login');
+      toast.error('Mobile number is required');
       return;
     }
 
     try {
       setIsSubmitting(true);
-      const payload = {
-        ...editingVolunteer,
-        assignedAcId: formAcId || null,
-        assignedBoothIds: formBoothIds,
-      };
-
       if (editingVolunteer.id) {
-        await dispatch(updateTenantVolunteer(editingVolunteer.id, payload));
+        await dispatch(updateTenantVolunteer(editingVolunteer.id, editingVolunteer));
         toast.success('Volunteer details updated successfully');
+        setIsModalOpen(false);
+        setEditingVolunteer(null);
       } else {
-        await dispatch(createTenantVolunteer(payload as any));
-        toast.success('Volunteer onboarded successfully!');
+        const created = await dispatch(createTenantVolunteer(editingVolunteer as any));
+        toast.success('Volunteer saved! Now assign their booths.');
+        setIsModalOpen(false);
+        setEditingVolunteer(null);
+        if (created?.id) {
+          setBoothModalVolunteer(created);
+        }
       }
-
-      setIsModalOpen(false);
-      setEditingVolunteer(null);
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save volunteer');
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleSaveBoothAssignment = async (
+    volunteerId: string,
+    assignedAcId: string | null,
+    boothIds: string[]
+  ) => {
+    try {
+      setIsSavingBooths(true);
+      await dispatch(
+        updateTenantVolunteer(volunteerId, {
+          assignedAcId,
+          assignedBoothIds: boothIds,
+        })
+      );
+      toast.success('Booth assignments updated successfully');
+      setBoothModalVolunteer(null);
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to assign booths');
+    } finally {
+      setIsSavingBooths(false);
     }
   };
 
@@ -275,6 +249,7 @@ export const TenantVolunteersPage: React.FC = () => {
     setSearchTerm('');
     setSelectedRole('');
     setSelectedStatus('');
+    setSelectedMobileAccess('');
     setSelectedAcFilter(acs?.length === 1 ? String(acs[0].id) : '');
   };
 
@@ -307,6 +282,17 @@ export const TenantVolunteersPage: React.FC = () => {
         ],
         isPrimary: true,
       },
+      {
+        key: 'hasMobileAccess',
+        label: 'App Access',
+        type: 'select',
+        value: selectedMobileAccess,
+        defaultValue: '',
+        excludeFromCount: true,
+        onChange: (val) => setSelectedMobileAccess(val),
+        options: MOBILE_ACCESS_FILTER_OPTIONS,
+        isPrimary: true,
+      },
     ];
 
     // Only display Constituency (AC) filter when more than 1 AC exists in tenant scope
@@ -328,7 +314,7 @@ export const TenantVolunteersPage: React.FC = () => {
     }
 
     return fields;
-  }, [selectedRole, selectedStatus, selectedAcFilter, acs]);
+  }, [selectedRole, selectedStatus, selectedMobileAccess, selectedAcFilter, acs]);
 
   // DataTable columns
   const columns: Column<VolunteerRecord>[] = useMemo(
@@ -347,6 +333,11 @@ export const TenantVolunteersPage: React.FC = () => {
             <div className="flex flex-col min-w-0 justify-center gap-0.5">
               <div className="text-[10.5px] font-semibold text-slate-900 dark:text-white leading-tight truncate max-w-[180px]">{vol.name}</div>
               <div className="text-[10px] text-slate-500 font-medium leading-tight truncate max-w-[180px]">{vol.email}</div>
+              {vol.epicNo && (
+                <div className="text-[9px] font-mono font-semibold text-indigo-600 dark:text-indigo-400">
+                  EPIC: {vol.epicNo}
+                </div>
+              )}
             </div>
           </div>
         ),
@@ -372,12 +363,17 @@ export const TenantVolunteersPage: React.FC = () => {
         key: 'assignedBoothCount',
         header: 'Assigned Booths',
         render: (vol) => (
-          <div className="flex items-center gap-1.5 text-[9.5px] font-mono font-semibold text-slate-900 dark:text-white">
+          <button
+            type="button"
+            onClick={() => setBoothModalVolunteer(vol)}
+            className="flex items-center gap-1.5 text-[9.5px] font-mono font-semibold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+            title="Click to assign booths"
+          >
             <Vote size={12} className="text-indigo-500 shrink-0" />
             <span>
               {vol.assignedBoothCount ?? vol.assignedBoothIds?.length ?? 0} Booths
             </span>
-          </div>
+          </button>
         ),
       },
       {
@@ -388,9 +384,15 @@ export const TenantVolunteersPage: React.FC = () => {
             <div className="font-mono text-[9.5px] text-slate-900 dark:text-white font-medium">
               {formatPhoneNumber(vol.mobile)}
             </div>
-            <div className="text-[9.5px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-semibold mt-0.5">
-              <Smartphone size={10} /> Mobile App Only
-            </div>
+            {vol.hasMobileAccess === false ? (
+              <div className="text-[9.5px] text-slate-500 dark:text-slate-400 flex items-center gap-1 font-semibold mt-0.5">
+                <Smartphone size={10} /> No App Access
+              </div>
+            ) : (
+              <div className="text-[9.5px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-semibold mt-0.5">
+                <Smartphone size={10} /> App Enabled
+              </div>
+            )}
           </div>
         ),
       },
@@ -447,7 +449,7 @@ export const TenantVolunteersPage: React.FC = () => {
             showResetButton={false}
             searchValue={searchTerm}
             onReset={handleResetFilters}
-            searchPlaceholder="Search Name, Role, Mobile..."
+            searchPlaceholder="Search Name, Role, Mobile, Voter ID..."
             onSearchChange={(val) => setSearchTerm(val)}
           />
         }
@@ -456,17 +458,26 @@ export const TenantVolunteersPage: React.FC = () => {
             onEdit={() => handleOpenEditModal(row)}
             onDelete={() => setDeleteTargetId(row.id)}
             extra={
-              <TableActionButton
-                variant="custom"
-                onClick={() => setStatusToggleTarget(row)}
-                icon={row.status === 'active' ? Power : PowerOff}
-                title={row.status === 'active' ? 'Active — Click to Disable' : 'Disabled — Click to Enable'}
-                className={
-                  row.status === 'active'
-                    ? 'bg-emerald-50 text-emerald-600 border border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:border-emerald-800 dark:text-emerald-300'
-                    : 'bg-slate-100 text-slate-500 border border-slate-300 hover:bg-slate-200 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-400'
-                }
-              />
+              <>
+                <TableActionButton
+                  variant="custom"
+                  onClick={() => setBoothModalVolunteer(row)}
+                  icon={Vote}
+                  title="Assign Polling Booths"
+                  className="bg-indigo-50 text-indigo-600 border border-indigo-200 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:border-indigo-800 dark:text-indigo-300"
+                />
+                <TableActionButton
+                  variant="custom"
+                  onClick={() => setStatusToggleTarget(row)}
+                  icon={row.status === 'active' ? Power : PowerOff}
+                  title={row.status === 'active' ? 'Active — Click to Disable' : 'Disabled — Click to Enable'}
+                  className={
+                    row.status === 'active'
+                      ? 'bg-emerald-50 text-emerald-600 border border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:border-emerald-800 dark:text-emerald-300'
+                      : 'bg-slate-100 text-slate-500 border border-slate-300 hover:bg-slate-200 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-400'
+                  }
+                />
+              </>
             }
           />
         )}
@@ -481,17 +492,19 @@ export const TenantVolunteersPage: React.FC = () => {
         onSubmit={handleSubmit}
         isLoading={isSubmitting}
         potentialParentLeaders={potentialParentLeaders}
+      />
+
+      {/* Assign Booths Modal */}
+      <VolunteerBoothModal
+        isOpen={Boolean(boothModalVolunteer)}
+        onClose={() => setBoothModalVolunteer(null)}
+        volunteer={boothModalVolunteer}
+        potentialParentLeaders={potentialParentLeaders}
         pcs={pcs}
         acs={acs}
         wards={wards}
-        formPcId={formPcId}
-        setFormPcId={setFormPcId}
-        formAcId={formAcId}
-        setFormAcId={setFormAcId}
-        formWardId={formWardId}
-        setFormWardId={setFormWardId}
-        formBoothIds={formBoothIds}
-        setFormBoothIds={setFormBoothIds}
+        onSubmit={handleSaveBoothAssignment}
+        isLoading={isSavingBooths}
       />
 
       {/* Standard ConfirmModal for Status Toggle */}

@@ -22,6 +22,9 @@ Entity for tenant field cadre, including PC Leaders, AC Leaders, Sector Sub-Lead
 | `parent_leader_id` | `UUID`         | Yes      | `NULL`              | Foreign key to `tenant_users(id)` representing managing leader/sub-leader                                 |
 | `assigned_ac_id`   | `UUID`         | Yes      | `NULL`              | Foreign key to `assembly_constituencies(id)` representing assigned AC                                      |
 | `accessible_tabs`  | `JSONB`        | Yes      | `NULL`              | Custom JSON tab and screen access overrides (`web_tabs`, `mobile_screens`)                                |
+| `voter_id`         | `UUID`         | Yes      | `NULL`              | Optional foreign key to `voters(id)` (`ON DELETE SET NULL`) linking the volunteer to a voter profile       |
+| `epic_no`          | `VARCHAR(30)`  | Yes      | `NULL`              | Optional Voter ID (EPIC number) stored even before the voter is imported for auto-linking                |
+| `has_mobile_access`| `BOOLEAN`      | No       | `TRUE`              | Controls whether the volunteer can log in to and use the mobile app                                        |
 | `created_at`       | `TIMESTAMPTZ`  | No       | `NOW()`             | Record creation timestamp                                                                                  |
 | `updated_at`       | `TIMESTAMPTZ`  | No       | `NOW()`             | Record update timestamp                                                                                    |
 
@@ -37,3 +40,6 @@ Entity for tenant field cadre, including PC Leaders, AC Leaders, Sector Sub-Lead
 | `idx_tenant_users_role` | `B-Tree` | `role` | Fast role hierarchy filtering |
 | `idx_tenant_users_parent_leader_id` | `B-Tree` | `parent_leader_id` | Fast lookup for subordinate team members |
 | `idx_tenant_users_assigned_ac_id` | `B-Tree` | `assigned_ac_id` | Fast lookup for assembly constituency assignments |
+| `idx_tenant_users_voter_id_unique` | `B-Tree (Partial Unique)` | `voter_id WHERE voter_id IS NOT NULL` | Enforce optional 1-to-1 volunteer-to-voter linking |
+| `idx_tenant_users_epic_no_unique` | `B-Tree (Partial Unique)` | `UPPER(epic_no) WHERE epic_no IS NOT NULL` | Enforce unique pending/linked EPIC number per volunteer |
+| `idx_tenant_users_has_mobile_access` | `B-Tree` | `has_mobile_access` | Fast filtering by mobile app access eligibility |

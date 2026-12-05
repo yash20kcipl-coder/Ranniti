@@ -4,7 +4,7 @@ import { Layers } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '@/redux/hooks';
 import { useDebouncedEffect } from '@/hooks/useDebouncedEffect';
 import { PageHeader } from '@/components/common/PageHeader';
-import { DataTable, type Column } from '@/components/common/DataTable';
+import { DataTable, DEFAULT_TABLE_PAGE_SIZE, type Column } from '@/components/common/DataTable';
 import { TableActions } from '@/components/common/TableActions';
 import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { FilterBar, type FilterField } from '@/components/common/FilterBar';
@@ -36,7 +36,7 @@ export const TenantWardsPage: React.FC = () => {
 
   // Pagination & Filter States
   const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(10);
+  const [limit, setLimit] = useState(DEFAULT_TABLE_PAGE_SIZE);
   const [search, setSearch] = useState('');
   const [filterAcId, setFilterAcId] = useState('');
 

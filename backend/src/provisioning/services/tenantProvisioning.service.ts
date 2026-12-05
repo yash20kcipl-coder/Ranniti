@@ -241,6 +241,71 @@ export class TenantProvisioningService {
   }
 
   /**
+   * Resumes an interrupted provisioning run from its last checkpoint without wiping
+   * already-copied data when the failure/interruption occurred during 'indexing'.
+   */
+  async resumeProvisioningAsync(
+    tenantId: string,
+    tenantDbName: string,
+    acIds: string[],
+    pcIds: string[],
+    partyIds: string[] = []
+  ): Promise<void> {
+    const tenant = await TenantQueries.getById(tenantId);
+    if (!tenant) return;
+
+    if (tenant.currentPhase !== 'indexing') {
+      logger.info(`[TenantProvisioningService] Resuming '${tenantId}' from phase '${tenant.currentPhase || 'init'}' via full provisioning.`);
+      return this.provisionTenantDataAsync(tenantId, tenantDbName, acIds, pcIds, partyIds);
+    }
+
+    logger.info(`[TenantProvisioningService] Resuming '${tenantId}' from 'indexing' phase without truncating voters.`);
+    const tenantPool = getTenantDbPool(tenantDbName);
+    try {
+      await TenantQueries.updateProvisioningStatus(tenantId, {
+        status: 'provisioning',
+        provisioningProgress: Math.max(95, tenant.provisioningProgress || 95),
+        currentStep: 'Resuming Search Index Build',
+        currentPhase: 'indexing',
+        activeTable: 'voters',
+        errorMessage: null,
+      });
+
+      await VoterProvisionService.buildSearchIndexes(
+        tenantPool,
+        tenantId,
+        Math.max(95, tenant.provisioningProgress || 95)
+      );
+
+      const countRes = await tenantPool.query(`SELECT COUNT(*)::int AS total FROM voters`);
+      const totalInDb = countRes.rows[0]?.total || tenant.totalVotersCopied || 0;
+
+      await TenantQueries.updateProvisioningStatus(tenantId, {
+        status: 'active',
+        provisioningProgress: 100,
+        totalVotersCopied: totalInDb,
+        currentStep: 'Provisioning Complete',
+        currentPhase: 'completed',
+        activeTable: null,
+        processedRecords: totalInDb,
+        totalRecords: totalInDb,
+      });
+
+      logger.info(`[TenantProvisioningService] ✅ Resumed provisioning complete for '${tenantId}' (${totalInDb} voters).`);
+    } catch (err: any) {
+      logger.error(`[TenantProvisioningService] ❌ Resume failed for '${tenantId}':`, err);
+      await TenantQueries.updateProvisioningStatus(tenantId, {
+        status: 'failed',
+        currentStep: 'Resume Indexing Failed',
+        currentPhase: 'indexing',
+        errorMessage: err.message || 'Resume indexing failed unexpectedly',
+      });
+    } finally {
+      await tenantPool.end();
+    }
+  }
+
+  /**
    * Incremental sync: adds new ACs/booths/voters to an already-provisioned tenant DB.
    * Called when a super-admin adds new ACs to an existing tenant via the edit flow.
    */

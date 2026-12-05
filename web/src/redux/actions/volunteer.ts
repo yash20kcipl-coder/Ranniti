@@ -36,6 +36,7 @@ export const fetchTenantVolunteers = (filters: {
   search?: string;
   status?: string;
   acId?: string;
+  hasMobileAccess?: string;
 } = {}) => {
   return async (dispatch: AppDispatch) => {
     dispatch(setVolunteerLoading(true));
@@ -79,6 +80,9 @@ export const createTenantVolunteer = (data: {
   parentLeaderId?: string | null;
   assignedAcId?: string | null;
   assignedBoothIds?: string[];
+  voterId?: string | null;
+  epicNo?: string | null;
+  hasMobileAccess?: boolean;
 }) => {
   return async (dispatch: AppDispatch) => {
     dispatch(setVolunteerLoading(true));
@@ -192,6 +196,7 @@ export const fetchVolunteerAnalytics = (filters: {
   timeRange?: '7d' | '30d' | 'all';
   role?: string;
   boothId?: string;
+  hasMobileAccess?: string;
 } = {}) => {
   return async (dispatch: AppDispatch) => {
     dispatch(setVolunteerAnalyticsLoading(true));
@@ -206,6 +211,22 @@ export const fetchVolunteerAnalytics = (filters: {
     } finally {
       dispatch(setVolunteerAnalyticsLoading(false));
     }
+  };
+};
+
+export const lookupVolunteerVoterByEpic = (epicNo: string) => {
+  return async () => {
+    const trimmed = epicNo.trim();
+    if (!trimmed) return null;
+    const res = await api.get('/tenant/voters', {
+      params: { search: trimmed, limit: 10 },
+    });
+    const raw = res.data?.data || res.data;
+    const list: any[] = Array.isArray(raw) ? raw : (raw?.voters || raw?.items || []);
+    const exactMatch = list.find(
+      (v) => String(v.epicNo || '').trim().toUpperCase() === trimmed.toUpperCase()
+    );
+    return exactMatch || null;
   };
 };
 

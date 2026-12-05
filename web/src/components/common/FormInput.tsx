@@ -1,7 +1,7 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { FileUploadInput } from './FileUploadInput';
 import { DatePicker } from './DatePicker';
+import { FileUploadInput } from './FileUploadInput';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Eye, EyeOff, Check, AlertCircle, ChevronDown, Search, X, Loader2 } from 'lucide-react';
 
 export interface Option {
@@ -384,10 +384,13 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
   const [remoteOptions, setRemoteOptions] = useState<Option[]>([]);
   const [isRemoteSearching, setIsRemoteSearching] = useState(false);
   const [cachedSelectedOption, setCachedSelectedOption] = useState<Option | null>(null);
+  const [highlightedIndex, setHighlightedIndex] = useState<number>(-1);
   const remoteSearchTimeoutRef = useRef<any>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const triggerButtonRef = useRef<HTMLButtonElement>(null);
+  const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const [dropdownCoords, setDropdownCoords] = useState<{
     top: number;
     left: number;
@@ -464,18 +467,6 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
     }
   }, [isOpen, searchable]);
 
-  // Close on Escape key
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
-        setIsOpen(false);
-        setSearchTerm('');
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen]);
-
   // Remote search when onOptionSearch is provided and user types in search box
   useEffect(() => {
     if (!isOpen || !onOptionSearch) return;
@@ -534,12 +525,73 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
 
   const displayedOptions = onOptionSearch && searchTerm.trim() ? remoteOptions : filteredOptions;
 
-  const handleSelect = (opt: Option) => {
+  const handleSelect = useCallback((opt: Option) => {
     setCachedSelectedOption(String(opt.value).trim() !== '' ? opt : null);
     onChange?.({ target: { name: name || '', value: opt.value } });
     setIsOpen(false);
     setSearchTerm('');
-  };
+    setHighlightedIndex(-1);
+    triggerButtonRef.current?.focus();
+  }, [name, onChange]);
+
+  // Sync highlightedIndex when opening or when displayedOptions change
+  useEffect(() => {
+    if (!isOpen) {
+      setHighlightedIndex(-1);
+      return;
+    }
+    if (displayedOptions.length === 0) {
+      setHighlightedIndex(-1);
+      return;
+    }
+    const selectedIdx = displayedOptions.findIndex((opt) => String(opt.value) === String(value ?? ''));
+    const nextIdx = selectedIdx >= 0 ? selectedIdx : 0;
+    setHighlightedIndex(nextIdx);
+    requestAnimationFrame(() => {
+      optionRefs.current[nextIdx]?.scrollIntoView({ block: 'nearest' });
+    });
+  }, [isOpen, searchTerm, displayedOptions.length, value]);
+
+  // Keyboard navigation (ArrowUp, ArrowDown, Enter, Escape) when dropdown is open
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setIsOpen(false);
+        setSearchTerm('');
+        triggerButtonRef.current?.focus();
+        return;
+      }
+
+      if (displayedOptions.length === 0) return;
+
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setHighlightedIndex((prev) => {
+          const next = prev < 0 ? 0 : (prev + 1) % displayedOptions.length;
+          optionRefs.current[next]?.scrollIntoView({ block: 'nearest' });
+          return next;
+        });
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setHighlightedIndex((prev) => {
+          const next = prev <= 0 ? displayedOptions.length - 1 : prev - 1;
+          optionRefs.current[next]?.scrollIntoView({ block: 'nearest' });
+          return next;
+        });
+      } else if (e.key === 'Enter') {
+        if (highlightedIndex >= 0 && highlightedIndex < displayedOptions.length) {
+          e.preventDefault();
+          handleSelect(displayedOptions[highlightedIndex]);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, displayedOptions, highlightedIndex, handleSelect]);
 
   const handleClear = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -564,9 +616,17 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
 
       {/* Trigger Button */}
       <button
+        ref={triggerButtonRef}
         type="button"
         disabled={disabled}
         onClick={() => !disabled && setIsOpen(!isOpen)}
+        onKeyDown={(e) => {
+          if (disabled) return;
+          if (!isOpen && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+            e.preventDefault();
+            setIsOpen(true);
+          }
+        }}
         className={`${baseInputStyles} ${size === 'sm' ? 'px-2.5 text-[11px]' : 'px-3 text-xs'} font-slab text-left transition-all flex items-center justify-between gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed select-none ${isOpen ? 'ring-1 ring-indigo-400/30 border-indigo-400/80' : ''
           }`}
       >
@@ -671,16 +731,23 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
                 <span>Searching...</span>
               </div>
             ) : displayedOptions.length > 0 ? (
-              displayedOptions.map((opt) => {
+              displayedOptions.map((opt, idx) => {
                 const isSelected = String(opt.value) === String(value ?? '');
+                const isHighlighted = idx === highlightedIndex;
                 return (
                   <button
                     key={String(opt.value)}
+                    ref={(el) => {
+                      optionRefs.current[idx] = el;
+                    }}
                     type="button"
+                    onMouseEnter={() => setHighlightedIndex(idx)}
                     onClick={() => handleSelect(opt)}
                     className={`w-full px-3 py-1.5 rounded-lg text-xs font-slab flex items-center justify-between text-left transition-colors cursor-pointer ${isSelected
-                      ? 'bg-indigo-600 text-white font-medium'
-                      : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-white'
+                      ? `bg-indigo-600 text-white font-medium ${isHighlighted ? 'ring-2 ring-indigo-300 dark:ring-indigo-400/60' : ''}`
+                      : isHighlighted
+                        ? 'bg-indigo-50 dark:bg-slate-800 text-indigo-900 dark:text-white font-medium'
+                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-white'
                       }`}
                   >
                     <div className="flex flex-col min-w-0 flex-1">
@@ -936,7 +1003,7 @@ export const FormInput: React.FC<FormInputProps> = ({
       default:
         return (
           <div className="relative">
-            {icon && <div className={`absolute ${isSm ? 'left-2.5' : 'left-3.5'} top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none`}>{icon}</div>}
+            {icon && <div className={`absolute ${isSm ? 'left-2.5' : 'left-3.5'} top-1/2 -translate-y-1/2 flex items-center justify-center leading-none text-slate-400 pointer-events-none`}>{icon}</div>}
             <input
               type={type}
               name={name}

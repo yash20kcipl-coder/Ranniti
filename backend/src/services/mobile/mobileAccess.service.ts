@@ -43,6 +43,7 @@ export interface MobileAccessConfig {
     canViewVoter: boolean;
     canCreateVoter: boolean;
     canEditContact: boolean;
+    canEditSyncedContact: boolean;
     canEditDemographics: boolean;
     canEditInclination: boolean;
     canEditVoterStatus: boolean;
@@ -88,6 +89,7 @@ export class MobileAccessService {
               canViewVoter: matchedRole.voterPermissions?.canViewVoter ?? matchedRole.voterPermissions?.can_view_voter ?? true,
               canCreateVoter: matchedRole.voterPermissions?.canCreateVoter ?? matchedRole.voterPermissions?.can_create_voter ?? false,
               canEditContact: matchedRole.voterPermissions?.canEditContact ?? matchedRole.voterPermissions?.can_edit_contact ?? true,
+              canEditSyncedContact: matchedRole.voterPermissions?.canEditSyncedContact ?? matchedRole.voterPermissions?.can_edit_synced_contact ?? false,
               canEditDemographics: matchedRole.voterPermissions?.canEditDemographics ?? matchedRole.voterPermissions?.can_edit_demographics ?? false,
               canEditInclination: matchedRole.voterPermissions?.canEditInclination ?? matchedRole.voterPermissions?.can_edit_inclination ?? true,
               canEditVoterStatus: matchedRole.voterPermissions?.canEditVoterStatus ?? matchedRole.voterPermissions?.can_edit_voter_status ?? false,
@@ -121,6 +123,7 @@ export class MobileAccessService {
           canViewVoter: true,
           canCreateVoter: true,
           canEditContact: true,
+          canEditSyncedContact: false,
           canEditDemographics: true,
           canEditInclination: true,
           canEditVoterStatus: true,
@@ -149,6 +152,7 @@ export class MobileAccessService {
           canViewVoter: true,
           canCreateVoter: true,
           canEditContact: true,
+          canEditSyncedContact: false,
           canEditDemographics: true,
           canEditInclination: true,
           canEditVoterStatus: true,
@@ -175,6 +179,7 @@ export class MobileAccessService {
           canViewVoter: true,
           canCreateVoter: true,
           canEditContact: true,
+          canEditSyncedContact: false,
           canEditDemographics: false,
           canEditInclination: true,
           canEditVoterStatus: false,
@@ -199,6 +204,7 @@ export class MobileAccessService {
         canViewVoter: true,
         canCreateVoter: false,
         canEditContact: true,
+        canEditSyncedContact: false,
         canEditDemographics: false,
         canEditInclination: false,
         canEditVoterStatus: false,
@@ -239,6 +245,7 @@ export class MobileAccessService {
               canViewVoter: r.voterPermissions?.canViewVoter ?? r.voterPermissions?.can_view_voter ?? true,
               canCreateVoter: r.voterPermissions?.canCreateVoter ?? r.voterPermissions?.can_create_voter ?? false,
               canEditContact: r.voterPermissions?.canEditContact ?? r.voterPermissions?.can_edit_contact ?? true,
+              canEditSyncedContact: r.voterPermissions?.canEditSyncedContact ?? r.voterPermissions?.can_edit_synced_contact ?? false,
               canEditDemographics: r.voterPermissions?.canEditDemographics ?? r.voterPermissions?.can_edit_demographics ?? false,
               canEditInclination: r.voterPermissions?.canEditInclination ?? r.voterPermissions?.can_edit_inclination ?? true,
               canEditVoterStatus: r.voterPermissions?.canEditVoterStatus ?? r.voterPermissions?.can_edit_voter_status ?? false,

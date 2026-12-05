@@ -18,6 +18,8 @@ export interface VoterSyncReportItem {
   volunteerRole: string;
   volunteerRoleName: string;
   volunteerAvatar: string | null;
+  volunteerHasMobileAccess?: boolean;
+  volunteerEpicNo?: string | null;
   contactName: string | null;
   contactPhone: string | null;
   syncedAt: string;

@@ -13,6 +13,7 @@ export interface VoterSyncReportFilters {
   boothId?: string;
   startDate?: string;
   endDate?: string;
+  hasMobileAccess?: 'all' | 'true' | 'false' | boolean;
 }
 
 export interface VoterSyncReportItem {
@@ -35,6 +36,8 @@ export interface VoterSyncReportItem {
   volunteerRole: string;
   volunteerRoleName: string;
   volunteerAvatar: string | null;
+  volunteerHasMobileAccess: boolean;
+  volunteerEpicNo: string | null;
   contactName: string | null;
   contactPhone: string | null;
   syncedAt: string;
@@ -83,7 +86,7 @@ export class TenantReportService {
     const limit = Math.min(100, Math.max(1, Number(filters.limit) || 25));
     const offset = (page - 1) * limit;
 
-    const conditions: string[] = [];
+    const conditions: string[] = ['u.has_mobile_access = true'];
     const params: any[] = [];
     let paramIdx = 1;
 
@@ -133,6 +136,13 @@ export class TenantReportService {
       paramIdx++;
     }
 
+    if (filters.hasMobileAccess !== undefined && String(filters.hasMobileAccess) !== '' && filters.hasMobileAccess !== 'all') {
+      const boolVal = filters.hasMobileAccess === true || String(filters.hasMobileAccess).toLowerCase() === 'true';
+      conditions.push(`u.has_mobile_access = $${paramIdx}`);
+      params.push(boolVal);
+      paramIdx++;
+    }
+
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
 
     const dataSql = `
@@ -156,12 +166,15 @@ export class TenantReportService {
         u.role AS "volunteerRole",
         COALESCE(u.role_name, u.role) AS "volunteerRoleName",
         u.avatar AS "volunteerAvatar",
+        u.has_mobile_access AS "volunteerHasMobileAccess",
+        COALESCE(uv.epic_no, u.epic_no) AS "volunteerEpicNo",
         usc.contact_name AS "contactName",
         usc.contact_phone AS "contactPhone",
         usc.synced_at AS "syncedAt"
       FROM user_synced_contacts usc
       INNER JOIN voters v ON v.id = usc.voter_id
       INNER JOIN tenant_users u ON u.id = usc.user_id
+      LEFT JOIN voters uv ON uv.id = u.voter_id
       LEFT JOIN booths b ON b.id = v.booth_id
       LEFT JOIN wards w ON w.id = v.ward_id
       LEFT JOIN assembly_constituencies ac ON ac.id = v.ac_id
@@ -674,6 +687,7 @@ export class TenantReportService {
       volunteerName: item.volunteerName || '',
       volunteerMobile: item.volunteerMobile || '',
       volunteerRole: ROLE_LABELS[item.volunteerRole] || item.volunteerRoleName || item.volunteerRole,
+      volunteerEpicNo: item.volunteerEpicNo || '',
       syncedAt: item.syncedAt ? new Date(item.syncedAt).toLocaleString('en-IN') : '',
     }));
 
@@ -693,6 +707,7 @@ export class TenantReportService {
         { header: 'Volunteer Name', key: 'volunteerName', width: 24 },
         { header: 'Volunteer Mobile', key: 'volunteerMobile', width: 16 },
         { header: 'Volunteer Role', key: 'volunteerRole', width: 16 },
+        { header: 'Volunteer Voter ID', key: 'volunteerEpicNo', width: 18 },
         { header: 'Synced At', key: 'syncedAt', width: 22 },
       ],
       rows
@@ -778,7 +793,7 @@ export class TenantReportService {
 
   async exportVolunteerOutreachExcel(
     tenantDbName: string,
-    filters: { timeRange?: '7d' | '30d' | 'all'; role?: string },
+    filters: { timeRange?: '7d' | '30d' | 'all'; role?: string; hasMobileAccess?: 'all' | 'true' | 'false' },
     res: Response
   ): Promise<void> {
     const analytics = await volunteerAnalyticsService.getVolunteerAnalytics(tenantDbName, filters);
@@ -794,6 +809,7 @@ export class TenantReportService {
       name: item.name,
       mobile: item.mobile || '',
       role: ROLE_LABELS[item.role] || item.roleName,
+      epicNo: item.epicNo || '',
       assignedBoothsCount: item.assignedBoothsCount,
       assignedVotersCount: item.assignedVotersCount,
       contactsSynced: item.contactsSynced,
@@ -812,6 +828,7 @@ export class TenantReportService {
         { header: 'Volunteer Name', key: 'name', width: 24 },
         { header: 'Phone Number', key: 'mobile', width: 16 },
         { header: 'Role', key: 'role', width: 14 },
+        { header: 'Voter ID', key: 'epicNo', width: 16 },
         { header: 'Assigned Booths', key: 'assignedBoothsCount', width: 16 },
         { header: 'Assigned Voters', key: 'assignedVotersCount', width: 16 },
         { header: 'Contacts Synced', key: 'contactsSynced', width: 16 },

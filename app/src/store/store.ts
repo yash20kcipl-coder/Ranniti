@@ -34,7 +34,9 @@ const electionPersistConfig = {
   whitelist: ['offlineQueue'],
 };
 
-const rootReducer = combineReducers({
+export const RESET_ALL_TENANT_DATA = 'RESET_ALL_TENANT_DATA';
+
+const appReducer = combineReducers({
   auth: authReducer,
   team: teamReducer,
   voters: voterReducer,
@@ -48,6 +50,23 @@ const rootReducer = combineReducers({
   election: persistReducer<ElectionState>(electionPersistConfig as any, electionReducer as any),
   contactSync: persistReducer<ContactSyncState>(contactSyncPersistConfig as any, contactSyncReducer as any),
 });
+
+const rootReducer = (state: ReturnType<typeof appReducer> | undefined, action: UnknownAction) => {
+  if (action.type === RESET_ALL_TENANT_DATA) {
+    // Preserve only auth and appVersion; reset all tenant-scoped slices to initial state
+    return appReducer(
+      state ? ({ auth: state.auth, appVersion: state.appVersion } as any) : undefined,
+      action
+    );
+  }
+  if (action.type === 'LOG_OUT') {
+    return appReducer(
+      state ? ({ appVersion: state.appVersion } as any) : undefined,
+      action
+    );
+  }
+  return appReducer(state, action);
+};
 
 
 const persistedReducer = persistReducer(persistConfig as any, rootReducer as any);

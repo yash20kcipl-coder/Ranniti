@@ -197,5 +197,11 @@ export const VOTED_FILTER_OPTIONS: Option[] = [
   { label: 'Not Voted', value: 'false' },
 ];
 
+export const MOBILE_ACCESS_FILTER_OPTIONS: Option[] = [
+  { label: 'All App Access', value: '' },
+  { label: 'App Enabled', value: 'true' },
+  { label: 'No App Access', value: 'false' },
+];
+
 
 

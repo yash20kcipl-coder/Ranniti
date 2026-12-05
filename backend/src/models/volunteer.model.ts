@@ -13,6 +13,9 @@ export interface FieldUser {
   parentLeaderId?: string | null;
   assignedAcId?: string | null;
   assignedBoothIds: string[];
+  voterId?: string | null;
+  epicNo?: string | null;
+  hasMobileAccess?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }

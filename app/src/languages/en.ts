@@ -722,6 +722,20 @@ export const en = {
   currentlyActive: 'CURRENTLY ACTIVE',
   yourOtherCampaigns: 'YOUR OTHER CAMPAIGNS',
   switchCampaignInfoNote: 'Switching changes the voters, booths and team you see. You can switch back at any time.',
+  linkVoterProfileOptional: 'Link Voter Profile (Optional)',
+  voterIdEpicPlaceholder: 'Enter Voter ID (e.g. ABC1234567)',
+  verifyVoterId: 'Verify',
+  unlinkVoter: 'Unlink',
+  voterIdNotFound: 'No voter found with this Voter ID',
+  linkedVoterLabel: 'Linked Voter ID',
+  allowMobileAppAccess: 'Allow Mobile App Access',
+  mobileAppEnabledBadge: 'App Enabled',
+  noMobileAppAccessBadge: 'No App Access',
+  mobileAppAccessHint: 'When disabled, this volunteer is tracked in reports and booth assignments but cannot log in to the mobile app.',
+  editSyncedMobile: 'Edit Mobile Number',
+  editSyncedMobileDesc: 'Update the synced mobile number for this voter.',
+  invalidIndianMobile: 'Please enter a valid 10-digit Indian mobile number',
+  failedToLoadVoterDetails: 'Failed to load voter details',
 };
 
 export type TranslationKeys = keyof typeof en;

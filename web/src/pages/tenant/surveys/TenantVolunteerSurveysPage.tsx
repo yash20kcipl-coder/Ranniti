@@ -8,6 +8,7 @@ import {
   type VolunteerLeaderboardRow,
 } from '@/redux/actions/survey';
 import { fetchTenantBoothOptions } from '@/redux/actions/voterTenant';
+import { formatBoothOption } from '@/components/common/voter/list/voterFilterConfig';
 import { VOLUNTEER_ROLE_OPTIONS } from '@/constants/dropdownOptions';
 import { formatPhoneNumber } from '@/utils/phoneUtils';
 import type { Option } from '@/components/common/FormInput';
@@ -64,10 +65,10 @@ export const TenantVolunteerSurveysPage: React.FC = () => {
   // Load booth options once on mount per Rule 13
   useDebouncedEffect(
     () => {
-      dispatch(fetchTenantBoothOptions({ saveToStore: false }))
+      dispatch(fetchTenantBoothOptions({ saveToStore: false, limit: 1000 }))
         .then((opts: any) => {
           if (Array.isArray(opts)) {
-            setBoothOptions(opts);
+            setBoothOptions([{ label: 'All Booths', value: '' }, ...opts.map(formatBoothOption)]);
           }
         })
         .catch(() => { });
@@ -179,7 +180,7 @@ export const TenantVolunteerSurveysPage: React.FC = () => {
         placeholder: 'All Booths',
         onChange: (val) => setBoothId(val || ''),
         options: boothOptions,
-        isPrimary: false,
+        isPrimary: true,
       },
     ],
     [timeRange, boothId, role, boothOptions]
@@ -236,6 +237,11 @@ export const TenantVolunteerSurveysPage: React.FC = () => {
               <span className="text-[10px] text-slate-400 font-mono">
                 {formatPhoneNumber(row.mobile)}
               </span>
+              {row.epicNo && (
+                <span className="text-[9px] font-mono font-semibold text-indigo-600 dark:text-indigo-400">
+                  {row.epicNo}
+                </span>
+              )}
             </div>
           </button>
         ),
@@ -445,7 +451,7 @@ export const TenantVolunteerSurveysPage: React.FC = () => {
           <FilterBar
             embedded
             filters={leaderboardFilterFields}
-            showDrawerButton={boothOptions.length > 0}
+            showDrawerButton={false}
             showResetButton={Boolean(boothId || role || search || timeRange !== '30d')}
             onReset={handleResetFilters}
             searchValue={search}

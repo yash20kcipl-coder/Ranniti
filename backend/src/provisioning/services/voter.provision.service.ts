@@ -1,9 +1,9 @@
 import { Pool } from 'pg';
 import { logger } from '../../utils/logger';
-import { query as masterQuery, dbPool } from '../../queries/dbPool';
 import { TenantQueries } from '../../queries/tenant.queries';
 import { getTenantDbPool } from '../../utils/tenantDbProvisioner';
 import { resolveConstituencyScope } from '../helpers/scopeResolver';
+import { query as masterQuery, dbPool } from '../../queries/dbPool';
 import { syncBoothTotalVotersForAcs } from '../../utils/boothCountSync';
 
 export interface VoterCopyProgressCallback {
@@ -81,7 +81,8 @@ export class VoterProvisionService {
   }
 
   /**
-   * Recreates all secondary B-tree & GIN trigram indexes post-import using elevated maintenance memory,
+   * Recreates all secondary B-tree & GIN trigram indexes post-import one-by-one
+   * with elevated maintenance memory and per-index progress reporting,
    * followed by an ANALYZE pass to ensure optimal query execution plans.
    */
   static async buildSearchIndexes(
@@ -91,71 +92,90 @@ export class VoterProvisionService {
     onProgress?: VoterCopyProgressCallback
   ): Promise<void> {
     logger.info('[VoterProvisionService] Rebuilding secondary & GIN search indexes with maintenance memory...');
-    const stepText = 'Building Secondary & Search Indexes';
+    const initialStepText = 'Building Secondary & Search Indexes';
 
-    if (onProgress) {
-      onProgress(0, 0, progressPct, stepText, 'indexing', 'voters');
-    } else {
-      await TenantQueries.updateProvisioningStatus(tenantId, {
-        status: 'provisioning',
-        provisioningProgress: progressPct,
-        currentStep: stepText,
-        currentPhase: 'indexing',
-        activeTable: 'voters',
-      });
-    }
+    const reportProgress = async (processed: number, total: number, pct: number, step: string) => {
+      if (onProgress) {
+        onProgress(processed, total, pct, step, 'indexing', 'voters');
+      } else {
+        await TenantQueries.updateProvisioningStatus(tenantId, {
+          status: 'provisioning',
+          provisioningProgress: pct,
+          currentStep: step,
+          currentPhase: 'indexing',
+          activeTable: 'voters',
+        });
+      }
+    };
+
+    await reportProgress(0, 0, progressPct, initialStepText);
+
+    const indexStatements: Array<{ name: string; sql: string }> = [
+      // 1. Secondary B-tree and functional indexes
+      { name: 'idx_voters_booth_serial', sql: `CREATE INDEX IF NOT EXISTS idx_voters_booth_serial ON voters(booth_id, serial_no);` },
+      { name: 'idx_voters_booth_serial_id', sql: `CREATE INDEX IF NOT EXISTS idx_voters_booth_serial_id ON voters(booth_id, serial_no ASC NULLS LAST, id ASC);` },
+      { name: 'idx_voters_booth_num_serial_id', sql: `CREATE INDEX IF NOT EXISTS idx_voters_booth_num_serial_id ON voters(booth_number ASC NULLS LAST, serial_no ASC NULLS LAST, id ASC);` },
+      { name: 'idx_voters_ac_booth_num_serial_id', sql: `CREATE INDEX IF NOT EXISTS idx_voters_ac_booth_num_serial_id ON voters(ac_id, booth_number ASC NULLS LAST, serial_no ASC NULLS LAST, id ASC);` },
+      { name: 'idx_voters_state_id', sql: `CREATE INDEX IF NOT EXISTS idx_voters_state_id ON voters(state_id);` },
+      { name: 'idx_voters_district_id', sql: `CREATE INDEX IF NOT EXISTS idx_voters_district_id ON voters(district_id);` },
+      { name: 'idx_voters_pc_id', sql: `CREATE INDEX IF NOT EXISTS idx_voters_pc_id ON voters(pc_id);` },
+      { name: 'idx_voters_ac_id', sql: `CREATE INDEX IF NOT EXISTS idx_voters_ac_id ON voters(ac_id);` },
+      { name: 'idx_voters_ward_id', sql: `CREATE INDEX IF NOT EXISTS idx_voters_ward_id ON voters(ward_id);` },
+      { name: 'idx_voters_village_id', sql: `CREATE INDEX IF NOT EXISTS idx_voters_village_id ON voters(village_id);` },
+      { name: 'idx_voters_religion_id', sql: `CREATE INDEX IF NOT EXISTS idx_voters_religion_id ON voters(religion_id);` },
+      { name: 'idx_voters_caste_id', sql: `CREATE INDEX IF NOT EXISTS idx_voters_caste_id ON voters(caste_id);` },
+      { name: 'idx_voters_status', sql: `CREATE INDEX IF NOT EXISTS idx_voters_status ON voters(status);` },
+      { name: 'idx_voters_is_dead', sql: `CREATE INDEX IF NOT EXISTS idx_voters_is_dead ON voters(is_dead);` },
+      { name: 'idx_voters_party_id', sql: `CREATE INDEX IF NOT EXISTS idx_voters_party_id ON voters(party_id);` },
+      { name: 'idx_voters_blood_group', sql: `CREATE INDEX IF NOT EXISTS idx_voters_blood_group ON voters(blood_group);` },
+      { name: 'idx_voters_gender', sql: `CREATE INDEX IF NOT EXISTS idx_voters_gender ON voters(gender);` },
+      { name: 'idx_voters_age', sql: `CREATE INDEX IF NOT EXISTS idx_voters_age ON voters(age);` },
+      { name: 'idx_voters_section_no', sql: `CREATE INDEX IF NOT EXISTS idx_voters_section_no ON voters(section_no);` },
+      { name: 'idx_voters_created_at', sql: `CREATE INDEX IF NOT EXISTS idx_voters_created_at ON voters(created_at DESC);` },
+      { name: 'idx_voters_booth_house', sql: `CREATE INDEX IF NOT EXISTS idx_voters_booth_house ON voters(booth_id, house_no);` },
+      { name: 'idx_voters_family_inf', sql: `CREATE INDEX IF NOT EXISTS idx_voters_family_inf ON voters(family_influencer_id);` },
+      { name: 'idx_voters_social_inf', sql: `CREATE INDEX IF NOT EXISTS idx_voters_social_inf ON voters(social_influencer_id);` },
+      { name: 'idx_voters_family_id', sql: `CREATE INDEX IF NOT EXISTS idx_voters_family_id ON voters(family_id);` },
+      { name: 'idx_voters_booth_family_id', sql: `CREATE INDEX IF NOT EXISTS idx_voters_booth_family_id ON voters(booth_id, family_id);` },
+      { name: 'idx_voters_relation', sql: `CREATE INDEX IF NOT EXISTS idx_voters_relation ON voters(relation);` },
+      { name: 'idx_voters_guardian_name', sql: `CREATE INDEX IF NOT EXISTS idx_voters_guardian_name ON voters(guardian_name);` },
+      { name: 'idx_voters_ac_id_id', sql: `CREATE INDEX IF NOT EXISTS idx_voters_ac_id_id ON voters(ac_id, id);` },
+      {
+        name: 'idx_voters_clean_mobile_10',
+        sql: `CREATE INDEX IF NOT EXISTS idx_voters_clean_mobile_10 ON voters (RIGHT(REGEXP_REPLACE(mobile_no, '\\D', '', 'g'), 10)) WHERE mobile_no IS NOT NULL AND LENGTH(REGEXP_REPLACE(mobile_no, '\\D', '', 'g')) >= 10;`,
+      },
+      {
+        name: 'idx_voters_booth_clean_mobile_10',
+        sql: `CREATE INDEX IF NOT EXISTS idx_voters_booth_clean_mobile_10 ON voters (booth_id, RIGHT(REGEXP_REPLACE(mobile_no, '\\D', '', 'g'), 10)) WHERE mobile_no IS NOT NULL;`,
+      },
+      // 2. GIN Trigram Search Indexes
+      { name: 'idx_voters_eng_fname_trgm', sql: `CREATE INDEX IF NOT EXISTS idx_voters_eng_fname_trgm ON voters USING gin(eng_first_name gin_trgm_ops);` },
+      { name: 'idx_voters_eng_sname_trgm', sql: `CREATE INDEX IF NOT EXISTS idx_voters_eng_sname_trgm ON voters USING gin(eng_surname gin_trgm_ops);` },
+      { name: 'idx_voters_epic_no_trgm', sql: `CREATE INDEX IF NOT EXISTS idx_voters_epic_no_trgm ON voters USING gin(epic_no gin_trgm_ops);` },
+      { name: 'idx_voters_mobile_no_trgm', sql: `CREATE INDEX IF NOT EXISTS idx_voters_mobile_no_trgm ON voters USING gin(mobile_no gin_trgm_ops);` },
+      { name: 'idx_voters_house_no_trgm', sql: `CREATE INDEX IF NOT EXISTS idx_voters_house_no_trgm ON voters USING gin(house_no gin_trgm_ops);` },
+      { name: 'idx_voters_first_name_trgm', sql: `CREATE INDEX IF NOT EXISTS idx_voters_first_name_trgm ON voters USING gin(first_name gin_trgm_ops);` },
+      { name: 'idx_voters_surname_trgm', sql: `CREATE INDEX IF NOT EXISTS idx_voters_surname_trgm ON voters USING gin(surname gin_trgm_ops);` },
+    ];
 
     const client = await tenantPool.connect();
     try {
-      await client.query(`SET statement_timeout = 600000;`); // 10 minutes timeout for building indexes
+      await client.query(`SET statement_timeout = 300000;`); // 5 minutes per individual index
       await client.query(`SET maintenance_work_mem = '128MB';`);
 
-      // 1. Rebuild secondary B-tree and functional indexes in a single optimized DDL batch
-      await client.query(`
-        CREATE INDEX IF NOT EXISTS idx_voters_booth_serial ON voters(booth_id, serial_no);
-        CREATE INDEX IF NOT EXISTS idx_voters_booth_serial_id ON voters(booth_id, serial_no ASC NULLS LAST, id ASC);
-        CREATE INDEX IF NOT EXISTS idx_voters_booth_num_serial_id ON voters(booth_number ASC NULLS LAST, serial_no ASC NULLS LAST, id ASC);
-        CREATE INDEX IF NOT EXISTS idx_voters_ac_booth_num_serial_id ON voters(ac_id, booth_number ASC NULLS LAST, serial_no ASC NULLS LAST, id ASC);
-        CREATE INDEX IF NOT EXISTS idx_voters_state_id ON voters(state_id);
-        CREATE INDEX IF NOT EXISTS idx_voters_district_id ON voters(district_id);
-        CREATE INDEX IF NOT EXISTS idx_voters_pc_id ON voters(pc_id);
-        CREATE INDEX IF NOT EXISTS idx_voters_ac_id ON voters(ac_id);
-        CREATE INDEX IF NOT EXISTS idx_voters_ward_id ON voters(ward_id);
-        CREATE INDEX IF NOT EXISTS idx_voters_village_id ON voters(village_id);
-        CREATE INDEX IF NOT EXISTS idx_voters_religion_id ON voters(religion_id);
-        CREATE INDEX IF NOT EXISTS idx_voters_caste_id ON voters(caste_id);
-        CREATE INDEX IF NOT EXISTS idx_voters_status ON voters(status);
-        CREATE INDEX IF NOT EXISTS idx_voters_is_dead ON voters(is_dead);
-        CREATE INDEX IF NOT EXISTS idx_voters_party_id ON voters(party_id);
-        CREATE INDEX IF NOT EXISTS idx_voters_blood_group ON voters(blood_group);
-        CREATE INDEX IF NOT EXISTS idx_voters_gender ON voters(gender);
-        CREATE INDEX IF NOT EXISTS idx_voters_age ON voters(age);
-        CREATE INDEX IF NOT EXISTS idx_voters_section_no ON voters(section_no);
-        CREATE INDEX IF NOT EXISTS idx_voters_created_at ON voters(created_at DESC);
-        CREATE INDEX IF NOT EXISTS idx_voters_booth_house ON voters(booth_id, house_no);
-        CREATE INDEX IF NOT EXISTS idx_voters_family_inf ON voters(family_influencer_id);
-        CREATE INDEX IF NOT EXISTS idx_voters_social_inf ON voters(social_influencer_id);
-        CREATE INDEX IF NOT EXISTS idx_voters_family_id ON voters(family_id);
-        CREATE INDEX IF NOT EXISTS idx_voters_booth_family_id ON voters(booth_id, family_id);
-        CREATE INDEX IF NOT EXISTS idx_voters_relation ON voters(relation);
-        CREATE INDEX IF NOT EXISTS idx_voters_guardian_name ON voters(guardian_name);
-        CREATE INDEX IF NOT EXISTS idx_voters_ac_id_id ON voters(ac_id, id);
-        CREATE INDEX IF NOT EXISTS idx_voters_clean_mobile_10 ON voters (RIGHT(REGEXP_REPLACE(mobile_no, '\\D', '', 'g'), 10)) WHERE mobile_no IS NOT NULL AND LENGTH(REGEXP_REPLACE(mobile_no, '\\D', '', 'g')) >= 10;
-        CREATE INDEX IF NOT EXISTS idx_voters_booth_clean_mobile_10 ON voters (booth_id, RIGHT(REGEXP_REPLACE(mobile_no, '\\D', '', 'g'), 10)) WHERE mobile_no IS NOT NULL;
-      `);
+      const total = indexStatements.length;
+      const pctRange = Math.max(0, 99 - progressPct);
 
-      // 2. Rebuild GIN Trigram Search Indexes
-      await client.query(`
-        CREATE INDEX IF NOT EXISTS idx_voters_eng_fname_trgm ON voters USING gin(eng_first_name gin_trgm_ops);
-        CREATE INDEX IF NOT EXISTS idx_voters_eng_sname_trgm ON voters USING gin(eng_surname gin_trgm_ops);
-        CREATE INDEX IF NOT EXISTS idx_voters_epic_no_trgm ON voters USING gin(epic_no gin_trgm_ops);
-        CREATE INDEX IF NOT EXISTS idx_voters_mobile_no_trgm ON voters USING gin(mobile_no gin_trgm_ops);
-        CREATE INDEX IF NOT EXISTS idx_voters_house_no_trgm ON voters USING gin(house_no gin_trgm_ops);
-        CREATE INDEX IF NOT EXISTS idx_voters_first_name_trgm ON voters USING gin(first_name gin_trgm_ops);
-        CREATE INDEX IF NOT EXISTS idx_voters_surname_trgm ON voters USING gin(surname gin_trgm_ops);
-      `);
+      for (let i = 0; i < total; i++) {
+        const idx = indexStatements[i];
+        await client.query(idx.sql);
+
+        const pct = Math.min(99, progressPct + Math.floor(((i + 1) / total) * pctRange));
+        await reportProgress(i + 1, total, pct, `Building Search Indexes (${i + 1}/${total})`);
+      }
 
       // 3. Update query planner statistics
+      await reportProgress(total, total, 99, 'Analyzing Voters Table');
       await client.query(`ANALYZE voters;`);
       logger.info('[VoterProvisionService] Successfully built all secondary & search indexes, analyzed voters table.');
     } finally {

@@ -1,3 +1,5 @@
+import { useState, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import {
   MapPin,
   Users,
@@ -6,6 +8,7 @@ import {
   Sparkles,
   Star,
   UserX,
+  UserCheck,
   AlertTriangle,
   Phone,
   Globe,
@@ -109,7 +112,7 @@ export function buildVoterFilterFields(
     gender, ageGroup, religionId, casteId,
     status, isDead, voterType, partyId,
     familyInfluencerId, socialInfluencerId,
-    influencerRole, influencerStatus,
+    influencerRole, influencerStatus, isVolunteer,
   } = filterParams;
 
   // --- Location & Booth Category Fields ---
@@ -229,10 +232,10 @@ export function buildVoterFilterFields(
           const curState = draft.stateId !== undefined ? draft.stateId : stateId;
           const districtPcIds = curDistrict
             ? new Set(
-                acs
-                  .filter((a: any) => String(a.districtId) === curDistrict && a.pcId)
-                  .map((a: any) => String(a.pcId))
-              )
+              acs
+                .filter((a: any) => String(a.districtId) === curDistrict && a.pcId)
+                .map((a: any) => String(a.pcId))
+            )
             : null;
           return [
             { label: 'All PCs', value: '' },
@@ -360,9 +363,9 @@ export function buildVoterFilterFields(
     },
     onOptionSearch: state.onBoothSearch
       ? async (query: string, currentValues: Record<string, any>) => {
-          const curAc = currentValues.acId !== undefined ? currentValues.acId : acId;
-          return state.onBoothSearch!(query, curAc || undefined);
-        }
+        const curAc = currentValues.acId !== undefined ? currentValues.acId : acId;
+        return state.onBoothSearch!(query, curAc || undefined);
+      }
       : undefined,
     options: (draft: Record<string, any>) => {
       const curAc = draft.acId !== undefined ? draft.acId : acId;
@@ -575,10 +578,31 @@ export function buildVoterFilterFields(
         { label: 'All Voters', value: '' },
         { label: '👑 Family Heads', value: 'family' },
         { label: '✨ Social Leaders', value: 'social' },
-        { label: '🌟 Any Influencer', value: 'any' },
+        { label: '🌟 Both (Family & Social)', value: 'both' },
+        { label: '🤝 Any Influencer', value: 'any' },
       ],
       isPrimary: false,
     },
+    ...(isTenant
+      ? [
+        {
+          key: 'isVolunteer',
+          label: 'Volunteer Link',
+          category: 'Influencer Network',
+          categoryIcon: <UserCheck className="w-4 h-4 text-emerald-500" />,
+          type: 'pills' as const,
+          gridSpan: 2 as const,
+          value: isVolunteer || '',
+          onChange: (val: string) => setFilter('isVolunteer', val),
+          options: [
+            { label: 'All Voters', value: '' },
+            { label: '🙋 Volunteers Only', value: 'true' },
+            { label: 'Non-Volunteers', value: 'false' },
+          ],
+          isPrimary: false,
+        },
+      ]
+      : []),
     {
       key: 'influencerStatus',
       label: 'Network Connection Status',
@@ -600,7 +624,7 @@ export function buildVoterFilterFields(
 
 export function buildVoterFilterPresets(state: VoterFilterState): FilterPreset[] {
   const { filterParams, setFilter } = state;
-  const { gender, influencerRole, isFamilyInfluencer, socialInfluencerScope, isDead, ageGroup } = filterParams;
+  const { gender, influencerRole, isFamilyInfluencer, socialInfluencerScope, isVolunteer, isDead, ageGroup } = filterParams;
 
   return [
     {
@@ -663,6 +687,35 @@ export function buildVoterFilterPresets(state: VoterFilterState): FilterPreset[]
       },
     },
     {
+      label: 'Both Influencers',
+      icon: <Star className="w-3.5 h-3.5 text-fuchsia-500" />,
+      active: influencerRole === 'both',
+      apply: () => {
+        const next = influencerRole === 'both' ? '' : 'both';
+        setFilter('influencerRole', next);
+        setFilter('isFamilyInfluencer', '');
+        setFilter('socialInfluencerScope', '');
+      },
+      isActiveDraft: (draft) => draft.influencerRole === 'both',
+      applyDraft: (draft) => {
+        const isAct = draft.influencerRole === 'both';
+        return {
+          ...draft,
+          influencerRole: isAct ? '' : 'both',
+          isFamilyInfluencer: '',
+          socialInfluencerScope: '',
+        };
+      },
+    },
+    {
+      label: 'Volunteers',
+      icon: <UserCheck className="w-3.5 h-3.5 text-emerald-500" />,
+      active: isVolunteer === 'true',
+      apply: () => setFilter('isVolunteer', isVolunteer === 'true' ? '' : 'true'),
+      isActiveDraft: (draft) => draft.isVolunteer === 'true',
+      applyDraft: (draft) => ({ ...draft, isVolunteer: draft.isVolunteer === 'true' ? '' : 'true' }),
+    },
+    {
       label: 'AC-Wise Social',
       icon: <Globe className="w-3.5 h-3.5 text-indigo-500" />,
       active: socialInfluencerScope === 'ac',
@@ -702,6 +755,36 @@ export function buildVoterFilterPresets(state: VoterFilterState): FilterPreset[]
   ];
 }
 
+// ─── Custom Voter Role & Influencer SVG Icons ─────────────────────────────────
+const FamilyInfluencerIcon: React.FC<{ size?: number }> = ({ size = 12 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path d="M3 10.5L12 3l9 7.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M5.5 9.5V19a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5V9.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M8.5 16.5l1-4.5 2.5 2 2.5-2 1 4.5H8.5z" fill="currentColor" />
+  </svg>
+);
+
+const SocialInfluencerIcon: React.FC<{ size?: number }> = ({ size = 12 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path d="M18 8.5a4 4 0 0 1 0 7" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+    <path d="M4 10.5v3a1.5 1.5 0 0 0 1.5 1.5H8l6 3.5V5.5L8 9H5.5A1.5 1.5 0 0 0 4 10.5z" fill="currentColor" fillOpacity="0.25" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+  </svg>
+);
+
+const BothInfluencerIcon: React.FC<{ size?: number }> = ({ size = 12 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path d="M4 14l2-7 4 3.5L12 5l2 5.5L18 7l2 7H4z" fill="#7C3AED" fillOpacity="0.25" stroke="#7C3AED" strokeWidth="2" strokeLinejoin="round" />
+    <path d="M5 17.5h14" stroke="#D97706" strokeWidth="2.2" strokeLinecap="round" />
+  </svg>
+);
+
+const VolunteerShieldIcon: React.FC<{ size?: number }> = ({ size = 12 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path d="M12 2.5l7 3v5.5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V5.5l7-3z" fill="currentColor" fillOpacity="0.2" stroke="currentColor" strokeWidth="2.1" strokeLinejoin="round" />
+    <path d="M8.8 12.2l2.2 2.2 4.4-4.6" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
 // ─── Epic Cell Component with Instant Copy ──────────────────────────────────
 const EpicCell: React.FC<{ epicNo?: string; isDead?: boolean }> = ({ epicNo, isDead }) => {
 
@@ -723,7 +806,7 @@ const EpicCell: React.FC<{ epicNo?: string; isDead?: boolean }> = ({ epicNo, isD
     <div className="flex flex-col items-start gap-1">
       <div
         onClick={handleCopy}
-        className="group/epic inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-slate-50/90 hover:bg-indigo-50/80 dark:bg-slate-800/80 dark:hover:bg-indigo-950/50 text-slate-800 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-300 font-mono text-[10px] font-semibold border border-slate-200/70 dark:border-slate-700/60 hover:border-indigo-300 dark:hover:border-indigo-700/80 transition-all cursor-pointer select-all shadow-2xs"
+        className="group/epic inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-slate-50/90 hover:bg-indigo-50/80 dark:bg-slate-800/80 dark:hover:bg-indigo-950/50 text-slate-800 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-300 font-mono text-[10px] font-semibold border-[0.5px] border-slate-200/70 dark:border-slate-700/60 hover:border-indigo-300 dark:hover:border-indigo-700/80 transition-all cursor-pointer select-all shadow-2xs"
         title="Click to copy EPIC"
       >
         <span className="tracking-wide">{epicNo}</span>
@@ -734,6 +817,56 @@ const EpicCell: React.FC<{ epicNo?: string; isDead?: boolean }> = ({ epicNo, isD
         </span>
       )}
     </div>
+  );
+};
+
+const RoleIconWithTooltip = ({
+  label,
+  subText,
+  className,
+  children,
+}: {
+  label: string;
+  subText?: string;
+  className: string;
+  children: ReactNode;
+}) => {
+  const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
+  const ref = useRef<HTMLSpanElement | null>(null);
+
+  const handleMouseEnter = () => {
+    if (!ref.current) return;
+    const rect = ref.current.getBoundingClientRect();
+    setCoords({
+      top: rect.top - 8,
+      left: rect.left + rect.width / 2,
+    });
+  };
+
+  return (
+    <span
+      ref={ref}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={() => setCoords(null)}
+      className={`${className} cursor-default`}
+    >
+      {children}
+      {coords &&
+        createPortal(
+          <div
+            style={{ top: coords.top, left: coords.left }}
+            className="fixed -translate-x-1/2 -translate-y-full z-[9999] pointer-events-none px-2.5 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-800 text-white shadow-lg border border-slate-700/80 whitespace-nowrap flex flex-col items-center gap-0.5"
+          >
+            <span className="text-[10.5px] font-semibold leading-tight">{label}</span>
+            {subText && (
+              <span className="text-[9.5px] text-slate-300 font-medium leading-tight">
+                {subText}
+              </span>
+            )}
+          </div>,
+          document.body
+        )}
+    </span>
   );
 };
 
@@ -751,6 +884,13 @@ export function buildVoterTableColumns(): Column<any>[] {
       render: (row: any) => {
         const engName = [row.engFirstName, row.engMiddleName, row.engSurname].filter(Boolean).join(' ') || row.nameEn || '';
         const locName = [row.firstName, row.middleName, row.surname].filter(Boolean).join(' ') || row.fullName || row.name || '';
+        const phone = row.mobileNo || row.mobile || row.mobileNumber;
+        const familyCount = Number(row.familyInfluencedCount) || 0;
+        const socialCount = Number(row.socialInfluencedCount) || 0;
+        const isFamilyInf = Boolean(row.isFamilyInfluencer || familyCount > 0);
+        const isSocialInf = Boolean(row.socialInfluencerScope || socialCount > 0);
+        const isBothInf = isFamilyInf && isSocialInf;
+        const isVol = Boolean(row.isVolunteer);
 
         return (
           <div className="flex items-center gap-2.5">
@@ -758,15 +898,60 @@ export function buildVoterTableColumns(): Column<any>[] {
               src={row.avatar}
               alt={engName || locName}
               fallbackText={engName || locName}
-              className="w-8 h-8 rounded-full object-cover border border-indigo-100 dark:border-indigo-900/60 bg-gradient-to-br from-indigo-50/80 to-slate-100 dark:from-slate-800 dark:to-indigo-950/40 text-indigo-700 dark:text-indigo-300 shrink-0 text-[10px] font-bold shadow-2xs"
+              className="w-10 h-10 rounded-full object-cover border border-indigo-100 dark:border-indigo-900/60 bg-gradient-to-br from-indigo-50/80 to-slate-100 dark:from-slate-800 dark:to-indigo-950/40 text-indigo-700 dark:text-indigo-300 shrink-0 text-[10px] font-bold shadow-2xs"
             />
             <div className="flex flex-col min-w-0 justify-center gap-0.5">
-              {/* Line 1: English Voter Name at Top */}
-              <div
-                className="font-semibold text-slate-900 dark:text-slate-100 text-[10.5px] leading-tight truncate max-w-[220px]"
-                title={engName || locName || 'Unnamed Voter'}
-              >
-                {engName || locName || 'Unnamed Voter'}
+              {/* Line 1: English Voter Name + Role/Influencer Icons */}
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <div
+                  className="font-semibold text-slate-900 dark:text-slate-100 text-[10.5px] leading-tight truncate max-w-[200px]"
+                  title={engName || locName || 'Unnamed Voter'}
+                >
+                  {engName || locName || 'Unnamed Voter'}
+                </div>
+                {isBothInf ? (
+                  <RoleIconWithTooltip
+                    label="Family & Social Influencer"
+                    subText={`Family: ${familyCount} • Social: ${socialCount}`}
+                    className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-gradient-to-r from-purple-100 to-amber-100 dark:from-purple-950/70 dark:to-amber-950/70 border border-purple-200/80 dark:border-purple-800/60 shrink-0"
+                  >
+                    <BothInfluencerIcon size={12} />
+                  </RoleIconWithTooltip>
+                ) : isFamilyInf ? (
+                  <RoleIconWithTooltip
+                    label="Family Influencer"
+                    subText={`${familyCount} ${familyCount === 1 ? 'member' : 'members'}`}
+                    className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-purple-100 text-purple-700 dark:bg-purple-950/70 dark:text-purple-300 border border-purple-200/80 dark:border-purple-800/60 shrink-0"
+                  >
+                    <FamilyInfluencerIcon size={12} />
+                  </RoleIconWithTooltip>
+                ) : isSocialInf ? (
+                  <RoleIconWithTooltip
+                    label={
+                      row.socialInfluencerScope
+                        ? `Social Influencer (${String(row.socialInfluencerScope).toUpperCase()})`
+                        : 'Social Influencer'
+                    }
+                    subText={`${socialCount} ${socialCount === 1 ? 'member' : 'members'}`}
+                    className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-amber-100 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 shrink-0"
+                  >
+                    <SocialInfluencerIcon size={12} />
+                  </RoleIconWithTooltip>
+                ) : null}
+                {isVol && (
+                  <RoleIconWithTooltip
+                    label="Volunteer"
+                    subText={
+                      row.volunteerRoleName &&
+                      row.volunteerRoleName.trim().toLowerCase() !== 'volunteer'
+                        ? row.volunteerRoleName
+                        : undefined
+                    }
+                    className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 shrink-0"
+                  >
+                    <VolunteerShieldIcon size={12} />
+                  </RoleIconWithTooltip>
+                )}
               </div>
 
               {/* Line 2: Regional/Local Name below English Name */}
@@ -777,6 +962,18 @@ export function buildVoterTableColumns(): Column<any>[] {
                 >
                   {locName}
                 </div>
+              )}
+
+              {/* Line 3: Phone Number below Name */}
+              {phone && (
+                <a
+                  href={`tel:${phone}`}
+                  onClick={(e) => e.stopPropagation()}
+                  className="inline-flex items-center gap-1 font-mono text-[9.5px] text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 transition-colors font-semibold whitespace-nowrap w-fit"
+                >
+                  <Phone size={9.5} className="shrink-0" />
+                  <span>{formatPhoneNumber(phone)}</span>
+                </a>
               )}
             </div>
           </div>
@@ -815,26 +1012,6 @@ export function buildVoterTableColumns(): Column<any>[] {
       },
     },
     {
-      key: 'mobileNo',
-      header: 'Phone No.',
-      render: (row: any) => {
-        const phone = row.mobileNo || row.mobile || row.mobileNumber;
-        if (!phone) {
-          return <span className="text-slate-400 dark:text-slate-600 font-mono text-[11px]">—</span>;
-        }
-        const formatted = formatPhoneNumber(phone);
-        return (
-          <a
-            href={`tel:${phone}`}
-            className="inline-flex items-center gap-1.5 font-mono text-[10px] text-slate-700 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors font-medium whitespace-nowrap"
-          >
-            <Phone size={10} className="text-indigo-500/80 shrink-0" />
-            <span>{formatted}</span>
-          </a>
-        );
-      },
-    },
-    {
       key: 'booth',
       sortable: true,
       header: 'Booth / Serial',
@@ -855,114 +1032,6 @@ export function buildVoterTableColumns(): Column<any>[] {
             {metadataItems.length > 0 && (
               <div className="text-[9.5px] text-slate-600 dark:text-slate-300 font-mono font-medium">
                 {metadataItems.join(' · ')}
-              </div>
-            )}
-          </div>
-        );
-      },
-    },
-    {
-      key: 'party',
-      header: 'Party Leaning',
-      render: (row: any) => {
-        const hasParty = Boolean(row.partyName || row.partyAbbreviation);
-        const voterType = row.voterType;
-
-        // Flags if the voterType signifies neutrality/undecided
-        const isNeutralOrUndecided =
-          voterType === 'Independent / Undecided' ||
-          voterType === 'Neutral Voter' ||
-          voterType === 'Undecided' ||
-          voterType === 'Independent';
-
-        // Do not display conflicting undecided/neutral tag if a specific party is already affiliated
-        const showVoterType =
-          Boolean(voterType) &&
-          voterType !== 'Voter' &&
-          (!hasParty || !isNeutralOrUndecided);
-
-        if (!hasParty && !showVoterType) {
-          return <span className="text-slate-400 dark:text-slate-600 font-mono text-[11px]">—</span>;
-        }
-
-        return (
-          <div className="flex flex-col gap-1 items-start text-[10px]">
-            {hasParty ? (
-              <span
-                className="font-semibold text-slate-800 dark:text-slate-200 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700/60 text-[9.5px] shadow-2xs"
-                title={row.partyName || ''}
-              >
-                {row.partyAbbreviation || row.partyName}
-              </span>
-            ) : null}
-            {showVoterType && (
-              <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/60 shadow-2xs">
-                {voterType}
-              </span>
-            )}
-          </div>
-        );
-      },
-    },
-    {
-      key: 'influencer',
-      header: 'Influencer',
-      render: (row: any) => {
-        const isFamilyInf = row.isFamilyInfluencer || Number(row.familyInfluencedCount) > 0;
-        const socialScope = row.socialInfluencerScope || (Number(row.socialInfluencedCount) > 0 ? 'booth' : null);
-        const isSocialInf = Boolean(socialScope);
-
-        if (!isFamilyInf && !isSocialInf) {
-          return <span className="text-slate-400 dark:text-slate-600 font-mono text-[11px]">—</span>;
-        }
-
-        return (
-          <div className="flex flex-col gap-1 items-start text-[10px]">
-            {isFamilyInf && (
-              <span
-                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-purple-50 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300 border border-purple-200/70 dark:border-purple-700/60 text-[9.5px] font-semibold shadow-2xs"
-                title={
-                  Number(row.familyInfluencedCount) > 0
-                    ? `Family Influencer for ${row.familyInfluencedCount} voter${row.familyInfluencedCount > 1 ? 's' : ''}`
-                    : 'Family Influencer (Head of Household)'
-                }
-              >
-                <Crown size={11} className="shrink-0 text-purple-600 dark:text-purple-400" />
-                <span>Family Head</span>
-                {Number(row.familyInfluencedCount) > 0 && (
-                  <span className="px-1 py-0.2 rounded-xs bg-purple-200/90 dark:bg-purple-900 text-[8.5px] font-bold font-mono text-purple-800 dark:text-purple-200 ml-0.5">
-                    {row.familyInfluencedCount}
-                  </span>
-                )}
-              </span>
-            )}
-            {isSocialInf && (
-              <div className="inline-flex items-center gap-1 flex-wrap">
-                <span
-                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-700/60 text-[9.5px] font-semibold shadow-2xs"
-                  title={
-                    Number(row.socialInfluencedCount) > 0
-                      ? `Social Influencer for ${row.socialInfluencedCount} voter${row.socialInfluencedCount > 1 ? 's' : ''}`
-                      : 'Social Influencer (Community Leader)'
-                  }
-                >
-                  <Sparkles size={11} className="shrink-0 text-amber-600 dark:text-amber-400" />
-                  <span>Social Leader</span>
-                  {Number(row.socialInfluencedCount) > 0 && (
-                    <span className="px-1 py-0.2 rounded-xs bg-amber-200/90 dark:bg-amber-900 text-[8.5px] font-bold font-mono text-amber-800 dark:text-amber-200 ml-0.5">
-                      {row.socialInfluencedCount}
-                    </span>
-                  )}
-                </span>
-                {socialScope === 'ac' && (
-                  <span
-                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-700/60 text-[9px] font-bold shadow-2xs"
-                    title="AC-Wise Social Influencer (All Booths in AC)"
-                  >
-                    <Globe size={10} className="shrink-0 text-indigo-600 dark:text-indigo-400" />
-                    <span>AC-Wise</span>
-                  </span>
-                )}
               </div>
             )}
           </div>

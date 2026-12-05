@@ -12,7 +12,7 @@ export class SurveyScoringController {
    */
   static getLeaderboard = asyncHandler(async (req: Request, res: Response): Promise<void> => {
     const tenantDbName = req.tenantDbName || req.user?.tenantDbName;
-    const { timeRange, boothId, role, search } = req.query;
+    const { timeRange, boothId, role, search, hasMobileAccess } = req.query;
 
     const result = await SurveyScoringService.getLeaderboard(
       {
@@ -20,6 +20,7 @@ export class SurveyScoringController {
         boothId: boothId as string,
         role: role as string,
         search: search as string,
+        hasMobileAccess: hasMobileAccess ? (String(hasMobileAccess) as 'all' | 'true' | 'false') : undefined,
       },
       tenantDbName
     );

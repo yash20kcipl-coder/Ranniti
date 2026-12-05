@@ -5,7 +5,7 @@ import { getShadow } from '../../../utils/shadow';
 import { rfValue } from '../../../utils/responsive';
 import { FontFamily } from '../../../utils/typography';
 import { SafeImage } from '../../../components/SafeImage';
-import { Phone, MessageCircle, Trash2 } from 'lucide-react-native';
+import { Phone, MessageCircle, Trash2, Pencil } from 'lucide-react-native';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { SyncedContactVoter } from '../../../store/reducers/contactSync';
 import { openPhoneDialer, openWhatsAppChat } from '../../../utils/linkingUtils';
@@ -14,12 +14,16 @@ interface SyncedContactCardProps {
   item: SyncedContactVoter;
   theme: Theme;
   onRequestUnlink: (item: SyncedContactVoter) => void;
+  canEditVoter?: boolean;
+  onRequestEdit?: (item: SyncedContactVoter) => void;
 }
 
 export const SyncedContactCard: React.FC<SyncedContactCardProps> = ({
   item,
   theme,
   onRequestUnlink,
+  canEditVoter = false,
+  onRequestEdit,
 }) => {
   const { t } = useLanguage();
   const styles = getStyles(theme);
@@ -108,6 +112,17 @@ export const SyncedContactCard: React.FC<SyncedContactCardProps> = ({
           >
             <MessageCircle {...({ size: 14, color: '#16A34A' } as any)} />
             <Text style={[styles.actionBtnText, { color: '#16A34A' }]}>{t('whatsApp')}</Text>
+          </TouchableOpacity>
+        )}
+
+        {canEditVoter && onRequestEdit && (
+          <TouchableOpacity
+            style={styles.actionBtn}
+            onPress={() => onRequestEdit(item)}
+            activeOpacity={0.8}
+          >
+            <Pencil {...({ size: 13, color: '#4F46E5' } as any)} />
+            <Text style={[styles.actionBtnText, { color: '#4F46E5' }]}>{t('edit')}</Text>
           </TouchableOpacity>
         )}
       </View>

@@ -32,7 +32,6 @@ export const DRAWER_MENU = [
     name: SCREENS.VOTER_LIST, icon: 'users', label: 'Voters Directory', labelKey: 'voterListTitle', category: 'MAIN MENU', categoryKey: 'drawerMainMenu',
     onPress: () => navigatToVoters()
   },
-  { name: SCREENS.ELECTION_POLLING, icon: 'vote', label: 'Election Polling', labelKey: 'electionPolling', category: 'CAMPAIGN MODULES', categoryKey: 'drawerCampaignModules', badge: 'LIVE' },
   { name: SCREENS.FAMILY_MAPPING, icon: 'family', label: 'Family Mapping', labelKey: 'familyMappingTitle', category: 'CAMPAIGN MODULES', categoryKey: 'drawerCampaignModules' },
   { name: SCREENS.INFLUENCER_MAPPING, icon: 'sparkle', label: 'Social Influencers', labelKey: 'influencerTitle', category: 'CAMPAIGN MODULES', categoryKey: 'drawerCampaignModules', badge: 'VIP' },
   { name: SCREENS.CONTACT_SYNC, icon: 'phone', label: 'Contact Sync Voters', labelKey: 'contactSyncTitle', category: 'CAMPAIGN MODULES', categoryKey: 'drawerCampaignModules' },

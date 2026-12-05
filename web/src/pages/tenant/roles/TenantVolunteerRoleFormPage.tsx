@@ -113,6 +113,7 @@ export const TenantVolunteerRoleFormPage: React.FC = () => {
   const [voterPerms, setVoterPerms] = useState<VoterPermissions>({
     canViewVoter: true,
     canEditContact: true,
+    canEditSyncedContact: false,
     canEditDemographics: false,
     canEditInclination: true,
     canEditVoterStatus: false,
@@ -187,6 +188,7 @@ export const TenantVolunteerRoleFormPage: React.FC = () => {
       setVoterPerms({
         canViewVoter: role.voterPermissions?.canViewVoter ?? true,
         canEditContact: role.voterPermissions?.canEditContact ?? false,
+        canEditSyncedContact: role.voterPermissions?.canEditSyncedContact ?? false,
         canEditDemographics: role.voterPermissions?.canEditDemographics ?? false,
         canEditInclination: role.voterPermissions?.canEditInclination ?? false,
         canEditVoterStatus: role.voterPermissions?.canEditVoterStatus ?? false,
@@ -364,6 +366,7 @@ export const TenantVolunteerRoleFormPage: React.FC = () => {
             : {
               canViewVoter: true,
               canEditContact: false,
+              canEditSyncedContact: false,
               canEditDemographics: false,
               canEditInclination: false,
               canEditVoterStatus: false,
