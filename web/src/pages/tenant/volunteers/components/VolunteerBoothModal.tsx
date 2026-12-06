@@ -35,10 +35,8 @@ export const VolunteerBoothModal: React.FC<VolunteerBoothModalProps> = ({
   const [formPcId, setFormPcId] = useState('');
   const [formAcId, setFormAcId] = useState('');
   const [formWardId, setFormWardId] = useState('');
-  const [formBoothIds, setFormBoothIds] = useState<string[]>([]);
   const [boothSearch, setBoothSearch] = useState('');
-
-  const isSupporter = volunteer?.role === 'supporter';
+  const [formBoothIds, setFormBoothIds] = useState<string[]>([]);
 
   // Initialize PC, AC, and selected booths when modal opens for a volunteer
   useEffect(() => {
