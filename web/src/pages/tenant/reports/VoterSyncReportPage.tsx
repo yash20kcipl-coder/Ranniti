@@ -49,7 +49,7 @@ export const VoterSyncReportPage: React.FC = () => {
   const [volunteerId, setVolunteerId] = useState('');
   const [dateRange, setDateRange] = useState<DateRangeValue>({ startDate: '', endDate: '' });
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
+  const [pageSize, setPageSize] = useState(100);
 
   useDebouncedEffect(
     () => {

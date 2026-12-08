@@ -217,6 +217,39 @@ export class VoterService {
     return await VoterQueries.getInfluencerOptions(search, boothId, excludeId, type, tenantDbName);
   }
 
+  static async createExternalInfluencer(
+    data: {
+      name: string;
+      mobileNo: string;
+      boothId?: string | null;
+      socialInfluencerScope?: 'booth' | 'ac';
+      profession?: string | null;
+      notes?: string | null;
+      createdBy?: string | null;
+    },
+    tenantDbName?: string | null
+  ) {
+    logger.info(`[VoterService] Creating external influencer: ${data.name}`);
+    return await VoterQueries.createExternalInfluencer(data, tenantDbName);
+  }
+
+  static async getExternalInfluencers(
+    params: {
+      search?: string;
+      boothId?: string;
+      boothIds?: string[];
+      page?: number;
+      limit?: number;
+    },
+    tenantDbName?: string | null
+  ) {
+    return await VoterQueries.getExternalInfluencers(params, tenantDbName);
+  }
+
+  static async deleteExternalInfluencer(id: string, tenantDbName?: string | null): Promise<boolean> {
+    return await VoterQueries.deleteExternalInfluencer(id, tenantDbName);
+  }
+
   static async bulkAssignInfluencer(
     influencerId: string | null,
     influencerType: 'family' | 'social',
@@ -226,6 +259,16 @@ export class VoterService {
   ): Promise<number> {
     logger.info(`[VoterService] Bulk assigning ${voterIds.length} voters to ${influencerType} influencer ID: ${influencerId}`);
     return await VoterQueries.bulkAssignInfluencer(influencerId, influencerType, voterIds, tenantDbName, socialInfluencerScope);
+  }
+
+  static async bulkAssignTags(options: {
+    voterIds: string[];
+    tags: Array<'booth_team' | 'village_leader'>;
+    mode?: 'add' | 'remove' | 'replace';
+    tenantDbName?: string | null;
+  }): Promise<number> {
+    logger.info(`[VoterService] Bulk assigning tags (${options.mode || 'add'}: ${options.tags.join(',')}) to ${options.voterIds.length} voters`);
+    return await VoterQueries.bulkAssignTags(options);
   }
 
   static async exportVotersStream(res: any, params: VoterFilterParams): Promise<void> {

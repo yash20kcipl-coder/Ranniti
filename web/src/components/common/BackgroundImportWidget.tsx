@@ -54,7 +54,7 @@ export const BackgroundImportWidget: React.FC = () => {
       : ((TENANT_MASTER_ENDPOINTS as any)[cleanCat]);
 
     if (endpoint) {
-      const params = isPaginated ? { page: 1, limit: 25 } : undefined;
+      const params = isPaginated ? { page: 1, limit: 100 } : undefined;
       dispatch(fetchAction(cleanCat, endpoint, false, params)).catch(() => { });
     }
   }, [dispatch, voterFilters, isSuperAdmin]);

@@ -1,4 +1,5 @@
-import { Vote } from 'lucide-react';
+import { Vote, Tag, X } from 'lucide-react';
+import toast from 'react-hot-toast';
 import {
   fetchSuperAdminVotersData,
   fetchSuperAdminVoterStats,
@@ -6,6 +7,7 @@ import {
   exportSuperAdminVotersData,
   exportSuperAdminVotersPdfData,
   fetchSuperAdminInfluencerOptions,
+  bulkAssignSuperAdminTagsAction,
 } from '@/redux/actions/voterSuperAdmin';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -31,6 +33,8 @@ import {
   VoterRowActions,
   VoterModals,
   ExportVotersModal,
+  BulkAssignTagsModal,
+  VoterIconsLegendButton,
 } from '@/components/common/voter/list';
 
 export const SuperAdminVotersPage: React.FC = () => {
@@ -50,7 +54,7 @@ export const SuperAdminVotersPage: React.FC = () => {
 
   // Pagination State
   const [page, setPage] = useState<number>(() => savedFilters?.page || 1);
-  const [limit, setLimit] = useState<number>(() => savedFilters?.limit || 25);
+  const [limit, setLimit] = useState<number>(() => savedFilters?.limit || 100);
 
   // Filters State
   const [search, setSearch] = useState<string>(() => savedFilters?.search || '');
@@ -73,6 +77,7 @@ export const SuperAdminVotersPage: React.FC = () => {
   const [socialInfluencerScope, setSocialInfluencerScope] = useState<string>(() => savedFilters?.socialInfluencerScope || '');
   const [influencerStatus, setInfluencerStatus] = useState<string>(() => savedFilters?.influencerStatus || '');
   const [influencerRole, setInfluencerRole] = useState<string>(() => savedFilters?.influencerRole || '');
+  const [tags, setTags] = useState<string>(() => savedFilters?.tags || '');
 
   const isInitialMountRef = React.useRef(true);
 
@@ -87,6 +92,9 @@ export const SuperAdminVotersPage: React.FC = () => {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [selectedVoters, setSelectedVoters] = useState<any[]>([]);
+  const [isBulkTagsModalOpen, setIsBulkTagsModalOpen] = useState(false);
+  const [isBulkTagging, setIsBulkTagging] = useState(false);
 
   // Direct AC change handler for filter component
   const handleAcChange = (newAcId: string) => {
@@ -172,7 +180,7 @@ export const SuperAdminVotersPage: React.FC = () => {
   const prevFilterDepsRef = React.useRef({
     search, stateId, districtId, pcId, acId, boothId, gender, voterType,
     status, isDead, partyId, religionId, casteId, ageGroup, familyInfluencerId,
-    socialInfluencerId, isFamilyInfluencer, socialInfluencerScope, influencerStatus, influencerRole,
+    socialInfluencerId, isFamilyInfluencer, socialInfluencerScope, influencerStatus, influencerRole, tags,
   });
 
   // Fetch Voters Data & Stats
@@ -188,7 +196,7 @@ export const SuperAdminVotersPage: React.FC = () => {
       const currentFilters = {
         search, stateId, districtId, pcId, acId, boothId, gender, voterType,
         status, isDead, partyId, religionId, casteId, ageGroup, familyInfluencerId,
-        socialInfluencerId, isFamilyInfluencer, socialInfluencerScope, influencerStatus, influencerRole,
+        socialInfluencerId, isFamilyInfluencer, socialInfluencerScope, influencerStatus, influencerRole, tags,
       };
 
       let activePage = page;
@@ -211,17 +219,33 @@ export const SuperAdminVotersPage: React.FC = () => {
       dispatch, page, limit, search, stateId, districtId, pcId, acId, boothId,
       gender, voterType, status, isDead, partyId, religionId, casteId, ageGroup,
       familyInfluencerId, socialInfluencerId, isFamilyInfluencer, socialInfluencerScope,
-      influencerStatus, influencerRole,
+      influencerStatus, influencerRole, tags,
     ]
   );
 
   const getCurrentFilterParams = () => ({
     search, stateId, districtId, pcId, acId, boothId, gender, voterType,
     status, isDead, partyId, religionId, casteId, ageGroup, familyInfluencerId,
-    socialInfluencerId, isFamilyInfluencer, socialInfluencerScope, influencerStatus, influencerRole,
+    socialInfluencerId, isFamilyInfluencer, socialInfluencerScope, influencerStatus, influencerRole, tags,
     page, limit,
   });
 
+  const handleBulkAssignTags = async (tags: string[], mode: 'add' | 'remove' | 'replace') => {
+    const voterIds = selectedVoters.map((v) => v.id).filter(Boolean);
+    if (voterIds.length === 0) return;
+    setIsBulkTagging(true);
+    try {
+      await dispatch(bulkAssignSuperAdminTagsAction({ voterIds, tags, mode }));
+      toast.success(`Updated tags for ${voterIds.length} voter${voterIds.length === 1 ? '' : 's'}`);
+      setIsBulkTagsModalOpen(false);
+      setSelectedVoters([]);
+      dispatch(fetchSuperAdminVotersData(getCurrentFilterParams()));
+    } finally {
+      setIsBulkTagging(false);
+    }
+  };
+
+  // Handle opening delete modal
   const handleOpenDelete = (voter: any) => {
     setSelectedVoter(voter);
     setIsDeleteModalOpen(true);
@@ -279,7 +303,7 @@ export const SuperAdminVotersPage: React.FC = () => {
       status, isDead, voterType, partyId,
       familyInfluencerId, socialInfluencerId,
       isFamilyInfluencer, socialInfluencerScope,
-      influencerRole, influencerStatus,
+      influencerRole, influencerStatus, tags,
     };
 
     const filterSetters: Record<string, React.Dispatch<React.SetStateAction<string>>> = {
@@ -288,7 +312,7 @@ export const SuperAdminVotersPage: React.FC = () => {
       status: setStatus, isDead: setIsDead, voterType: setVoterType, partyId: setPartyId,
       familyInfluencerId: setFamilyInfluencerId, socialInfluencerId: setSocialInfluencerId,
       isFamilyInfluencer: setIsFamilyInfluencer, socialInfluencerScope: setSocialInfluencerScope,
-      influencerRole: setInfluencerRole, influencerStatus: setInfluencerStatus,
+      influencerRole: setInfluencerRole, influencerStatus: setInfluencerStatus, tags: setTags,
     };
 
     const setFilter = (key: string, val: string) => filterSetters[key]?.(val);
@@ -341,13 +365,44 @@ export const SuperAdminVotersPage: React.FC = () => {
           }}
         />
 
+        {/* Bulk Selection Action Bar */}
+        {selectedVoters.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800/70">
+            <div className="flex items-center gap-2 text-xs font-semibold text-indigo-900 dark:text-indigo-200">
+              <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[11px]">
+                {selectedVoters.length}
+              </span>
+              <span>voter{selectedVoters.length === 1 ? '' : 's'} selected</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setIsBulkTagsModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+              >
+                <Tag className="w-3.5 h-3.5" />
+                <span>Assign Tags</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedVoters([])}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-medium hover:bg-slate-50 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Clear</span>
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Unified Voter Table & FilterBar Card */}
         <DataTable
           data={voters}
           columns={columns}
           loading={loading}
           showHeader={false}
-          selectable={false}
+          selectable={true}
+          onSelectionChange={setSelectedVoters}
           filterBar={
             <FilterBar
               embedded
@@ -357,6 +412,7 @@ export const SuperAdminVotersPage: React.FC = () => {
               onSearchChange={setSearch}
               onReset={handleResetFilters}
               searchPlaceholder="Search Name, EPIC No, Mobile, House..."
+              extraActions={<VoterIconsLegendButton />}
             />
           }
           serverPagination={{
@@ -412,6 +468,14 @@ export const SuperAdminVotersPage: React.FC = () => {
           onExportExcel={handleExportExcel}
           onExportPdf={handleExportPdf}
           isLoading={isExporting}
+        />
+
+        <BulkAssignTagsModal
+          isOpen={isBulkTagsModalOpen}
+          onClose={() => setIsBulkTagsModalOpen(false)}
+          selectedCount={selectedVoters.length}
+          isLoading={isBulkTagging}
+          onConfirm={handleBulkAssignTags}
         />
       </div>
     );

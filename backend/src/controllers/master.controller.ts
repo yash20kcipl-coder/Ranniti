@@ -50,8 +50,10 @@ export class MasterController {
   });
 
   // CASTES
-  getCastes = asyncHandler(async (_req: Request, res: Response): Promise<void> => {
-    const castes = await masterService.getCastes();
+  getCastes = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const search = req.query.search as string | undefined;
+    const limit = req.query.limit ? parseInt(req.query.limit as string, 10) : undefined;
+    const castes = await masterService.getCastes(search, limit);
     const response = ApiResponse.success(castes, 'Castes retrieved successfully');
     res.status(response.statusCode).json(response.body);
   });

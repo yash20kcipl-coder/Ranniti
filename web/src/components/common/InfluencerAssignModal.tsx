@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Modal } from './Modal';
+import { Pagination } from './Pagination';
 import { useAppDispatch } from '@/redux/hooks';
 import { useDebouncedEffect } from '@/hooks/useDebouncedEffect';
 import { fetchVotersData, fetchInfluencerOptions, bulkAssignInfluencerAction } from '@/redux/actions/voter';
@@ -343,46 +344,11 @@ export const InfluencerAssignModal: React.FC<InfluencerAssignModalProps> = ({
                 {Math.min(page * limit, totalCount)} of {totalCount} entries
               </div>
 
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  disabled={page <= 1}
-                  className="px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                >
-                  Previous
-                </button>
-
-                {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                  let pNum = i + 1;
-                  if (totalPages > 5 && page > 3) {
-                    pNum = page - 2 + i;
-                    if (pNum > totalPages) pNum = totalPages - (4 - i);
-                  }
-                  return (
-                    <button
-                      key={pNum}
-                      type="button"
-                      onClick={() => setPage(pNum)}
-                      className={`px-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors ${page === pNum
-                        ? 'bg-indigo-600 text-white border-indigo-500'
-                        : 'border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700'
-                        }`}
-                    >
-                      {pNum}
-                    </button>
-                  );
-                })}
-
-                <button
-                  type="button"
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  disabled={page >= totalPages}
-                  className="px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                >
-                  Next
-                </button>
-              </div>
+              <Pagination
+                currentPage={page}
+                totalPages={totalPages}
+                onPageChange={setPage}
+              />
             </div>
           </div>
         )}

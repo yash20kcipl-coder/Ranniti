@@ -48,11 +48,42 @@ export const fetchInfluencersAction = (params?: {
         queryParams.boothIds = effectiveBoothIds.join(',');
       }
 
-      const response = await apiClient.get('/mobile/voters', { params: queryParams });
+      const [response, extResponse] = await Promise.all([
+        apiClient.get('/mobile/voters', { params: queryParams }),
+        params?.type !== 'family'
+          ? apiClient
+              .get('/mobile/voters/external-influencers', {
+                params: {
+                  search: params?.search?.trim() || undefined,
+                  boothIds: effectiveBoothIds && effectiveBoothIds.length > 0 ? effectiveBoothIds.join(',') : undefined,
+                  limit: params?.limit || 50,
+                  page: params?.page || 1,
+                },
+              })
+              .catch(() => null)
+          : Promise.resolve(null),
+      ]);
+
       const rawVoters = response.data?.data?.voters || (Array.isArray(response.data?.data) ? response.data.data : []);
-      const totalCount = Number(
-        response.data?.data?.pagination?.total ?? response.data?.data?.total ?? rawVoters.length
-      );
+      const rawExternal = extResponse?.data?.data?.externalInfluencers || [];
+      const totalCount =
+        Number(response.data?.data?.pagination?.total ?? response.data?.data?.total ?? rawVoters.length) +
+        Number(extResponse?.data?.data?.pagination?.total ?? rawExternal.length);
+
+      const externalInfluencers: SocialInfluencer[] = (Array.isArray(rawExternal) ? rawExternal : []).map((ext: any) => ({
+        id: String(ext.id),
+        name: ext.name || 'External Influencer',
+        englishName: ext.name || undefined,
+        profession: ext.profession || 'External Influencer',
+        mobile: ext.mobileNo || '',
+        supportingParty: 'External',
+        influenceArea: ext.boothName || (ext.boothNumber ? `Booth #${ext.boothNumber}` : 'AC-Wise'),
+        socialInfluencerScope: ext.socialInfluencerScope || 'booth',
+        isFamilyInfluencer: false,
+        isExternal: true,
+        influencedVotersCount: Number(ext.influencedVotersCount || 0),
+        influencedVoters: [],
+      }));
 
       const influencers: SocialInfluencer[] = (Array.isArray(rawVoters) ? rawVoters : []).map((v: any) => {
         const englishName = [v.engFirstName, v.engMiddleName, v.engSurname].filter(Boolean).join(' ') || v.englishName || v.engName || '';
@@ -88,13 +119,14 @@ export const fetchInfluencersAction = (params?: {
         };
       });
 
-      const socialCount = influencers.filter((i) => Boolean(i.socialInfluencerScope)).length;
-      const familyCount = influencers.filter((i) => i.isFamilyInfluencer).length;
+      const mergedInfluencers = [...externalInfluencers, ...influencers];
+      const socialCount = mergedInfluencers.filter((i) => Boolean(i.socialInfluencerScope)).length;
+      const familyCount = mergedInfluencers.filter((i) => i.isFamilyInfluencer).length;
 
       dispatch({
         type: SET_INFLUENCERS_LIST,
         payload: {
-          influencers,
+          influencers: mergedInfluencers,
           totalCount,
           socialCount,
           familyCount,
@@ -110,5 +142,25 @@ export const fetchInfluencersAction = (params?: {
     } finally {
       dispatch({ type: SET_INFLUENCERS_LOADING, payload: false });
     }
+  };
+};
+
+export const createExternalInfluencerAction = (payload: {
+  name: string;
+  mobileNo: string;
+  boothId?: string | null;
+  socialInfluencerScope?: 'booth' | 'ac';
+  profession?: string | null;
+}) => {
+  return async () => {
+    const response = await apiClient.post('/mobile/voters/external-influencers', payload);
+    return response.data?.data || response.data;
+  };
+};
+
+export const deleteExternalInfluencerAction = (id: string) => {
+  return async () => {
+    const response = await apiClient.delete(`/mobile/voters/external-influencers/${id}`);
+    return response.data?.data || response.data;
   };
 };

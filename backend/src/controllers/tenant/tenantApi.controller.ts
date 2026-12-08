@@ -288,7 +288,9 @@ export class TenantApiController {
     try {
       const tenantDbName = req.tenantDbName;
       const religionId = req.query.religionId as string | undefined;
-      const castes = await tenantApiService.getTenantCastes(religionId, tenantDbName);
+      const search = req.query.search as string | undefined;
+      const limit = req.query.limit ? parseInt(req.query.limit as string, 10) : undefined;
+      const castes = await tenantApiService.getTenantCastes(religionId, tenantDbName, search, limit);
       res.status(200).json({ success: true, data: castes });
     } catch (error) {
       next(error);

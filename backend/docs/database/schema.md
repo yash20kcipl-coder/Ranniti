@@ -23,6 +23,7 @@ For the complete multi-tenant database placement and deletion architecture, see 
 | **`profession_categories`**        | [`profession_categories.md`](./tables/profession_categories.md)               | Broad profession and occupational category master                                          |
 | **`professions`**                  | [`professions.md`](./tables/professions.md)                                   | Specific professions and occupations classified under profession categories                 |
 | **`voters`**                       | [`voters.md`](./tables/voters.md)                                             | Core voter records, polling booths, constituency data, family mapping & household network  |
+| **`external_influencers`**         | [`external_influencers.md`](./tables/external_influencers.md)                 | Out-of-AC / non-voter social influencers created by name and mobile number                 |
 | **`admin_users`**                  | [`admin_users.md`](./tables/admin_users.md)                                   | System user accounts, admin profiles, authorization roles, parent leader hierarchy         |
 | **`tenant_users`**                 | [`tenant_users.md`](./tables/tenant_users.md)                                 | Campaign volunteer cadre, field leaders, credentials, and constituency assignments         |
 | `user_booth_assignments`           | [`user_booth_assignments.md`](./tables/user_booth_assignments.md)             | Junction table mapping leaders, sub-leaders, and supporters to polling booths              |

@@ -32,6 +32,10 @@ const migrationFiles = [
   'add_ac_social_influencer_flag.sql',
   'use_single_social_influencer_scope.sql',
   'drop_target_and_snapshot_from_elections.sql',
+  'add_tags_to_voters.sql',
+  'add_migrated_to_to_voters.sql',
+  'create_external_influencers_table.sql',
+  'add_influencer_performance_indexes.sql',
 ];
 
 export async function runMasterMigrations(): Promise<void> {

@@ -102,6 +102,8 @@ export interface Voter {
   socialInfluencerName?: string;
   socialInfluencerEpic?: string;
   socialInfluencedCount?: number;
+  tags?: string[];
+  migratedTo?: string;
 }
 
 export interface VoterPagination {
@@ -142,6 +144,7 @@ export interface VoterState {
     voterType?: string;
     isDead?: string;
     influencerRole?: string;
+    tags?: string;
     society?: string;
   };
   pagination: VoterPagination;

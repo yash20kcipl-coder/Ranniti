@@ -39,7 +39,7 @@ export const SuperAdminElectionsPage: React.FC = () => {
 
   // Filter & Pagination States
   const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(25);
+  const [limit, setLimit] = useState(100);
   const [search, setSearch] = useState('');
   const [filterType, setFilterType] = useState('');
   const [filterStatus, setFilterStatus] = useState('');

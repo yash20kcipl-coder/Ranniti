@@ -84,6 +84,7 @@ export const createVoterSchema = z.object({
     voterType: z.string().optional().default('Voter'),
 
     status: z.string().optional().default('ACTIVE'),
+    migratedTo: preprocessString(),
     isDead: preprocessBool(),
     bloodGroup: z.string().optional().nullable(),
     avatar: preprocessString(),
@@ -97,6 +98,23 @@ export const createVoterSchema = z.object({
     socialInfluencerId: preprocessUuid(),
     isFamilyInfluencer: preprocessBool(),
     socialInfluencerScope: z.enum(['booth', 'ac']).nullable().optional(),
+    tags: z.preprocess((val) => {
+      if (val === undefined) return undefined;
+      if (val === null || val === '') return [];
+      if (typeof val === 'string') {
+        const trimmed = val.trim();
+        if (trimmed.startsWith('[')) {
+          try {
+            const parsed = JSON.parse(trimmed);
+            if (Array.isArray(parsed)) return parsed;
+          } catch {
+            // fallback to comma split
+          }
+        }
+        return trimmed.split(',').map((s) => s.trim()).filter(Boolean);
+      }
+      return val;
+    }, z.array(z.enum(['booth_team', 'village_leader'])).optional()),
   }),
 });
 
@@ -132,6 +150,7 @@ export const voterQuerySchema = z.object({
     socialInfluencerScope: z.string().optional(),
     influencerStatus: z.string().optional(),
     influencerRole: z.string().optional(),
+    tags: z.string().optional(),
     type: z.string().optional(),
     cachedTotal: z.string().optional().transform((v) => (v ? parseInt(v, 10) : undefined)),
   }),
@@ -143,6 +162,25 @@ export const bulkAssignInfluencerSchema = z.object({
     influencerType: z.enum(['family', 'social'], { required_error: 'Influencer type must be family or social' }),
     voterIds: z.array(z.string().uuid()).optional().default([]),
     socialInfluencerScope: z.enum(['booth', 'ac']).nullable().optional(),
+  }),
+});
+
+export const createExternalInfluencerSchema = z.object({
+  body: z.object({
+    name: z.string().trim().min(1, 'Influencer name is required').max(150),
+    mobileNo: z.string().trim().min(6, 'Valid mobile number is required').max(20),
+    boothId: preprocessUuid(),
+    socialInfluencerScope: z.enum(['booth', 'ac']).optional().default('booth'),
+    profession: z.string().trim().max(150).optional().nullable(),
+    notes: z.string().trim().max(500).optional().nullable(),
+  }),
+});
+
+export const bulkAssignTagsSchema = z.object({
+  body: z.object({
+    voterIds: z.array(z.string().uuid()).min(1, 'At least one voter must be selected'),
+    tags: z.array(z.enum(['booth_team', 'village_leader'])),
+    mode: z.enum(['add', 'remove', 'replace']).optional().default('add'),
   }),
 });
 

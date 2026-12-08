@@ -48,6 +48,7 @@ export interface VoterState {
     socialInfluencerScope: string;
     influencerStatus: string;
     influencerRole: string;
+    tags: string;
     isVolunteer: string;
     page: number;
     limit: number;
@@ -75,9 +76,10 @@ export const initialVoterFilters = {
   socialInfluencerScope: '',
   influencerStatus: '',
   influencerRole: '',
+  tags: '',
   isVolunteer: '',
   page: 1,
-  limit: 25,
+  limit: 100,
 };
 
 const initialState: VoterState = {
@@ -87,7 +89,7 @@ const initialState: VoterState = {
   pagination: {
     total: 0,
     page: 1,
-    limit: 25,
+    limit: 100,
     totalPages: 1,
   },
   stats: {

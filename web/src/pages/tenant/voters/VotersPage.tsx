@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Vote } from 'lucide-react';
+import { Vote, Tag, X } from 'lucide-react';
+import toast from 'react-hot-toast';
 import {
   fetchTenantVotersData as fetchVotersData,
   fetchTenantVoterStats as fetchVoterStats,
@@ -9,6 +10,7 @@ import {
   exportTenantVotersPdfData as exportVotersPdfData,
   fetchTenantInfluencerOptions as fetchInfluencerOptions,
   fetchTenantBoothOptions,
+  bulkAssignTenantTagsAction,
 } from '@/redux/actions/voterTenant';
 import { setVoterFilters } from '@/redux/actions/voter';
 import { useTenantMasterData } from '@/hooks/useTenantMasterData';
@@ -32,6 +34,8 @@ import {
   VoterRowActions,
   VoterModals,
   ExportVotersModal,
+  BulkAssignTagsModal,
+  VoterIconsLegendButton,
 } from '@/components/common/voter/list';
 
 export const VotersPage: React.FC = () => {
@@ -82,10 +86,11 @@ export const VotersPage: React.FC = () => {
       socialInfluencerScope: savedFilters?.socialInfluencerScope ?? '',
       influencerStatus: savedFilters?.influencerStatus ?? '',
       influencerRole: savedFilters?.influencerRole ?? '',
+      tags: savedFilters?.tags ?? '',
       isVolunteer: savedFilters?.isVolunteer ?? '',
     },
     initialPage: savedFilters?.page ?? 1,
-    initialLimit: savedFilters?.limit ?? 25,
+    initialLimit: savedFilters?.limit ?? 100,
   });
   // ─── UI Modal State ──────────────────────────────────────────────────────────
   const { boothId } = filterParams;
@@ -97,6 +102,9 @@ export const VotersPage: React.FC = () => {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [selectedVoters, setSelectedVoters] = useState<any[]>([]);
+  const [isBulkTagsModalOpen, setIsBulkTagsModalOpen] = useState(false);
+  const [isBulkTagging, setIsBulkTagging] = useState(false);
 
   // Direct AC change handler for filter component
   const handleAcChange = (newAcId: string) => {
@@ -272,6 +280,22 @@ export const VotersPage: React.FC = () => {
     dispatch(fetchVoterStats({}));
   };
 
+  const handleBulkAssignTags = async (tags: string[], mode: 'add' | 'remove' | 'replace') => {
+    const voterIds = selectedVoters.map((v) => v.id).filter(Boolean);
+    if (voterIds.length === 0) return;
+    setIsBulkTagging(true);
+    try {
+      await dispatch(bulkAssignTenantTagsAction({ voterIds, tags, mode }));
+      toast.success(`Updated tags for ${voterIds.length} voter${voterIds.length === 1 ? '' : 's'}`);
+      setIsBulkTagsModalOpen(false);
+      setSelectedVoters([]);
+      const params = cleanParams({ ...filterParams, page, limit });
+      dispatch(fetchVotersData(params));
+    } finally {
+      setIsBulkTagging(false);
+    }
+  };
+
   // ─── Filter Config ────────────────────────────────────────────────────────────
   const columns = buildVoterTableColumns();
   const filterPresets = buildVoterFilterPresets({
@@ -330,13 +354,44 @@ export const VotersPage: React.FC = () => {
         }}
       />
 
+      {/* Bulk Selection Action Bar */}
+      {selectedVoters.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800/70">
+          <div className="flex items-center gap-2 text-xs font-semibold text-indigo-900 dark:text-indigo-200">
+            <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[11px]">
+              {selectedVoters.length}
+            </span>
+            <span>voter{selectedVoters.length === 1 ? '' : 's'} selected</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsBulkTagsModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <Tag className="w-3.5 h-3.5" />
+              <span>Assign Tags</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedVoters([])}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-medium hover:bg-slate-50 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+              <span>Clear</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Unified Voter Table & FilterBar Card */}
       <DataTable
         columns={columns}
         data={voters}
         loading={loading}
         showHeader={false}
-        selectable={false}
+        selectable={true}
+        onSelectionChange={setSelectedVoters}
         filterBar={
           <FilterBar
             embedded
@@ -346,6 +401,7 @@ export const VotersPage: React.FC = () => {
             searchValue={filterParams.search}
             onSearchChange={(val) => setFilter('search', val)}
             searchPlaceholder="Search Name, EPIC No, Mobile, House..."
+            extraActions={<VoterIconsLegendButton />}
           />
         }
         serverPagination={{
@@ -397,6 +453,14 @@ export const VotersPage: React.FC = () => {
         onExportExcel={handleExportExcel}
         onExportPdf={handleExportPdf}
         isLoading={isExporting}
+      />
+
+      <BulkAssignTagsModal
+        isOpen={isBulkTagsModalOpen}
+        onClose={() => setIsBulkTagsModalOpen(false)}
+        selectedCount={selectedVoters.length}
+        isLoading={isBulkTagging}
+        onConfirm={handleBulkAssignTags}
       />
     </div>
   );

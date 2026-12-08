@@ -22,7 +22,7 @@ export const fetchSuperAdminVotersData = (params: Record<string, any> = {}, show
       const res = await api.get('/super-admin/voters', { params });
       const payload = res.data?.data || res.data || {};
       const voters = payload.voters || [];
-      const pagination = payload.pagination || { total: 0, page: 1, limit: 25, totalPages: 1 };
+      const pagination = payload.pagination || { total: 0, page: 1, limit: 100, totalPages: 1 };
 
       dispatch(setVotersData(voters));
       dispatch(setVotersPagination(pagination));
@@ -235,6 +235,54 @@ export const exportSuperAdminVotersData = (params: Record<string, any> = {}) => 
     };
   };
 
+  export const createSuperAdminExternalInfluencerAction = (payload: {
+    name: string;
+    mobileNo: string;
+    boothId?: string | null;
+    socialInfluencerScope?: 'booth' | 'ac';
+    profession?: string | null;
+    notes?: string | null;
+  }) => {
+    return async (dispatch: AppDispatch) => {
+      try {
+        const res = await api.post('/super-admin/voters/external-influencers', payload);
+        return res.data?.data || res.data;
+      } catch (err) {
+        dispatch(errorHandler(err));
+        throw err;
+      }
+    };
+  };
+
+  export const fetchSuperAdminExternalInfluencersAction = (params?: {
+    search?: string;
+    boothId?: string;
+    page?: number;
+    limit?: number;
+  }) => {
+    return async (dispatch: AppDispatch) => {
+      try {
+        const res = await api.get('/super-admin/voters/external-influencers', { params });
+        return res.data?.data || res.data;
+      } catch (err) {
+        dispatch(errorHandler(err));
+        return { externalInfluencers: [], pagination: { total: 0, page: 1, limit: 50, totalPages: 1 } };
+      }
+    };
+  };
+
+  export const deleteSuperAdminExternalInfluencerAction = (id: string) => {
+    return async (dispatch: AppDispatch) => {
+      try {
+        const res = await api.delete(`/super-admin/voters/external-influencers/${id}`);
+        return res.data?.data || res.data;
+      } catch (err) {
+        dispatch(errorHandler(err));
+        throw err;
+      }
+    };
+  };
+
   export const bulkAssignSuperAdminInfluencerAction = (payload: {
     influencerId: string | null;
     influencerType: 'family' | 'social';
@@ -244,6 +292,22 @@ export const exportSuperAdminVotersData = (params: Record<string, any> = {}) => 
     return async (dispatch: AppDispatch) => {
       try {
         const res = await api.post('/super-admin/voters/bulk-assign-influencer', payload);
+        return res.data?.data || res.data;
+      } catch (err) {
+        dispatch(errorHandler(err));
+        throw err;
+      }
+    };
+  };
+
+  export const bulkAssignSuperAdminTagsAction = (payload: {
+    voterIds: string[];
+    tags: string[];
+    mode?: 'add' | 'remove' | 'replace';
+  }) => {
+    return async (dispatch: AppDispatch) => {
+      try {
+        const res = await api.post('/super-admin/voters/bulk-assign-tags', payload);
         return res.data?.data || res.data;
       } catch (err) {
         dispatch(errorHandler(err));

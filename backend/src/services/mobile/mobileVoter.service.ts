@@ -173,6 +173,77 @@ export class MobileVoterService {
     );
   }
 
+  async createExternalInfluencer(
+    user: Omit<UserRecord, 'passwordHash'>,
+    payload: {
+      name: string;
+      mobileNo: string;
+      boothId?: string | null;
+      socialInfluencerScope?: 'booth' | 'ac';
+      profession?: string | null;
+      notes?: string | null;
+    }
+  ) {
+    const roleAccess = await mobileAccessService.getRoleAccessConfig({
+      role: user.role,
+      tenantDbName: user.tenantDbName,
+    });
+    if (!roleAccess.voterPermissions.canManageFamily) {
+      throw ApiError.forbidden('Your role is not allowed to manage influencer relationships');
+    }
+    if (user.assignedBoothIds && user.assignedBoothIds.length > 0 && payload.boothId) {
+      if (!user.assignedBoothIds.includes(payload.boothId)) {
+        throw ApiError.forbidden('Access denied: Booth is outside your assigned scope');
+      }
+    }
+    const { VoterService } = await import('../tenant/voter.service');
+    return await VoterService.createExternalInfluencer(
+      {
+        ...payload,
+        createdBy: user.id,
+      },
+      user.tenantDbName
+    );
+  }
+
+  async getExternalInfluencers(
+    user: Omit<UserRecord, 'passwordHash'>,
+    params: { search?: string; boothId?: string; boothIds?: string[]; page?: number; limit?: number }
+  ) {
+    let effectiveBoothIds = params.boothIds;
+    if (user.assignedBoothIds && user.assignedBoothIds.length > 0) {
+      if (params.boothId && !user.assignedBoothIds.includes(params.boothId)) {
+        throw ApiError.forbidden('Access denied: Booth is outside your assigned scope');
+      }
+      if (!params.boothId && (!effectiveBoothIds || effectiveBoothIds.length === 0)) {
+        effectiveBoothIds = user.assignedBoothIds;
+      }
+    }
+    const { VoterService } = await import('../tenant/voter.service');
+    return await VoterService.getExternalInfluencers(
+      {
+        ...params,
+        boothIds: effectiveBoothIds,
+      },
+      user.tenantDbName
+    );
+  }
+
+  async deleteExternalInfluencer(
+    user: Omit<UserRecord, 'passwordHash'>,
+    id: string
+  ): Promise<boolean> {
+    const roleAccess = await mobileAccessService.getRoleAccessConfig({
+      role: user.role,
+      tenantDbName: user.tenantDbName,
+    });
+    if (!roleAccess.voterPermissions.canManageFamily) {
+      throw ApiError.forbidden('Your role is not allowed to manage influencer relationships');
+    }
+    const { VoterService } = await import('../tenant/voter.service');
+    return await VoterService.deleteExternalInfluencer(id, user.tenantDbName);
+  }
+
   async getFamilyCandidates(
     user: Omit<UserRecord, 'passwordHash'>,
     params: any
@@ -230,6 +301,23 @@ export class MobileVoterService {
       user.tenantDbName,
       payload.socialInfluencerScope
     );
+  }
+
+  async bulkAssignTags(
+    user: Omit<UserRecord, 'passwordHash'>,
+    payload: {
+      voterIds: string[];
+      tags: Array<'booth_team' | 'village_leader'>;
+      mode?: 'add' | 'remove' | 'replace';
+    }
+  ) {
+    const { VoterService } = await import('../tenant/voter.service');
+    return await VoterService.bulkAssignTags({
+      voterIds: payload.voterIds,
+      tags: payload.tags,
+      mode: payload.mode || 'add',
+      tenantDbName: user.tenantDbName,
+    });
   }
 
   async createVoterWithPermissionCheck(

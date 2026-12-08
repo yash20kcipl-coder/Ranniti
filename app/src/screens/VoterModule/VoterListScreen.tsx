@@ -3,6 +3,7 @@ import {
   SearchHeaderWithFilter,
   Fab,
   PartySelectModal,
+  AppModal,
 } from '../../components';
 import {
   fetchVotersAction,
@@ -12,7 +13,11 @@ import {
   fetchSocietiesAction,
   loadMoreSocietiesAction,
   setVoterViewModeAction,
+  bulkAssignVoterTagsAction,
 } from '../../store/actions/voters';
+import { getVoterTagOptions } from '../../constants/dropdownOptions';
+import { MaterialDesignIcons } from '../../components/MaterialDesignIcons';
+import { CheckSquare, Tag, X } from 'lucide-react-native';
 import toast from '../../utils/toast';
 import { voterListStyles } from './styles';
 import { useLanguage } from '../../languages';
@@ -23,7 +28,7 @@ import { useAppTheme } from '../../hooks/useAppTheme';
 import VoterSkeleton from './components/VoterSkeleton';
 import { useSelector, useDispatch } from 'react-redux';
 import { TabView, Route } from 'react-native-tab-view';
-import { View, useWindowDimensions } from 'react-native';
+import { View, Text, TouchableOpacity, useWindowDimensions } from 'react-native';
 import VoterFilterModal from './components/VoterFilterModal';
 import AppliedFiltersBar from './components/AppliedFiltersBar';
 import { hasVoterPermission } from '../../utils/permissionUtils';
@@ -33,6 +38,7 @@ import VoterViewModeToggle from './components/VoterViewModeToggle';
 import { useDebouncedEffect } from '../../hooks/useDebouncedEffect';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { WhatsAppTemplatePickerModal } from './components/WhatsAppTemplatePickerModal';
+import { BulkAssignTagsModal } from './components/BulkAssignTagsModal';
 import { fetchFilterMasterDataAction, fetchMasterPartiesAction } from '../../store/actions/master';
 
 export const VoterListScreen: React.FC<any> = ({ navigation, route }) => {
@@ -42,11 +48,17 @@ export const VoterListScreen: React.FC<any> = ({ navigation, route }) => {
   const master = useSelector((state: RootState) => state.master);
   const access = useSelector((state: RootState) => (state.auth as any)?.access);
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedVoterIds, setSelectedVoterIds] = useState<string[]>([]);
+  const [isBulkTagModalOpen, setIsBulkTagModalOpen] = useState(false);
+  const [bulkSelectedTags, setBulkSelectedTags] = useState<string[]>(['booth_team']);
+  const [bulkTagMode, setBulkTagMode] = useState<'add' | 'remove' | 'replace'>('add');
+  const [isBulkTagSaving, setIsBulkTagSaving] = useState(false);
   const canCreateVoter = hasVoterPermission(access, 'canCreateVoter');
   const canEditParty = hasVoterPermission(access, 'canEditInclination');
   const [templateModalVoter, setTemplateModalVoter] = useState<any>(null);
   const [partyModalVoterId, setPartyModalVoterId] = useState<string | null>(null);
-  const { styles } = useAppTheme<ReturnType<typeof voterListStyles>>(voterListStyles);
+  const { theme, styles } = useAppTheme<ReturnType<typeof voterListStyles>>(voterListStyles);
   const [templateModalChannel, setTemplateModalChannel] = useState<'whatsapp' | 'sms'>('whatsapp');
   const {
     voters,
@@ -247,6 +259,43 @@ export const VoterListScreen: React.FC<any> = ({ navigation, route }) => {
     setTemplateModalVoter(voter);
   }, []);
 
+  const handleToggleSelectVoter = useCallback((voterId: string) => {
+    setSelectionMode(true);
+    setSelectedVoterIds((prev) =>
+      prev.includes(voterId) ? prev.filter((id) => id !== voterId) : [...prev, voterId]
+    );
+  }, []);
+
+  const handleExitSelectionMode = useCallback(() => {
+    setSelectionMode(false);
+    setSelectedVoterIds([]);
+  }, []);
+
+  const handleConfirmBulkTags = useCallback(async () => {
+    if (selectedVoterIds.length === 0) return;
+    if (bulkTagMode !== 'replace' && bulkSelectedTags.length === 0) return;
+    setIsBulkTagSaving(true);
+    try {
+      await dispatch(
+        bulkAssignVoterTagsAction({
+          voterIds: selectedVoterIds,
+          tags: bulkSelectedTags,
+          mode: bulkTagMode,
+        })
+      );
+      toast.success(
+        `${t('assignTags')}: ${selectedVoterIds.length}`
+      );
+      setIsBulkTagModalOpen(false);
+      setSelectionMode(false);
+      setSelectedVoterIds([]);
+    } catch {
+      // handled in action
+    } finally {
+      setIsBulkTagSaving(false);
+    }
+  }, [bulkSelectedTags, bulkTagMode, dispatch, selectedVoterIds, t]);
+
   const renderVoterItem = useCallback(({ item }: { item: any }) => (
     <VoterCard
       t={t}
@@ -255,8 +304,11 @@ export const VoterListScreen: React.FC<any> = ({ navigation, route }) => {
       onSelectParty={handleOpenPartyModal}
       onWhatsAppPress={handleOpenWhatsAppModal}
       onSmsPress={handleOpenSmsModal}
+      selectionMode={selectionMode}
+      isSelected={selectedVoterIds.includes(item.id)}
+      onToggleSelect={handleToggleSelectVoter}
     />
-  ), [canEditParty, handleOpenPartyModal, handleOpenWhatsAppModal, handleOpenSmsModal, t]);
+  ), [canEditParty, handleOpenPartyModal, handleOpenWhatsAppModal, handleOpenSmsModal, handleToggleSelectVoter, selectedVoterIds, selectionMode, t]);
 
   const renderSocietyItem = useCallback(({ item }: { item: any }) => (
     <SocietyCard
@@ -425,13 +477,134 @@ export const VoterListScreen: React.FC<any> = ({ navigation, route }) => {
         initialLayout={{ width: layout.width }}
       />
 
-      {/* Reusable Common Floating Action Button (Only in voters view) */}
-      {canCreateVoter && tabIndex === 0 && (
+      {/* Reusable Common Floating Action Button (Only in voters view when not selecting) */}
+      {canCreateVoter && tabIndex === 0 && !selectionMode && (
         <Fab
           size={20}
           icon="plus"
           onPress={() => navigation?.navigate('addeditvoter')}
         />
+      )}
+
+      {/* Floating Tag Selection Trigger (Bottom-Right) / Bottom Action Bar */}
+      {tabIndex === 0 && !selectionMode && (
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={() => setSelectionMode(true)}
+          style={{
+            position: 'absolute',
+            right: 18,
+            bottom: canCreateVoter ? 88 : 22,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 6,
+            paddingHorizontal: 14,
+            paddingVertical: 10,
+            borderRadius: 24,
+            backgroundColor: theme.colors.surface,
+            borderWidth: 1,
+            borderColor: theme.colors.border,
+            elevation: 4,
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 2 },
+            shadowOpacity: 0.14,
+            shadowRadius: 6,
+          }}
+        >
+          <CheckSquare {...({ size: 16, color: theme.colors.primary } as any)} />
+          <Text style={{ fontSize: 12.5, fontWeight: '600', color: theme.colors.text }}>
+            {t('assignTags')}
+          </Text>
+        </TouchableOpacity>
+      )}
+
+      {tabIndex === 0 && selectionMode && (
+        <View
+          style={{
+            position: 'absolute',
+            left: 14,
+            right: 14,
+            bottom: 18,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingHorizontal: 14,
+            paddingVertical: 10,
+            borderRadius: 16,
+            backgroundColor: theme.colors.surface,
+            borderWidth: 1,
+            borderColor: theme.colors.border,
+            elevation: 8,
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 4 },
+            shadowOpacity: 0.18,
+            shadowRadius: 10,
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View
+              style={{
+                minWidth: 26,
+                height: 26,
+                paddingHorizontal: 8,
+                borderRadius: 13,
+                backgroundColor: theme.colors.primary,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '700', color: '#FFFFFF' }}>
+                {selectedVoterIds.length}
+              </Text>
+            </View>
+            <Text style={{ fontSize: 13, fontWeight: '600', color: theme.colors.text }}>
+              {t('votersCount')}
+            </Text>
+          </View>
+
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => {
+                if (selectedVoterIds.length === 0) return;
+                setBulkSelectedTags(['booth_team']);
+                setBulkTagMode('add');
+                setIsBulkTagModalOpen(true);
+              }}
+              disabled={selectedVoterIds.length === 0}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                backgroundColor: selectedVoterIds.length > 0 ? theme.colors.primary : theme.colors.border,
+                paddingHorizontal: 14,
+                paddingVertical: 8,
+                borderRadius: 10,
+              }}
+            >
+              <Tag {...({ size: 15, color: '#FFFFFF' } as any)} />
+              <Text style={{ fontSize: 12.5, fontWeight: '600', color: '#FFFFFF' }}>
+                {t('assignTags')}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={handleExitSelectionMode}
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 10,
+                backgroundColor: theme.colors.background,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <X {...({ size: 18, color: theme.colors.textSecondary } as any)} />
+            </TouchableOpacity>
+          </View>
+        </View>
       )}
 
       {/* Search Filter Modal (uses AppModal) */}
@@ -455,10 +628,10 @@ export const VoterListScreen: React.FC<any> = ({ navigation, route }) => {
         voterName={
           currentModalVoter
             ? (currentModalVoter.englishName || currentModalVoter.name) +
-              (currentModalVoter.hindiName &&
+            (currentModalVoter.hindiName &&
               currentModalVoter.hindiName !== (currentModalVoter.englishName || currentModalVoter.name)
-                ? ` (${currentModalVoter.hindiName})`
-                : '')
+              ? ` (${currentModalVoter.hindiName})`
+              : '')
             : undefined
         }
       />
@@ -469,6 +642,23 @@ export const VoterListScreen: React.FC<any> = ({ navigation, route }) => {
         visible={Boolean(templateModalVoter)}
         initialChannel={templateModalChannel}
         onClose={() => setTemplateModalVoter(null)}
+      />
+
+      {/* Bulk Assign Tags Modal */}
+      <BulkAssignTagsModal
+        visible={isBulkTagModalOpen}
+        onDismiss={() => setIsBulkTagModalOpen(false)}
+        selectedCount={selectedVoterIds.length}
+        mode={bulkTagMode}
+        onModeChange={setBulkTagMode}
+        selectedTags={bulkSelectedTags}
+        onToggleTag={(tagId) =>
+          setBulkSelectedTags((prev) =>
+            prev.includes(tagId) ? prev.filter((id) => id !== tagId) : [...prev, tagId]
+          )
+        }
+        loading={isBulkTagSaving}
+        onConfirm={handleConfirmBulkTags}
       />
     </View>
   );

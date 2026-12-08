@@ -14,6 +14,15 @@ import {
   SET_VOTING_BOOTH_VOTERS_LOADING,
   SET_VOTING_BOOTH_VOTERS_DATA,
   SET_VOTING_BOOTH_VOTERS_ERROR,
+  SET_VOTER_TAGS_REPORT_LOADING,
+  SET_VOTER_TAGS_REPORT_DATA,
+  SET_VOTER_TAGS_REPORT_ERROR,
+  SET_MIGRATED_VOTERS_REPORT_LOADING,
+  SET_MIGRATED_VOTERS_REPORT_DATA,
+  SET_MIGRATED_VOTERS_REPORT_ERROR,
+  SET_INFLUENCER_REPORT_LOADING,
+  SET_INFLUENCER_REPORT_DATA,
+  SET_INFLUENCER_REPORT_ERROR,
 } from '../reducers/reports';
 
 export interface VoterSyncReportFilters {
@@ -119,6 +128,85 @@ export const fetchBoothVotingVoters = (filters: {
         type: SET_VOTING_BOOTH_VOTERS_ERROR,
         payload: err?.message || 'Failed to fetch booth voter details',
       });
+    }
+  };
+};
+
+export interface VoterTagsReportFilters {
+  tag?: string;
+  boothId?: string;
+  acId?: string;
+  partyId?: string;
+  search?: string;
+  page?: number;
+  limit?: number;
+}
+
+export const fetchVoterTagsReport = (filters: VoterTagsReportFilters = {}) => {
+  return async (dispatch: AppDispatch) => {
+    dispatch({ type: SET_VOTER_TAGS_REPORT_LOADING, payload: true });
+    try {
+      const res = await api.get('/tenant/reports/voter-tags', { params: filters });
+      const payload = res.data?.data || res.data;
+      dispatch({ type: SET_VOTER_TAGS_REPORT_DATA, payload });
+      return payload;
+    } catch (err: any) {
+      dispatch(errorHandler(err));
+      dispatch({
+        type: SET_VOTER_TAGS_REPORT_ERROR,
+        payload: err?.message || 'Failed to fetch voter tags report',
+      });
+    }
+  };
+};
+
+export interface MigratedVotersReportFilters {
+  boothId?: string;
+  acId?: string;
+  hasDestination?: string;
+  search?: string;
+  page?: number;
+  limit?: number;
+}
+
+export const fetchMigratedVotersReport = (filters: MigratedVotersReportFilters = {}) => {
+  return async (dispatch: AppDispatch) => {
+    dispatch({ type: SET_MIGRATED_VOTERS_REPORT_LOADING, payload: true });
+    try {
+      const res = await api.get('/tenant/reports/migrated-voters', { params: filters });
+      const payload = res.data?.data || res.data;
+      dispatch({ type: SET_MIGRATED_VOTERS_REPORT_DATA, payload });
+      return payload;
+    } catch (err: any) {
+      dispatch(errorHandler(err));
+      dispatch({
+        type: SET_MIGRATED_VOTERS_REPORT_ERROR,
+        payload: err?.message || 'Failed to fetch migrated voters report',
+      });
+    }
+  };
+};
+
+export const fetchInfluencerReport = (filters: {
+  sourceType?: string;
+  boothId?: string;
+  search?: string;
+  page?: number;
+  limit?: number;
+} = {}) => {
+  return async (dispatch: AppDispatch) => {
+    dispatch({ type: SET_INFLUENCER_REPORT_LOADING, payload: true });
+    try {
+      const res = await api.get('/tenant/reports/influencers', { params: filters });
+      const data = res.data?.data || res.data;
+      dispatch({ type: SET_INFLUENCER_REPORT_DATA, payload: data });
+      return data;
+    } catch (err: any) {
+      dispatch({
+        type: SET_INFLUENCER_REPORT_ERROR,
+        payload: err?.response?.data?.message || 'Failed to fetch influencer report',
+      });
+      dispatch(errorHandler(err));
     }
   };
 };

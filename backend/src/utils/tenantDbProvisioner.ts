@@ -187,6 +187,10 @@ export class TenantDbProvisioner {
       'add_voters_map_analytics_indexes.sql',
       'add_voter_link_and_mobile_access_to_tenant_users.sql',
       'add_epic_no_to_tenant_users.sql',
+      'add_tags_to_voters.sql',
+      'add_migrated_to_to_voters.sql',
+      'create_external_influencers_table.sql',
+      'add_influencer_performance_indexes.sql',
     ];
 
     const candidateDirs = [

@@ -142,6 +142,36 @@ export function resolveBreadcrumbs(pathname: string): { title: string; breadcrum
       ],
     };
   }
+  if (path === '/dashboard/reports/voter-tags') {
+    return {
+      title: 'Voter Tags Report',
+      breadcrumbs: [
+        { label: 'Platform', href: '/dashboard' },
+        { label: 'Reports', href: '/dashboard/reports/volunteer-outreach' },
+        { label: 'Voter Tags' },
+      ],
+    };
+  }
+  if (path === '/dashboard/reports/influencers') {
+    return {
+      title: 'Influencer Report',
+      breadcrumbs: [
+        { label: 'Platform', href: '/dashboard' },
+        { label: 'Reports', href: '/dashboard/reports/volunteer-outreach' },
+        { label: 'Influencers' },
+      ],
+    };
+  }
+  if (path === '/dashboard/reports/migrated-voters') {
+    return {
+      title: 'Migrated Voters Report',
+      breadcrumbs: [
+        { label: 'Platform', href: '/dashboard' },
+        { label: 'Reports', href: '/dashboard/reports/volunteer-outreach' },
+        { label: 'Migrated Voters' },
+      ],
+    };
+  }
   if (path === '/dashboard/reports') {
     return {
       title: 'Campaign Reports',

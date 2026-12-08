@@ -19,9 +19,10 @@ if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental
 
 interface InfluencerCardProps {
   item: SocialInfluencer;
+  onDeleteExternal?: (item: SocialInfluencer) => void;
 }
 
-export const InfluencerCard: React.FC<InfluencerCardProps> = ({ item }) => {
+export const InfluencerCard: React.FC<InfluencerCardProps> = ({ item, onDeleteExternal }) => {
   const { t } = useLanguage();
   const dispatch = useDispatch<any>();
   const [isExpanded, setIsExpanded] = useState(false);
@@ -129,6 +130,16 @@ export const InfluencerCard: React.FC<InfluencerCardProps> = ({ item }) => {
                 <MaterialDesignIcons name="whatsapp" size={15} color="#16A34A" />
               </TouchableOpacity>
             </>
+          )}
+          {Boolean(item.isExternal && onDeleteExternal) && (
+            <TouchableOpacity
+              style={[styles.actionIconBtn, { backgroundColor: '#FEF2F2' }]}
+              onPress={() => onDeleteExternal?.(item)}
+              activeOpacity={0.75}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+            >
+              <MaterialDesignIcons name="delete-outline" size={15} color="#DC2626" />
+            </TouchableOpacity>
           )}
         </View>
       </View>

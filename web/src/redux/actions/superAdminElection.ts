@@ -120,7 +120,7 @@ export const createSuperAdminElection = (payload: CreateSuperAdminElectionPayloa
     try {
       const res = await api.post('/super-admin/elections', payload);
       const created = res.data?.data;
-      dispatch(fetchSuperAdminElections({ page: 1, limit: 25 }));
+      dispatch(fetchSuperAdminElections({ page: 1, limit: 100 }));
       return created;
     } catch (err: any) {
       errorHandler(err, dispatch);
@@ -140,7 +140,7 @@ export const updateSuperAdminElection = (id: string, payload: UpdateSuperAdminEl
     try {
       const res = await api.put(`/super-admin/elections/${id}`, payload);
       const updated = res.data?.data;
-      dispatch(fetchSuperAdminElections({ page: 1, limit: 25 }));
+      dispatch(fetchSuperAdminElections({ page: 1, limit: 100 }));
       return updated;
     } catch (err: any) {
       errorHandler(err, dispatch);
@@ -159,7 +159,7 @@ export const deleteSuperAdminElection = (id: string) => {
     dispatch(setSaElectionsLoading(true));
     try {
       await api.delete(`/super-admin/elections/${id}`);
-      dispatch(fetchSuperAdminElections({ page: 1, limit: 25 }));
+      dispatch(fetchSuperAdminElections({ page: 1, limit: 100 }));
     } catch (err: any) {
       errorHandler(err, dispatch);
       throw err;
@@ -176,7 +176,7 @@ export const assignElectionToTenants = (electionId: string, tenantIds: string[])
   return async (dispatch: AppDispatch) => {
     try {
       const res = await api.post(`/super-admin/elections/${electionId}/assign`, { tenantIds });
-      dispatch(fetchSuperAdminElections({ page: 1, limit: 25 }));
+      dispatch(fetchSuperAdminElections({ page: 1, limit: 100 }));
       return res.data?.data;
     } catch (err: any) {
       errorHandler(err, dispatch);
@@ -192,7 +192,7 @@ export const unassignElectionFromTenant = (electionId: string, tenantId: string,
   return async (dispatch: AppDispatch) => {
     try {
       const res = await api.post(`/super-admin/elections/${electionId}/unassign`, { tenantId, tenantDbName });
-      dispatch(fetchSuperAdminElections({ page: 1, limit: 25 }));
+      dispatch(fetchSuperAdminElections({ page: 1, limit: 100 }));
       return res.data?.data;
     } catch (err: any) {
       errorHandler(err, dispatch);

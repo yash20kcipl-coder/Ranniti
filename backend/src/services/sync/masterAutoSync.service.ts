@@ -108,14 +108,14 @@ export class MasterAutoSyncService {
             gender, dob, age, mobile_no, email, aadhaar_no, pan_no,
             profession_type, profession, religion_id, caste_id, subcaste_name,
             status, is_dead, blood_group, avatar, taluka, village, full_address, voter_address,
-            party_id, family_id, is_family_influencer, social_influencer_scope, created_at, updated_at
+            party_id, family_id, is_family_influencer, social_influencer_scope, tags, migrated_to, created_at, updated_at
           ) VALUES (
             $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
             $11, $12, $13, $14, $15, $16,
             $17, $18, $19, $20, $21, $22, $23,
             $24, $25, $26, $27, $28,
             $29, $30, $31, $32, $33, $34, $35, $36,
-            $37, $38, $39, $40, NOW(), $41
+            $37, $38, $39, $40, $41, $42, NOW(), $43
           )
           ON CONFLICT (epic_no) DO UPDATE SET
             state_id = COALESCE(EXCLUDED.state_id, voters.state_id),
@@ -156,6 +156,8 @@ export class MasterAutoSyncService {
             family_id = COALESCE(EXCLUDED.family_id, voters.family_id),
             is_family_influencer = COALESCE(EXCLUDED.is_family_influencer, voters.is_family_influencer),
             social_influencer_scope = EXCLUDED.social_influencer_scope,
+            tags = COALESCE(EXCLUDED.tags, voters.tags),
+            migrated_to = EXCLUDED.migrated_to,
             updated_at = EXCLUDED.updated_at
           WHERE voters.updated_at IS NULL OR EXCLUDED.updated_at >= voters.updated_at;
         `;
@@ -200,6 +202,8 @@ export class MasterAutoSyncService {
           payload.familyId || payload.family_id || null,
           payload.isFamilyInfluencer ?? payload.is_family_influencer ?? false,
           payload.socialInfluencerScope ?? payload.social_influencer_scope ?? null,
+          Array.isArray(payload.tags) ? payload.tags : [],
+          payload.migratedTo ?? payload.migrated_to ?? null,
           timestamp,
         ];
       }
@@ -259,7 +263,7 @@ export class MasterAutoSyncService {
           $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++},
           $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++},
           $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++},
-          $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++},
+          $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++},
           NOW(), $${pIdx++}
         )`);
 
@@ -302,6 +306,8 @@ export class MasterAutoSyncService {
           row.partyId || row.party_id || null,
           row.isFamilyInfluencer ?? row.is_family_influencer ?? false,
           row.socialInfluencerScope ?? row.social_influencer_scope ?? null,
+          Array.isArray(row.tags) ? row.tags : [],
+          row.migratedTo ?? row.migrated_to ?? null,
           row.updatedAt || row.updated_at || new Date()
         );
       }
@@ -315,7 +321,7 @@ export class MasterAutoSyncService {
           gender, dob, age, mobile_no, email, aadhaar_no, pan_no,
           profession_type, profession, religion_id, caste_id, subcaste_name,
           status, is_dead, blood_group, taluka, village, full_address, voter_address,
-          party_id, is_family_influencer, social_influencer_scope, created_at, updated_at
+          party_id, is_family_influencer, social_influencer_scope, tags, migrated_to, created_at, updated_at
         ) VALUES ${valueTuples.join(', ')}
         ON CONFLICT (epic_no) DO UPDATE SET
           mobile_no = COALESCE(EXCLUDED.mobile_no, voters.mobile_no),
@@ -333,6 +339,8 @@ export class MasterAutoSyncService {
           party_id = COALESCE(EXCLUDED.party_id, voters.party_id),
           is_family_influencer = COALESCE(EXCLUDED.is_family_influencer, voters.is_family_influencer),
           social_influencer_scope = EXCLUDED.social_influencer_scope,
+          tags = COALESCE(EXCLUDED.tags, voters.tags),
+          migrated_to = EXCLUDED.migrated_to,
           updated_at = EXCLUDED.updated_at
         WHERE voters.updated_at IS NULL OR EXCLUDED.updated_at >= voters.updated_at;
       `;

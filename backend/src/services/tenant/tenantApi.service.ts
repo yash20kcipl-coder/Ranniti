@@ -1170,7 +1170,44 @@ export class TenantApiService {
     });
   }
 
-  async getTenantCastes(religionId?: string, tenantDbName?: string | null) {
+  async getTenantCastes(
+    religionId?: string,
+    tenantDbName?: string | null,
+    search?: string,
+    limit?: number
+  ) {
+    const trimmedSearch = search?.trim();
+    if (trimmedSearch) {
+      const params: any[] = [`%${trimmedSearch}%`];
+      let queryStr = `
+        SELECT 
+          c.id, 
+          c.name, 
+          c.category, 
+          c.religion_id AS "religionId", 
+          r.name AS "religionName",
+          c.parent_caste_id AS "parentCasteId",
+          pc.name AS "parentCasteName",
+          c.created_at AS "createdAt", 
+          c.updated_at AS "updatedAt" 
+        FROM castes c 
+        LEFT JOIN religions r ON c.religion_id = r.id
+        LEFT JOIN castes pc ON c.parent_caste_id = pc.id
+        WHERE c.name ILIKE $1
+      `;
+      if (religionId) {
+        params.push(religionId);
+        queryStr += ` AND c.religion_id = $${params.length}`;
+      }
+      queryStr += ` ORDER BY c.parent_caste_id IS NOT NULL ASC, c.name ASC`;
+      if (limit && limit > 0) {
+        params.push(limit);
+        queryStr += ` LIMIT $${params.length}`;
+      }
+      const res = await executeTenantQuery(queryStr, params, tenantDbName);
+      return res.rows;
+    }
+
     const cacheKey = `ranniti:tenant:${tenantDbName || 'master'}:castes:${religionId || 'all'}`;
     return await CacheService.getOrSet(cacheKey, 3600, async () => {
       let queryStr = `

@@ -24,6 +24,9 @@ import {
   FileBarChart2,
   Activity,
   Smartphone,
+  Tag,
+  ArrowRightLeft,
+  Sparkles,
 } from 'lucide-react';
 import { NavPill } from './NavPill';
 import { logout } from '@/redux/actions/auth';
@@ -63,6 +66,9 @@ export const reportSubItems = [
   { path: '/dashboard/reports/volunteer-outreach', label: 'Volunteer Outreach', icon: Activity },
   { path: '/dashboard/reports/voter-sync', label: 'Voter Sync', icon: Smartphone },
   { path: '/dashboard/reports/voting', label: 'Voting Report', icon: Vote },
+  { path: '/dashboard/reports/voter-tags', label: 'Voter Tags', icon: Tag },
+  { path: '/dashboard/reports/migrated-voters', label: 'Shifted Voters', icon: ArrowRightLeft },
+  { path: '/dashboard/reports/influencers', label: 'Influencers', icon: Sparkles },
   { path: '/dashboard/reports/surveys', label: 'Surveys & Feedback', icon: Award },
 ];
 

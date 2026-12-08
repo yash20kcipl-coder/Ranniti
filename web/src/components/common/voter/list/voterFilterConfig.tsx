@@ -12,6 +12,8 @@ import {
   AlertTriangle,
   Phone,
   Globe,
+  Tag,
+  ArrowRightLeft,
 } from 'lucide-react';
 import {
   GENDER_OPTIONS,
@@ -19,7 +21,10 @@ import {
   STATUS_OPTIONS,
   IS_DEAD_OPTIONS,
   VOTER_TYPE_OPTIONS,
+  VOTER_TAG_FILTER_OPTIONS,
+  VOTER_TAG_OPTIONS,
 } from '@/constants/dropdownOptions';
+import { BoothTeamIcon, VillageLeaderIcon, VoterTagIcon } from '../VoterTagIcons';
 import { formatPhoneNumber } from '@/utils/phoneUtils';
 import { SafeImage } from '@/components/common/SafeImage';
 import type { Column } from '@/components/common/DataTable';
@@ -112,7 +117,7 @@ export function buildVoterFilterFields(
     gender, ageGroup, religionId, casteId,
     status, isDead, voterType, partyId,
     familyInfluencerId, socialInfluencerId,
-    influencerRole, influencerStatus, isVolunteer,
+    influencerRole, influencerStatus, isVolunteer, tags,
   } = filterParams;
 
   // --- Location & Booth Category Fields ---
@@ -604,6 +609,18 @@ export function buildVoterFilterFields(
       ]
       : []),
     {
+      key: 'tags',
+      label: 'Voter Tags',
+      category: 'Influencer Network',
+      categoryIcon: <Tag className="w-4 h-4 text-emerald-500" />,
+      type: 'pills',
+      gridSpan: 2,
+      value: tags || '',
+      onChange: (val: string) => setFilter('tags', val),
+      options: VOTER_TAG_FILTER_OPTIONS,
+      isPrimary: false,
+    },
+    {
       key: 'influencerStatus',
       label: 'Network Connection Status',
       category: 'Influencer Network',
@@ -624,7 +641,7 @@ export function buildVoterFilterFields(
 
 export function buildVoterFilterPresets(state: VoterFilterState): FilterPreset[] {
   const { filterParams, setFilter } = state;
-  const { gender, influencerRole, isFamilyInfluencer, socialInfluencerScope, isVolunteer, isDead, ageGroup } = filterParams;
+  const { gender, influencerRole, isFamilyInfluencer, socialInfluencerScope, isVolunteer, isDead, ageGroup, tags } = filterParams;
 
   return [
     {
@@ -716,6 +733,22 @@ export function buildVoterFilterPresets(state: VoterFilterState): FilterPreset[]
       applyDraft: (draft) => ({ ...draft, isVolunteer: draft.isVolunteer === 'true' ? '' : 'true' }),
     },
     {
+      label: 'Booth Team',
+      icon: <BoothTeamIcon size={14} className="text-emerald-500" />,
+      active: tags === 'booth_team',
+      apply: () => setFilter('tags', tags === 'booth_team' ? '' : 'booth_team'),
+      isActiveDraft: (draft) => draft.tags === 'booth_team',
+      applyDraft: (draft) => ({ ...draft, tags: draft.tags === 'booth_team' ? '' : 'booth_team' }),
+    },
+    {
+      label: 'Village Leader',
+      icon: <VillageLeaderIcon size={14} className="text-sky-500" />,
+      active: tags === 'village_leader',
+      apply: () => setFilter('tags', tags === 'village_leader' ? '' : 'village_leader'),
+      isActiveDraft: (draft) => draft.tags === 'village_leader',
+      applyDraft: (draft) => ({ ...draft, tags: draft.tags === 'village_leader' ? '' : 'village_leader' }),
+    },
+    {
       label: 'AC-Wise Social',
       icon: <Globe className="w-3.5 h-3.5 text-indigo-500" />,
       active: socialInfluencerScope === 'ac',
@@ -756,7 +789,7 @@ export function buildVoterFilterPresets(state: VoterFilterState): FilterPreset[]
 }
 
 // ─── Custom Voter Role & Influencer SVG Icons ─────────────────────────────────
-const FamilyInfluencerIcon: React.FC<{ size?: number }> = ({ size = 12 }) => (
+export const FamilyInfluencerIcon: React.FC<{ size?: number }> = ({ size = 12 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
     <path d="M3 10.5L12 3l9 7.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
     <path d="M5.5 9.5V19a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5V9.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -764,21 +797,21 @@ const FamilyInfluencerIcon: React.FC<{ size?: number }> = ({ size = 12 }) => (
   </svg>
 );
 
-const SocialInfluencerIcon: React.FC<{ size?: number }> = ({ size = 12 }) => (
+export const SocialInfluencerIcon: React.FC<{ size?: number }> = ({ size = 12 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
     <path d="M18 8.5a4 4 0 0 1 0 7" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
     <path d="M4 10.5v3a1.5 1.5 0 0 0 1.5 1.5H8l6 3.5V5.5L8 9H5.5A1.5 1.5 0 0 0 4 10.5z" fill="currentColor" fillOpacity="0.25" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
   </svg>
 );
 
-const BothInfluencerIcon: React.FC<{ size?: number }> = ({ size = 12 }) => (
+export const BothInfluencerIcon: React.FC<{ size?: number }> = ({ size = 12 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
     <path d="M4 14l2-7 4 3.5L12 5l2 5.5L18 7l2 7H4z" fill="#7C3AED" fillOpacity="0.25" stroke="#7C3AED" strokeWidth="2" strokeLinejoin="round" />
     <path d="M5 17.5h14" stroke="#D97706" strokeWidth="2.2" strokeLinecap="round" />
   </svg>
 );
 
-const VolunteerShieldIcon: React.FC<{ size?: number }> = ({ size = 12 }) => (
+export const VolunteerShieldIcon: React.FC<{ size?: number }> = ({ size = 12 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
     <path d="M12 2.5l7 3v5.5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V5.5l7-3z" fill="currentColor" fillOpacity="0.2" stroke="currentColor" strokeWidth="2.1" strokeLinejoin="round" />
     <path d="M8.8 12.2l2.2 2.2 4.4-4.6" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" />
@@ -917,6 +950,33 @@ export function buildVoterTableColumns(): Column<any>[] {
       render: (row: any) => <EpicCell epicNo={row.epicNo} isDead={row.isDead} />,
     },
     {
+      key: 'booth',
+      sortable: true,
+      header: 'Booth / Serial',
+      render: (row: any) => {
+        const metadataItems = [
+          row.serialNo ? `Serial #${row.serialNo}` : null,
+          row.sectionNo ? `Sec: ${row.sectionNo}` : null,
+        ].filter(Boolean);
+
+        return (
+          <div className="flex flex-col text-[10px] space-y-0.5">
+            {/* Line 1: Booth Title */}
+            <div className="text-slate-900 text-[10.5px] dark:text-slate-100 font-semibold truncate max-w-[200px]" title={row.boothName}>
+              {row.boothName || (row.boothNumber ? `Booth #${row.boothNumber}` : 'Unassigned Booth')}
+            </div>
+
+            {/* Line 2: Serial · Sec (Clean Monospace Metadata) */}
+            {metadataItems.length > 0 && (
+              <div className="text-[9.5px] text-slate-600 dark:text-slate-300 font-mono font-medium">
+                {metadataItems.join(' · ')}
+              </div>
+            )}
+          </div>
+        );
+      },
+    },
+    {
       key: 'name',
       header: 'Voter Name',
       render: (row: any) => {
@@ -930,6 +990,7 @@ export function buildVoterTableColumns(): Column<any>[] {
         const isBothInf = isFamilyInf && isSocialInf;
         const isVol = Boolean(row.isVolunteer);
         const volMeta = isVol ? getVolunteerTypeMeta(row.volunteerRole, row.volunteerRoleName) : null;
+        const isShifted = String(row.status || '').toUpperCase() === 'SHIFTED' || Boolean(row.migratedTo);
 
         return (
           <div className="flex items-center gap-2.5">
@@ -988,6 +1049,33 @@ export function buildVoterTableColumns(): Column<any>[] {
                     <VolunteerShieldIcon size={12} />
                   </RoleIconWithTooltip>
                 )}
+                {Array.isArray(row.tags) && row.tags.map((tagVal: string) => {
+                  const label = VOTER_TAG_OPTIONS.find((o) => o.value === tagVal)?.label || tagVal;
+                  const isBoothTeam = tagVal === 'booth_team';
+                  return (
+                    <RoleIconWithTooltip
+                      key={tagVal}
+                      label={label}
+                      subText="Voter Tag"
+                      className={`inline-flex items-center justify-center w-5 h-5 rounded-md border shrink-0 ${
+                        isBoothTeam
+                          ? 'bg-emerald-100 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-800/60'
+                          : 'bg-sky-100 text-sky-700 border-sky-200/80 dark:bg-sky-950/70 dark:text-sky-300 dark:border-sky-800/60'
+                      }`}
+                    >
+                      <VoterTagIcon tag={tagVal} size={12} />
+                    </RoleIconWithTooltip>
+                  );
+                })}
+                {isShifted && (
+                  <RoleIconWithTooltip
+                    label="Shifted"
+                    subText={row.migratedTo ? `Shifted to: ${row.migratedTo}` : undefined}
+                    className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-amber-100 text-amber-700 border border-amber-200/80 dark:bg-amber-950/70 dark:text-amber-300 dark:border-amber-800/60 shrink-0"
+                  >
+                    <ArrowRightLeft size={12} />
+                  </RoleIconWithTooltip>
+                )}
               </div>
 
               {/* Line 2: Regional/Local Name below English Name */}
@@ -1043,33 +1131,6 @@ export function buildVoterTableColumns(): Column<any>[] {
             >
               {primaryText}
             </div>
-          </div>
-        );
-      },
-    },
-    {
-      key: 'booth',
-      sortable: true,
-      header: 'Booth / Serial',
-      render: (row: any) => {
-        const metadataItems = [
-          row.serialNo ? `Serial #${row.serialNo}` : null,
-          row.sectionNo ? `Sec: ${row.sectionNo}` : null,
-        ].filter(Boolean);
-
-        return (
-          <div className="flex flex-col text-[10px] space-y-0.5">
-            {/* Line 1: Booth Title */}
-            <div className="text-slate-900 text-[10.5px] dark:text-slate-100 font-semibold truncate max-w-[200px]" title={row.boothName}>
-              {row.boothName || (row.boothNumber ? `Booth #${row.boothNumber}` : 'Unassigned Booth')}
-            </div>
-
-            {/* Line 2: Serial · Sec (Clean Monospace Metadata) */}
-            {metadataItems.length > 0 && (
-              <div className="text-[9.5px] text-slate-600 dark:text-slate-300 font-mono font-medium">
-                {metadataItems.join(' · ')}
-              </div>
-            )}
           </div>
         );
       },

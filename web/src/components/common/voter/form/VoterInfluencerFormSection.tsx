@@ -2,7 +2,9 @@ import React from 'react';
 import SectionContainer from '../SectionContainer';
 import FormInput from '@/components/common/FormInput';
 import type { Option } from '@/components/common/FormInput';
-import { Users, Flag, Crown, Sparkles, UserPlus, Unlink, Globe } from 'lucide-react';
+import { Users, Flag, Crown, Sparkles, UserPlus, Unlink, Globe, Tag } from 'lucide-react';
+import { VOTER_TAG_OPTIONS } from '@/constants/dropdownOptions';
+import { VoterTagIcon } from '../VoterTagIcons';
 
 export interface VoterInfluencerFormSectionProps {
   formData: any;
@@ -585,6 +587,59 @@ export const VoterInfluencerFormSection: React.FC<VoterInfluencerFormSectionProp
                 )}
               </div>
             )}
+          </div>
+        </div>
+
+        {/* Voter Tags Card */}
+        <div className="bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800/80 rounded-xl p-4 md:p-5 shadow-xs space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                <Tag className="w-4 h-4" />
+              </div>
+              <div>
+                <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                  Voter Tags
+                </h4>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Assign campaign role tags to this voter (select one or more)
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2.5 pt-1">
+            {VOTER_TAG_OPTIONS.map((opt) => {
+              const selectedTags: string[] = Array.isArray(formData.tags) ? formData.tags : [];
+              const isSelected = selectedTags.includes(String(opt.value));
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => {
+                    setFormData((prev: any) => {
+                      const current: string[] = Array.isArray(prev.tags) ? prev.tags : [];
+                      const next = current.includes(String(opt.value))
+                        ? current.filter((t) => t !== String(opt.value))
+                        : [...current, String(opt.value)];
+                      return { ...prev, tags: next };
+                    });
+                  }}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all flex items-center gap-2 cursor-pointer ${
+                    isSelected
+                      ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-400 dark:border-emerald-500/50 text-emerald-800 dark:text-emerald-300 shadow-xs'
+                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-600'
+                  }`}
+                >
+                  <VoterTagIcon
+                    tag={String(opt.value)}
+                    size={14}
+                    className={isSelected ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'}
+                  />
+                  <span>{opt.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>

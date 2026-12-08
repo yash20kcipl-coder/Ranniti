@@ -1,5 +1,5 @@
 import React from 'react';
-import { CreditCard } from 'lucide-react';
+import { CreditCard, ArrowRightLeft } from 'lucide-react';
 import { SafeImage } from '@/components/common/SafeImage';
 
 export interface VoterProfileDetailCardProps {
@@ -52,6 +52,17 @@ export const VoterProfileDetailCard: React.FC<VoterProfileDetailCardProps> = ({
           <span className="text-slate-500 dark:text-slate-400 block mb-1">House Number</span>
           <span className="font-bold text-slate-900 dark:text-slate-100">{voter.houseNo || 'Not specified'}</span>
         </div>
+        {(String(voter.status || '').toUpperCase() === 'SHIFTED' || Boolean(voter.migratedTo)) && (
+          <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 col-span-2">
+            <span className="text-amber-700 dark:text-amber-300 flex items-center gap-1.5 font-semibold mb-1">
+              <ArrowRightLeft className="w-3.5 h-3.5" />
+              <span>Shifted To</span>
+            </span>
+            <span className="font-bold text-amber-900 dark:text-amber-100">
+              {voter.migratedTo || 'Destination not specified'}
+            </span>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -72,7 +72,7 @@ export default function masterreducers(state = initialState, action: any): Maste
         },
       };
     case SET_MASTER_DATA: {
-      const existingPag = state.pagination?.[action.category] || { page: 1, limit: 25, total: 0, totalPages: 1 };
+      const existingPag = state.pagination?.[action.category] || { page: 1, limit: 100, total: 0, totalPages: 1 };
       const fallbackTotal = Array.isArray(action.items) ? action.items.length : existingPag.total;
       const fallbackLimit = existingPag.limit || 25;
       const fallbackPages = Math.max(1, Math.ceil(fallbackTotal / fallbackLimit));

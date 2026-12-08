@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { attachFileUrls } from '../../utils/fileUrl';
 import { ApiResponse } from '../../utils/apiResponse';
+import { ApiError } from '../../utils/apiError';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { mobileVoterService } from '../../services/mobile/mobileVoter.service';
 
@@ -25,6 +26,7 @@ export class MobileVoterController {
       isFamilyInfluencer: query.isFamilyInfluencer !== undefined ? String(query.isFamilyInfluencer) === 'true' : undefined,
       socialInfluencerScope: (query.socialInfluencerScope as string) || (String(query.isSocialInfluencer) === 'true' ? 'any' : undefined),
       influencerRole: (query.influencerRole && query.influencerRole !== 'all') ? (query.influencerRole as string) : '',
+      tags: (query.tags && query.tags !== 'all') ? (query.tags as string) : '',
       isVolunteer: (query.isVolunteer !== undefined && query.isVolunteer !== '' && query.isVolunteer !== 'all') ? String(query.isVolunteer) : '',
       society: (query.society as string) || '',
       page: query.page ? parseInt(query.page as string, 10) : 1,
@@ -188,6 +190,74 @@ export class MobileVoterController {
     const response = ApiResponse.success(
       { updatedCount: count },
       message
+    );
+    res.status(response.statusCode).json(response.body);
+  });
+
+  createExternalInfluencer = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const user = req.mobileUser!;
+    const { name, mobileNo, boothId, socialInfluencerScope, profession, notes } = req.body;
+    const created = await mobileVoterService.createExternalInfluencer(user, {
+      name,
+      mobileNo,
+      boothId: boothId || null,
+      socialInfluencerScope: socialInfluencerScope || (boothId ? 'booth' : 'ac'),
+      profession: profession || null,
+      notes: notes || null,
+    });
+    const response = ApiResponse.success(created, 'External influencer created successfully', 201);
+    res.status(response.statusCode).json(response.body);
+  });
+
+  getExternalInfluencers = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const user = req.mobileUser!;
+    const boothIdsParam = req.query.boothIds as string | undefined;
+    const result = await mobileVoterService.getExternalInfluencers(user, {
+      search: req.query.search as string | undefined,
+      boothId: req.query.boothId as string | undefined,
+      boothIds: boothIdsParam ? boothIdsParam.split(',').map((s) => s.trim()).filter(Boolean) : undefined,
+      page: req.query.page ? Number(req.query.page) : 1,
+      limit: req.query.limit ? Number(req.query.limit) : 50,
+    });
+    const response = ApiResponse.success(
+      {
+        externalInfluencers: result.data,
+        pagination: {
+          total: result.total,
+          page: result.page,
+          limit: result.limit,
+          totalPages: result.totalPages,
+        },
+      },
+      'External influencers retrieved successfully'
+    );
+    res.status(response.statusCode).json(response.body);
+  });
+
+  deleteExternalInfluencer = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const user = req.mobileUser!;
+    const id = String(req.params.id);
+    const deleted = await mobileVoterService.deleteExternalInfluencer(user, id);
+    if (!deleted) {
+      throw ApiError.notFound('External influencer not found');
+    }
+    const response = ApiResponse.success({ id }, 'External influencer deleted successfully');
+    res.status(response.statusCode).json(response.body);
+  });
+
+  bulkAssignTags = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const user = req.mobileUser!;
+    const { voterIds = [], tags = [], mode = 'add' } = req.body;
+
+    const count = await mobileVoterService.bulkAssignTags(user, {
+      voterIds,
+      tags,
+      mode,
+    });
+
+    const response = ApiResponse.success(
+      { updatedCount: count },
+      `Tags updated for ${count} voter${count === 1 ? '' : 's'}`
     );
     res.status(response.statusCode).json(response.body);
   });

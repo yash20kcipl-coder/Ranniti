@@ -7,7 +7,25 @@ import { TenantPoolManager } from '../services/pool/tenantPoolManager';
 import { MasterAutoSyncService } from '../services/sync/masterAutoSync.service';
 import { syncBoothTotalVoters, syncTenantTotalVoters, invalidateTenantDashboardCache } from '../utils/boothCountSync';
 import { autoLinkVolunteersByEpic } from '../utils/volunteerVoterLink';
-import { Voter, VoterFilterParams, VoterStats, InfluencerOption, FamilyCandidateParams, SocialCandidateParams, SocietyGroupItem } from '../models/voter.model';
+import { Voter, VoterFilterParams, VoterStats, InfluencerOption, FamilyCandidateParams, SocialCandidateParams, SocietyGroupItem, VoterTag } from '../models/voter.model';
+
+const VALID_VOTER_TAGS: ReadonlySet<VoterTag> = new Set(['booth_team', 'village_leader']);
+
+function toVoterTags(val: any): VoterTag[] {
+  if (!val) return [];
+  const rawList = Array.isArray(val)
+    ? val
+    : typeof val === 'string'
+      ? val.split(',').map((s) => s.trim())
+      : [];
+  const unique = new Set<VoterTag>();
+  for (const item of rawList) {
+    if (typeof item === 'string' && VALID_VOTER_TAGS.has(item as VoterTag)) {
+      unique.add(item as VoterTag);
+    }
+  }
+  return Array.from(unique);
+}
 
 async function executeVoterQuery(sqlStr: string, queryValues: any[] = [], tenantDbName?: string | null) {
   if (tenantDbName && tenantDbName.trim()) {
@@ -260,7 +278,7 @@ export class VoterQueries {
     }
 
     if (params.socialInfluencerId) {
-      conditions.push(`v.social_influencer_id = $${paramIndex}`);
+      conditions.push(`(v.social_influencer_id = $${paramIndex} OR v.external_social_influencer_id = $${paramIndex})`);
       values.push(params.socialInfluencerId);
       paramIndex++;
     }
@@ -293,9 +311,18 @@ export class VoterQueries {
     }
 
     if (params.influencerStatus === 'assigned') {
-      conditions.push(`(v.family_influencer_id IS NOT NULL OR v.social_influencer_id IS NOT NULL)`);
+      conditions.push(`(v.family_influencer_id IS NOT NULL OR v.social_influencer_id IS NOT NULL OR v.external_social_influencer_id IS NOT NULL)`);
     } else if (params.influencerStatus === 'unassigned') {
-      conditions.push(`(v.family_influencer_id IS NULL AND v.social_influencer_id IS NULL)`);
+      conditions.push(`(v.family_influencer_id IS NULL AND v.social_influencer_id IS NULL AND v.external_social_influencer_id IS NULL)`);
+    }
+
+    if (params.tags && String(params.tags).trim() !== '' && String(params.tags).trim() !== 'all') {
+      const parsedTags = toVoterTags(params.tags);
+      if (parsedTags.length > 0) {
+        conditions.push(`v.tags && $${paramIndex}::text[]`);
+        values.push(parsedTags);
+        paramIndex++;
+      }
     }
 
     if (params.society && params.society.trim()) {
@@ -417,15 +444,19 @@ export class VoterQueries {
         fi.epic_no AS "familyInfluencerEpic",
         COALESCE(fic.cnt, 0) AS "familyInfluencedCount",
         (COALESCE(v.is_family_influencer, FALSE) OR COALESCE(fic.cnt, 0) > 0) AS "isFamilyInfluencer",
-        v.social_influencer_id AS "socialInfluencerId",
-        CONCAT_WS(' ', NULLIF(si.eng_first_name, ''), NULLIF(si.eng_middle_name, ''), NULLIF(si.eng_surname, '')) AS "socialInfluencerName",
-        si.epic_no AS "socialInfluencerEpic",
+        COALESCE(v.social_influencer_id, v.external_social_influencer_id) AS "socialInfluencerId",
+        COALESCE(NULLIF(CONCAT_WS(' ', NULLIF(si.eng_first_name, ''), NULLIF(si.eng_middle_name, ''), NULLIF(si.eng_surname, '')), ''), esi.name) AS "socialInfluencerName",
+        COALESCE(si.epic_no, CASE WHEN esi.id IS NOT NULL THEN 'EXTERNAL' ELSE NULL END) AS "socialInfluencerEpic",
+        (v.external_social_influencer_id IS NOT NULL) AS "isExternalSocialInfluencer",
+        esi.mobile_no AS "externalSocialInfluencerMobile",
         COALESCE(sic.cnt, 0) AS "socialInfluencedCount",
         COALESCE(v.social_influencer_scope, CASE WHEN COALESCE(sic.cnt, 0) > 0 THEN 'booth' ELSE NULL END) AS "socialInfluencerScope",
 
         ${volunteerSelect}
         ${uscSelect}
         v.family_id AS "familyId",
+        COALESCE(v.tags, '{}') AS "tags",
+        v.migrated_to AS "migratedTo",
 
         v.created_at AS "createdAt",
         v.updated_at AS "updatedAt"
@@ -443,6 +474,7 @@ export class VoterQueries {
       LEFT JOIN parties p ON v.party_id = p.id
       LEFT JOIN voters fi ON v.family_influencer_id = fi.id
       LEFT JOIN voters si ON v.social_influencer_id = si.id
+      LEFT JOIN external_influencers esi ON v.external_social_influencer_id = esi.id
 
       LEFT JOIN LATERAL (
         SELECT COUNT(*)::int AS cnt FROM voters fv WHERE fv.family_influencer_id = v.id
@@ -539,13 +571,17 @@ export class VoterQueries {
         fi.epic_no AS "familyInfluencerEpic",
         COALESCE(fic.cnt, 0) AS "familyInfluencedCount",
         (COALESCE(v.is_family_influencer, FALSE) OR COALESCE(fic.cnt, 0) > 0) AS "isFamilyInfluencer",
-        v.social_influencer_id AS "socialInfluencerId",
-        COALESCE(NULLIF(CONCAT_WS(' ', NULLIF(si.eng_first_name, ''), NULLIF(si.eng_middle_name, ''), NULLIF(si.eng_surname, '')), ''), CONCAT_WS(' ', NULLIF(si.first_name, ''), NULLIF(si.middle_name, ''), NULLIF(si.surname, ''))) AS "socialInfluencerName",
-        si.epic_no AS "socialInfluencerEpic",
+        COALESCE(v.social_influencer_id, v.external_social_influencer_id) AS "socialInfluencerId",
+        COALESCE(NULLIF(CONCAT_WS(' ', NULLIF(si.eng_first_name, ''), NULLIF(si.eng_middle_name, ''), NULLIF(si.eng_surname, '')), ''), NULLIF(CONCAT_WS(' ', NULLIF(si.first_name, ''), NULLIF(si.middle_name, ''), NULLIF(si.surname, '')), ''), esi.name) AS "socialInfluencerName",
+        COALESCE(si.epic_no, CASE WHEN esi.id IS NOT NULL THEN 'EXTERNAL' ELSE NULL END) AS "socialInfluencerEpic",
+        (v.external_social_influencer_id IS NOT NULL) AS "isExternalSocialInfluencer",
+        esi.mobile_no AS "externalSocialInfluencerMobile",
         COALESCE(sic.cnt, 0) AS "socialInfluencedCount",
         COALESCE(v.social_influencer_scope, CASE WHEN COALESCE(sic.cnt, 0) > 0 THEN 'booth' ELSE NULL END) AS "socialInfluencerScope",
 
         v.family_id AS "familyId",
+        COALESCE(v.tags, '{}') AS "tags",
+        v.migrated_to AS "migratedTo",
 
         v.created_at AS "createdAt",
         v.updated_at AS "updatedAt"
@@ -560,6 +596,7 @@ export class VoterQueries {
       LEFT JOIN parties p ON v.party_id = p.id
       LEFT JOIN voters fi ON v.family_influencer_id = fi.id
       LEFT JOIN voters si ON v.social_influencer_id = si.id
+      LEFT JOIN external_influencers esi ON v.external_social_influencer_id = esi.id
 
       LEFT JOIN LATERAL (
         SELECT COUNT(*)::int AS cnt FROM voters fv WHERE fv.family_influencer_id = v.id
@@ -583,14 +620,14 @@ export class VoterQueries {
         profession_type, profession, religion_id, caste_id, subcaste_name,
         status, is_dead, blood_group, avatar, taluka, village, full_address, voter_address,
         party_id, family_influencer_id, social_influencer_id,
-        is_family_influencer, social_influencer_scope, family_id
+        is_family_influencer, social_influencer_scope, family_id, tags, migrated_to
       ) VALUES (
         $1, $2, $3, $4, $5, $6, $7, $8, $9,
         $10, $11, $12, $13, $14, $15, $16, $17,
         $18, $19, $20, $21, $22, $23, $24,
         $25, $26, $27, $28, $29,
         $30, $31, $32, $33, $34, $35, $36, $37,
-        $38, $39, $40, $41, $42, $43
+        $38, $39, $40, $41, $42, $43, $44, $45
       )
       RETURNING 
         id, epic_no AS "epicNo", serial_no AS "serialNo", section_no AS "sectionNo", house_no AS "houseNo",
@@ -599,7 +636,7 @@ export class VoterQueries {
         aadhaar_no AS "aadhaarNo", pan_no AS "panNo", profession_type AS "professionType", profession,
         NULL::text AS "voterType", status, is_dead AS "isDead", blood_group AS "bloodGroup", avatar,
         is_family_influencer AS "isFamilyInfluencer", social_influencer_scope AS "socialInfluencerScope",
-        family_id AS "familyId",
+        family_id AS "familyId", COALESCE(tags, '{}') AS "tags", migrated_to AS "migratedTo",
         created_at AS "createdAt", updated_at AS "updatedAt"`,
       [
         toNullableUpper(data.epicNo),
@@ -645,6 +682,8 @@ export class VoterQueries {
         toNullableBool(data.isFamilyInfluencer) || false,
         toSocialScope(data.socialInfluencerScope),
         toNullableString(data.familyId),
+        toVoterTags(data.tags),
+        toNullableFormatted(data.migratedTo, formatAddressCase),
       ],
       tenantDbName
     );
@@ -708,14 +747,14 @@ export class VoterQueries {
         profession_type, profession, religion_id, caste_id, subcaste_name,
         status, is_dead, blood_group, avatar, taluka, village, full_address, voter_address,
         party_id, family_influencer_id, social_influencer_id,
-        is_family_influencer, social_influencer_scope, family_id
+        is_family_influencer, social_influencer_scope, family_id, tags, migrated_to
       ) VALUES (
         $1, $2, $3, $4, $5, $6, $7, $8, $9,
         $10, $11, $12, $13, $14, $15, $16, $17,
         $18, $19, $20, $21, $22, $23, $24,
         $25, $26, $27, $28, $29,
         $30, $31, $32, $33, $34, $35, $36, $37,
-        $38, $39, $40, $41, $42, $43
+        $38, $39, $40, $41, $42, $43, $44, $45
       )
       ON CONFLICT (epic_no) DO UPDATE SET
         state_id = EXCLUDED.state_id,
@@ -757,6 +796,8 @@ export class VoterQueries {
         is_family_influencer = EXCLUDED.is_family_influencer,
         social_influencer_scope = EXCLUDED.social_influencer_scope,
         family_id = COALESCE(EXCLUDED.family_id, voters.family_id),
+        tags = COALESCE(EXCLUDED.tags, voters.tags),
+        migrated_to = COALESCE(EXCLUDED.migrated_to, voters.migrated_to),
         updated_at = NOW()
       RETURNING 
         id, epic_no AS "epicNo", serial_no AS "serialNo", section_no AS "sectionNo", house_no AS "houseNo",
@@ -765,7 +806,7 @@ export class VoterQueries {
         aadhaar_no AS "aadhaarNo", pan_no AS "panNo", profession_type AS "professionType", profession,
         NULL::text AS "voterType", status, is_dead AS "isDead", blood_group AS "bloodGroup", avatar,
         is_family_influencer AS "isFamilyInfluencer", social_influencer_scope AS "socialInfluencerScope",
-        family_id AS "familyId",
+        family_id AS "familyId", COALESCE(tags, '{}') AS "tags", migrated_to AS "migratedTo",
         created_at AS "createdAt", updated_at AS "updatedAt"`,
       [
         toNullableUpper(data.epicNo),
@@ -811,6 +852,8 @@ export class VoterQueries {
         toNullableBool(data.isFamilyInfluencer) || false,
         toSocialScope(data.socialInfluencerScope),
         toNullableString(data.familyId),
+        toVoterTags(data.tags),
+        toNullableFormatted(data.migratedTo, formatAddressCase),
       ],
       tenantDbName
     );
@@ -861,7 +904,7 @@ export class VoterQueries {
     let pIndex = 1;
 
     for (const data of slice) {
-      const tuplePlaceholders = Array.from({ length: 43 }, (_, idx) => `$${pIndex + idx}`).join(', ');
+      const tuplePlaceholders = Array.from({ length: 45 }, (_, idx) => `$${pIndex + idx}`).join(', ');
       valueTuples.push(`(${tuplePlaceholders})`);
 
       valuesParams.push(
@@ -907,10 +950,12 @@ export class VoterQueries {
         toNullableUuid(data.socialInfluencerId),
         toNullableBool(data.isFamilyInfluencer) || false,
         toSocialScope(data.socialInfluencerScope),
-        toNullableString(data.familyId)
+        toNullableString(data.familyId),
+        toVoterTags(data.tags),
+        toNullableFormatted(data.migratedTo, formatAddressCase)
       );
 
-      pIndex += 43;
+      pIndex += 45;
     }
 
     const sql = `
@@ -921,7 +966,7 @@ export class VoterQueries {
         profession_type, profession, religion_id, caste_id, subcaste_name,
         status, is_dead, blood_group, avatar, taluka, village, full_address, voter_address,
         party_id, family_influencer_id, social_influencer_id,
-        is_family_influencer, social_influencer_scope, family_id
+        is_family_influencer, social_influencer_scope, family_id, tags, migrated_to
       ) VALUES 
       ${valueTuples.join(',\n')}
       ON CONFLICT (epic_no) DO UPDATE SET
@@ -964,6 +1009,8 @@ export class VoterQueries {
         is_family_influencer = EXCLUDED.is_family_influencer,
         social_influencer_scope = EXCLUDED.social_influencer_scope,
         family_id = COALESCE(EXCLUDED.family_id, voters.family_id),
+        tags = COALESCE(EXCLUDED.tags, voters.tags),
+        migrated_to = COALESCE(EXCLUDED.migrated_to, voters.migrated_to),
         updated_at = NOW()
       RETURNING id
     `;
@@ -1131,6 +1178,11 @@ export class VoterQueries {
     if (data.casteId !== undefined) addField('caste_id', toNullableUuid(data.casteId));
     if (data.subcasteName !== undefined) addField('subcaste_name', toNullableFormatted(data.subcasteName, formatTitleCase));
     if (data.status !== undefined) addField('status', normalizeVoterStatus(data.status));
+    if (data.migratedTo !== undefined) {
+      addField('migrated_to', toNullableFormatted(data.migratedTo, formatAddressCase));
+    } else if (data.status !== undefined && normalizeVoterStatus(data.status) !== 'Shifted') {
+      addField('migrated_to', null);
+    }
     if (data.isDead !== undefined) addField('is_dead', toNullableBool(data.isDead));
     if (data.bloodGroup !== undefined) addField('blood_group', toNullableUpper(data.bloodGroup));
     if (data.avatar !== undefined) addField('avatar', toNullableString(data.avatar));
@@ -1161,6 +1213,9 @@ export class VoterQueries {
     if (data.socialInfluencerId !== undefined) addField('social_influencer_id', toNullableUuid(data.socialInfluencerId));
     if (data.socialInfluencerScope !== undefined) {
       addField('social_influencer_scope', toSocialScope(data.socialInfluencerScope));
+    }
+    if (data.tags !== undefined) {
+      addField('tags', toVoterTags(data.tags));
     }
 
     if (fields.length > 0) {
@@ -1239,7 +1294,7 @@ export class VoterQueries {
     if (search && search.trim()) {
       const searchPattern = `%${search.trim()}%`;
       conditions.push(
-        `(v.epic_no ILIKE $${paramIndex} OR v.eng_first_name ILIKE $${paramIndex} OR v.eng_middle_name ILIKE $${paramIndex} OR v.eng_surname ILIKE $${paramIndex} OR v.first_name ILIKE $${paramIndex} OR v.middle_name ILIKE $${paramIndex} OR v.surname ILIKE $${paramIndex} OR v.house_no ILIKE $${paramIndex})`
+        `(v.epic_no ILIKE $${paramIndex} OR v.mobile_no ILIKE $${paramIndex} OR v.eng_first_name ILIKE $${paramIndex} OR v.eng_middle_name ILIKE $${paramIndex} OR v.eng_surname ILIKE $${paramIndex} OR v.first_name ILIKE $${paramIndex} OR v.middle_name ILIKE $${paramIndex} OR v.surname ILIKE $${paramIndex} OR v.house_no ILIKE $${paramIndex})`
       );
       values.push(searchPattern);
       paramIndex++;
@@ -1260,14 +1315,79 @@ export class VoterQueries {
         v.surname AS "surname",
         v.eng_surname AS "engSurname",
         v.house_no AS "houseNo",
+        v.booth_id AS "boothId",
         b.name AS "boothName",
-        v.social_influencer_scope AS "socialInfluencerScope"
+        b.booth_number AS "boothNumber",
+        v.mobile_no AS "mobileNo",
+        v.social_influencer_scope AS "socialInfluencerScope",
+        v.profession,
+        FALSE AS "isExternal"
       FROM voters v
       LEFT JOIN booths b ON v.booth_id = b.id
       ${whereClause}
       ORDER BY b.booth_number ASC NULLS LAST, v.serial_no ASC NULLS LAST, v.eng_first_name ASC, v.id ASC
       LIMIT 50
     `;
+
+    // Also include matching external (out-of-AC) social influencers when type is not strictly 'family'
+    if (type !== 'family') {
+      const extConditions: string[] = [];
+      const extValues: any[] = [];
+      let extParamIdx = 1;
+
+      if (excludeId) {
+        extConditions.push(`ei.id != $${extParamIdx}`);
+        extValues.push(excludeId);
+        extParamIdx++;
+      }
+
+      if (boothId) {
+        extConditions.push(`(ei.booth_id = $${extParamIdx} OR ei.social_influencer_scope = 'ac')`);
+        extValues.push(boothId);
+        extParamIdx++;
+      }
+
+      if (search && search.trim()) {
+        const searchPattern = `%${search.trim()}%`;
+        extConditions.push(`(ei.name ILIKE $${extParamIdx} OR ei.mobile_no ILIKE $${extParamIdx} OR ei.profession ILIKE $${extParamIdx})`);
+        extValues.push(searchPattern);
+        extParamIdx++;
+      }
+
+      const extWhere = extConditions.length > 0 ? `WHERE ${extConditions.join(' AND ')}` : '';
+      const extSql = `
+        SELECT
+          ei.id,
+          'EXTERNAL' AS "epicNo",
+          ei.name,
+          ei.name AS "engName",
+          ei.name AS "firstName",
+          ei.name AS "engFirstName",
+          NULL::text AS "middleName",
+          NULL::text AS "engMiddleName",
+          NULL::text AS "surname",
+          NULL::text AS "engSurname",
+          NULL::text AS "houseNo",
+          ei.booth_id AS "boothId",
+          b.name AS "boothName",
+          b.booth_number AS "boothNumber",
+          ei.mobile_no AS "mobileNo",
+          ei.social_influencer_scope AS "socialInfluencerScope",
+          ei.profession,
+          TRUE AS "isExternal"
+        FROM external_influencers ei
+        LEFT JOIN booths b ON ei.booth_id = b.id
+        ${extWhere}
+        ORDER BY ei.created_at DESC, ei.name ASC
+        LIMIT 50
+      `;
+
+      const [res, extRes] = await Promise.all([
+        executeVoterQuery(sql, values, tenantDbName),
+        executeVoterQuery(extSql, extValues, tenantDbName),
+      ]);
+      return [...extRes.rows, ...res.rows].slice(0, 50);
+    }
 
     const res = await executeVoterQuery(sql, values, tenantDbName);
     return res.rows;
@@ -1308,6 +1428,17 @@ export class VoterQueries {
 
     if (influencerType === 'social') {
       let updatedCount = 0;
+      let isExternalInfluencer = false;
+
+      if (influencerId) {
+        const extCheck = await executeVoterQuery(
+          `SELECT id FROM external_influencers WHERE id = $1 LIMIT 1`,
+          [influencerId],
+          tenantDbName
+        );
+        isExternalInfluencer = extCheck.rows.length > 0;
+      }
+
       if (safeVoterIds.length > 0) {
         if (!influencerId) {
           // Capture affected social influencers before unlinking
@@ -1322,14 +1453,14 @@ export class VoterQueries {
 
           const res = await executeVoterQuery(
             `UPDATE voters 
-             SET social_influencer_id = NULL, updated_at = NOW() 
+             SET social_influencer_id = NULL, external_social_influencer_id = NULL, updated_at = NOW() 
              WHERE id = ANY($1::uuid[])`,
             [safeVoterIds],
             tenantDbName
           );
           updatedCount = res.rowCount || 0;
 
-          // Auto-remove social_influencer_scope for any affected influencer whose assigned voters dropped to 0
+          // Auto-remove social_influencer_scope for any affected voter influencer whose assigned voters dropped to 0
           if (affectedInfluencerIds.length > 0) {
             await executeVoterQuery(
               `UPDATE voters v
@@ -1342,10 +1473,19 @@ export class VoterQueries {
               tenantDbName
             );
           }
+        } else if (isExternalInfluencer) {
+          const res = await executeVoterQuery(
+            `UPDATE voters 
+             SET external_social_influencer_id = $1, social_influencer_id = NULL, updated_at = NOW() 
+             WHERE id = ANY($2::uuid[])`,
+            [influencerId, safeVoterIds],
+            tenantDbName
+          );
+          updatedCount = res.rowCount || 0;
         } else {
           const res = await executeVoterQuery(
             `UPDATE voters 
-             SET social_influencer_id = $1, updated_at = NOW() 
+             SET social_influencer_id = $1, external_social_influencer_id = NULL, updated_at = NOW() 
              WHERE id = ANY($2::uuid[])`,
             [influencerId, safeVoterIds],
             tenantDbName
@@ -1355,7 +1495,16 @@ export class VoterQueries {
       }
 
       if (influencerId) {
-        if (socialInfluencerScope !== undefined) {
+        if (isExternalInfluencer) {
+          if (socialInfluencerScope !== undefined) {
+            const scopeVal = toSocialScope(socialInfluencerScope) || 'booth';
+            await executeVoterQuery(
+              `UPDATE external_influencers SET social_influencer_scope = $2, updated_at = NOW() WHERE id = $1`,
+              [influencerId, scopeVal],
+              tenantDbName
+            );
+          }
+        } else if (socialInfluencerScope !== undefined) {
           const scopeVal = toSocialScope(socialInfluencerScope);
           await executeVoterQuery(
             `UPDATE voters SET social_influencer_scope = $2, updated_at = NOW() WHERE id = $1`,
@@ -1371,7 +1520,7 @@ export class VoterQueries {
         }
       }
       if (!tenantDbName || !tenantDbName.trim()) {
-        this.enqueueMasterSyncForVoterIds(safeVoterIds, influencerId);
+        this.enqueueMasterSyncForVoterIds(safeVoterIds, isExternalInfluencer ? null : influencerId);
       }
       return updatedCount;
     }
@@ -1495,6 +1644,80 @@ export class VoterQueries {
         await pool.end();
       }
     }
+  }
+
+  static async bulkAssignTags(options: {
+    voterIds: string[];
+    tags: VoterTag[];
+    mode?: 'add' | 'remove' | 'replace';
+    tenantDbName?: string | null;
+  }): Promise<number> {
+    const safeVoterIds = Array.from(new Set(options.voterIds.filter(Boolean)));
+    if (safeVoterIds.length === 0) return 0;
+
+    const cleanTags = toVoterTags(options.tags);
+    const mode = options.mode || 'add';
+    const tenantDbName = options.tenantDbName;
+
+    let setClause = `tags = $2::text[]`;
+    if (mode === 'add') {
+      setClause = `tags = ARRAY(SELECT DISTINCT unnest(COALESCE(tags, '{}'::text[]) || $2::text[]))`;
+    } else if (mode === 'remove') {
+      setClause = `tags = ARRAY(SELECT t FROM unnest(COALESCE(tags, '{}'::text[])) AS t WHERE NOT (t = ANY($2::text[])))`;
+    }
+
+    const res = await executeVoterQuery(
+      `UPDATE voters
+       SET ${setClause}, updated_at = NOW()
+       WHERE id = ANY($1::uuid[])
+       RETURNING id, epic_no AS "epicNo", tags, updated_at AS "updatedAt"`,
+      [safeVoterIds, cleanTags],
+      tenantDbName
+    );
+
+    const updatedCount = res.rowCount || res.rows.length;
+
+    if (updatedCount > 0) {
+      if (tenantDbName && tenantDbName.trim()) {
+        invalidateTenantDashboardCache(tenantDbName).catch(() => {});
+
+        // Non-blocking single-query batch sync of updated tags to Master DB
+        const syncPayload = res.rows
+          .filter((r: any) => r.epicNo)
+          .map((r: any) => ({
+            epic_no: r.epicNo,
+            tags: Array.isArray(r.tags) ? r.tags : [],
+            updated_at: r.updatedAt || new Date().toISOString(),
+          }));
+
+        if (syncPayload.length > 0) {
+          query(
+            `UPDATE voters AS m
+             SET tags = COALESCE((
+                   SELECT ARRAY_AGG(elem)
+                   FROM jsonb_array_elements_text(u.tags_json) AS elem
+                 ), '{}'::text[]),
+                 updated_at = u.updated_at::timestamptz
+             FROM (
+               SELECT
+                 item->>'epic_no' AS epic_no,
+                 item->'tags' AS tags_json,
+                 item->>'updated_at' AS updated_at
+               FROM jsonb_array_elements($1::jsonb) AS item
+             ) AS u
+             WHERE m.epic_no = u.epic_no
+               AND (m.updated_at IS NULL OR u.updated_at::timestamptz >= m.updated_at)`,
+            [JSON.stringify(syncPayload)]
+          ).catch((err) => {
+            logger.error('[VoterQueries] Background Master tag sync error:', err);
+          });
+        }
+      } else {
+        this.enqueueMasterSyncForVoterIds(safeVoterIds, null);
+      }
+    }
+
+    return updatedCount;
   }
 
   static async deleteVoter(id: string, tenantDbName?: string | null): Promise<boolean> {
@@ -1632,7 +1855,7 @@ export class VoterQueries {
     }
 
     if (params.socialInfluencerId) {
-      conditions.push(`social_influencer_id = $${paramIndex}`);
+      conditions.push(`(social_influencer_id = $${paramIndex} OR external_social_influencer_id = $${paramIndex})`);
       values.push(params.socialInfluencerId);
       paramIndex++;
     }
@@ -1663,9 +1886,9 @@ export class VoterQueries {
     }
 
     if (params.influencerStatus === 'assigned') {
-      conditions.push(`(family_influencer_id IS NOT NULL OR social_influencer_id IS NOT NULL)`);
+      conditions.push(`(family_influencer_id IS NOT NULL OR social_influencer_id IS NOT NULL OR external_social_influencer_id IS NOT NULL)`);
     } else if (params.influencerStatus === 'unassigned') {
-      conditions.push(`(family_influencer_id IS NULL AND social_influencer_id IS NULL)`);
+      conditions.push(`(family_influencer_id IS NULL AND social_influencer_id IS NULL AND external_social_influencer_id IS NULL)`);
     }
 
 
@@ -1863,7 +2086,36 @@ export class VoterQueries {
       WHERE v.id = $1
     `;
     const infRes = await executeVoterQuery(influencerSql, [params.influencerId], params.tenantDbName);
-    const influencer = infRes.rows[0] || null;
+    let influencer = infRes.rows[0] || null;
+
+    if (!influencer) {
+      const extInfSql = `
+        SELECT
+          ei.id,
+          'EXTERNAL' AS "epicNo",
+          ei.name AS "engName",
+          ei.name AS "name",
+          b.ac_id AS "acId",
+          ac.name AS "acName",
+          ei.booth_id AS "boothId",
+          b.name AS "boothName",
+          b.booth_number AS "boothNumber",
+          NULL::int AS "sectionNo",
+          NULL::text AS "houseNo",
+          NULL::text AS avatar,
+          ei.mobile_no AS "mobileNo",
+          ei.profession,
+          ei.social_influencer_scope AS "socialInfluencerScope",
+          TRUE AS "isExternal",
+          (SELECT COUNT(*)::int FROM voters sv WHERE sv.external_social_influencer_id = ei.id) AS "socialInfluencedCount"
+        FROM external_influencers ei
+        LEFT JOIN booths b ON ei.booth_id = b.id
+        LEFT JOIN assembly_constituencies ac ON b.ac_id = ac.id
+        WHERE ei.id = $1
+      `;
+      const extInfRes = await executeVoterQuery(extInfSql, [params.influencerId], params.tenantDbName);
+      influencer = extInfRes.rows[0] || null;
+    }
 
     const influencerHouseNo = influencer?.houseNo ? String(influencer.houseNo).trim() : null;
     const influencerSurname = influencer?.surname ? String(influencer.surname).trim() : null;
@@ -2040,7 +2292,36 @@ export class VoterQueries {
       WHERE v.id = $1
     `;
     const infRes = await executeVoterQuery(influencerSql, [params.influencerId], params.tenantDbName);
-    const influencer = infRes.rows[0] || null;
+    let influencer = infRes.rows[0] || null;
+
+    if (!influencer) {
+      const extInfSql = `
+        SELECT
+          ei.id,
+          'EXTERNAL' AS "epicNo",
+          ei.name AS "engName",
+          ei.name AS "name",
+          b.ac_id AS "acId",
+          ac.name AS "acName",
+          ei.booth_id AS "boothId",
+          b.name AS "boothName",
+          b.booth_number AS "boothNumber",
+          NULL::int AS "sectionNo",
+          NULL::text AS "houseNo",
+          NULL::text AS avatar,
+          ei.mobile_no AS "mobileNo",
+          ei.profession,
+          ei.social_influencer_scope AS "socialInfluencerScope",
+          TRUE AS "isExternal",
+          (SELECT COUNT(*)::int FROM voters sv WHERE sv.external_social_influencer_id = ei.id) AS "socialInfluencedCount"
+        FROM external_influencers ei
+        LEFT JOIN booths b ON ei.booth_id = b.id
+        LEFT JOIN assembly_constituencies ac ON b.ac_id = ac.id
+        WHERE ei.id = $1
+      `;
+      const extInfRes = await executeVoterQuery(extInfSql, [params.influencerId], params.tenantDbName);
+      influencer = extInfRes.rows[0] || null;
+    }
 
     const activeBoothId = params.boothId || influencer?.boothId || null;
     const activeAcId = influencer?.acId || null;
@@ -2081,7 +2362,7 @@ export class VoterQueries {
     }
 
     if (params.unassignedOnly === true || params.unassignedOnly === 'true') {
-      conditions.push(`v.social_influencer_id IS NULL`);
+      conditions.push(`(v.social_influencer_id IS NULL AND v.external_social_influencer_id IS NULL)`);
     }
 
     if (params.gender && params.gender.trim()) {
@@ -2135,14 +2416,15 @@ export class VoterQueries {
         v.booth_id AS "boothId",
         b.name AS "boothName",
         b.booth_number AS "boothNumber",
-        v.social_influencer_id AS "socialInfluencerId",
-        CONCAT_WS(' ', NULLIF(si.eng_first_name, ''), NULLIF(si.eng_middle_name, ''), NULLIF(si.eng_surname, '')) AS "socialInfluencerName",
-        (v.social_influencer_id IS NOT NULL) AS "isAlreadyLinked",
+        COALESCE(v.social_influencer_id, v.external_social_influencer_id) AS "socialInfluencerId",
+        COALESCE(NULLIF(CONCAT_WS(' ', NULLIF(si.eng_first_name, ''), NULLIF(si.eng_middle_name, ''), NULLIF(si.eng_surname, '')), ''), esi.name) AS "socialInfluencerName",
+        (v.social_influencer_id IS NOT NULL OR v.external_social_influencer_id IS NOT NULL) AS "isAlreadyLinked",
         ${(influencerSectionNo !== undefined && influencerSectionNo !== null && !isNaN(Number(influencerSectionNo))) ? `(v.section_no = ${Number(influencerSectionNo)})` : 'FALSE'} AS "isSameSection"
       FROM voters v
       LEFT JOIN booths b ON v.booth_id = b.id
       LEFT JOIN castes c ON v.caste_id = c.id
       LEFT JOIN voters si ON v.social_influencer_id = si.id
+      LEFT JOIN external_influencers esi ON v.external_social_influencer_id = esi.id
       ${whereClause}
       ORDER BY 
         ${sameBoothOrder}
@@ -2324,6 +2606,149 @@ export class VoterQueries {
     `;
     const res = await executeVoterQuery(sql, [boothId], tenantDbName);
     return res.rows;
+  }
+
+  static async createExternalInfluencer(
+    data: {
+      name: string;
+      mobileNo: string;
+      boothId?: string | null;
+      socialInfluencerScope?: 'booth' | 'ac';
+      profession?: string | null;
+      notes?: string | null;
+      createdBy?: string | null;
+    },
+    tenantDbName?: string | null
+  ) {
+    const scope = data.socialInfluencerScope || (data.boothId ? 'booth' : 'ac');
+    const sql = `
+      INSERT INTO external_influencers (name, mobile_no, booth_id, social_influencer_scope, profession, notes, created_by)
+      VALUES ($1, $2, $3, $4, $5, $6, $7)
+      RETURNING id
+    `;
+    const res = await executeVoterQuery(
+      sql,
+      [
+        data.name.trim(),
+        data.mobileNo.trim(),
+        data.boothId || null,
+        scope,
+        data.profession?.trim() || null,
+        data.notes?.trim() || null,
+        data.createdBy || null,
+      ],
+      tenantDbName
+    );
+    const createdId = res.rows[0]?.id;
+    const fetchSql = `
+      SELECT
+        ei.id,
+        ei.name,
+        ei.mobile_no AS "mobileNo",
+        ei.booth_id AS "boothId",
+        b.name AS "boothName",
+        b.booth_number AS "boothNumber",
+        ei.social_influencer_scope AS "socialInfluencerScope",
+        ei.profession,
+        ei.notes,
+        ei.created_by AS "createdBy",
+        0::int AS "influencedVotersCount",
+        TRUE AS "isExternal",
+        ei.created_at AS "createdAt",
+        ei.updated_at AS "updatedAt"
+      FROM external_influencers ei
+      LEFT JOIN booths b ON ei.booth_id = b.id
+      WHERE ei.id = $1
+    `;
+    const fetched = await executeVoterQuery(fetchSql, [createdId], tenantDbName);
+    return fetched.rows[0];
+  }
+
+  static async getExternalInfluencers(
+    params: {
+      search?: string;
+      boothId?: string;
+      boothIds?: string[];
+      page?: number;
+      limit?: number;
+    },
+    tenantDbName?: string | null
+  ) {
+    const page = Math.max(1, Number(params.page) || 1);
+    const limit = Math.max(1, Math.min(100, Number(params.limit) || 50));
+    const offset = (page - 1) * limit;
+
+    const conditions: string[] = [];
+    const values: any[] = [];
+    let paramIndex = 1;
+
+    if (params.boothId) {
+      conditions.push(`(ei.booth_id = $${paramIndex} OR ei.social_influencer_scope = 'ac')`);
+      values.push(params.boothId);
+      paramIndex++;
+    } else if (params.boothIds && params.boothIds.length > 0) {
+      conditions.push(`(ei.booth_id = ANY($${paramIndex}::uuid[]) OR ei.social_influencer_scope = 'ac')`);
+      values.push(params.boothIds);
+      paramIndex++;
+    }
+
+    if (params.search && params.search.trim()) {
+      const searchPattern = `%${params.search.trim()}%`;
+      conditions.push(`(ei.name ILIKE $${paramIndex} OR ei.mobile_no ILIKE $${paramIndex} OR ei.profession ILIKE $${paramIndex})`);
+      values.push(searchPattern);
+      paramIndex++;
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const countSql = `SELECT COUNT(*)::int AS total FROM external_influencers ei ${whereClause}`;
+    const dataSql = `
+      SELECT
+        ei.id,
+        ei.name,
+        ei.mobile_no AS "mobileNo",
+        ei.booth_id AS "boothId",
+        b.name AS "boothName",
+        b.booth_number AS "boothNumber",
+        ei.social_influencer_scope AS "socialInfluencerScope",
+        ei.profession,
+        ei.notes,
+        ei.created_by AS "createdBy",
+        COALESCE(cnt.total, 0)::int AS "influencedVotersCount",
+        TRUE AS "isExternal",
+        ei.created_at AS "createdAt",
+        ei.updated_at AS "updatedAt"
+      FROM external_influencers ei
+      LEFT JOIN booths b ON ei.booth_id = b.id
+      LEFT JOIN LATERAL (
+        SELECT COUNT(*)::int AS total FROM voters sv WHERE sv.external_social_influencer_id = ei.id
+      ) cnt ON true
+      ${whereClause}
+      ORDER BY ei.created_at DESC, ei.name ASC
+      LIMIT $${paramIndex} OFFSET $${paramIndex + 1}
+    `;
+
+    const [countRes, dataRes] = await Promise.all([
+      executeVoterQuery(countSql, values, tenantDbName),
+      executeVoterQuery(dataSql, [...values, limit, offset], tenantDbName),
+    ]);
+
+    const total = countRes.rows[0]?.total || 0;
+    return {
+      data: dataRes.rows,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit) || 1,
+    };
+  }
+
+  static async deleteExternalInfluencer(id: string, tenantDbName?: string | null): Promise<boolean> {
+    const res = await executeVoterQuery(
+      `DELETE FROM external_influencers WHERE id = $1`,
+      [id],
+      tenantDbName
+    );
+    return (res.rowCount || 0) > 0;
   }
 }
 

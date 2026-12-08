@@ -1,3 +1,5 @@
+export type VoterTag = 'booth_team' | 'village_leader';
+
 export interface Voter {
   id: string;
   epicNo: string;
@@ -68,6 +70,8 @@ export interface Voter {
   socialInfluencerEpic?: string | null;
   socialInfluencedCount?: number;
   socialInfluencerScope?: 'booth' | 'ac' | null;
+  isExternalSocialInfluencer?: boolean;
+  externalSocialInfluencerMobile?: string | null;
 
   isVolunteer?: boolean;
   volunteerId?: string | null;
@@ -76,6 +80,8 @@ export interface Voter {
 
   familyId?: string | null;
   familyRelation?: string | null;
+  tags?: VoterTag[];
+  migratedTo?: string | null;
 
   createdAt: Date | string;
   updatedAt: Date | string;
@@ -150,6 +156,7 @@ export interface VoterFilterParams {
   socialInfluencerScope?: 'booth' | 'ac' | 'any' | string;
   influencerStatus?: string;
   influencerRole?: string;
+  tags?: string | string[];
   isVolunteer?: boolean | string;
   cachedTotal?: number;
   society?: string;
@@ -179,7 +186,30 @@ export interface InfluencerOption {
   surname?: string | null;
   engSurname?: string | null;
   houseNo?: string | null;
+  boothId?: string | null;
   boothName?: string | null;
+  boothNumber?: number | null;
+  mobileNo?: string | null;
+  socialInfluencerScope?: 'booth' | 'ac' | null;
+  profession?: string | null;
+  isExternal?: boolean;
+}
+
+export interface ExternalInfluencer {
+  id: string;
+  name: string;
+  mobileNo: string;
+  boothId?: string | null;
+  boothName?: string | null;
+  boothNumber?: number | null;
+  socialInfluencerScope: 'booth' | 'ac';
+  profession?: string | null;
+  notes?: string | null;
+  createdBy?: string | null;
+  influencedVotersCount: number;
+  isExternal: boolean;
+  createdAt: Date | string;
+  updatedAt: Date | string;
 }
 
 export interface VoterStats {

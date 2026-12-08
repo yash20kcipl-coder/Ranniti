@@ -218,3 +218,15 @@ export const FORM_VOLUNTEER_ROLE_OPTIONS: DropdownOption[] = [
   { id: 'sub_leader', label: 'Sub-Leader' },
   { id: 'supporter', label: 'Volunteer' },
 ];
+
+// ─── VOTER TAG OPTIONS ──────────────────────────────────────────────────────
+export const getVoterTagOptions = (t?: (key: any) => string, includeAll: boolean = false): DropdownOption[] => {
+  const options: DropdownOption[] = [
+    { id: 'booth_team', label: t ? t('boothTeam') || 'Booth Team' : 'Booth Team', icon: 'account-group' },
+    { id: 'village_leader', label: t ? t('villageLeader') || 'Village Leader' : 'Village Leader', icon: 'home-account' },
+  ];
+  if (includeAll) {
+    return [{ id: 'all', label: t ? t('allTags') || 'All Tags' : 'All Tags', icon: 'tag-multiple-outline' }, ...options];
+  }
+  return options;
+};

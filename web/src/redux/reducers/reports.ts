@@ -146,11 +146,121 @@ export interface VotingBoothVotersState {
   error: string | null;
 }
 
+export interface VoterTagsReportItem {
+  id: string;
+  epicNo: string;
+  voterName: string;
+  mobileNo: string | null;
+  gender: string | null;
+  age: number | null;
+  voterAvatar: string | null;
+  boothId: string | null;
+  boothNumber: number | null;
+  boothName: string | null;
+  taluka: string | null;
+  village: string | null;
+  partyId: string | null;
+  partyName: string | null;
+  partyAbbreviation: string | null;
+  tags: string[];
+  updatedAt: string;
+}
+
+export interface VoterTagsReportState {
+  summary: {
+    totalTagged: number;
+    boothTeamCount: number;
+    villageLeaderCount: number;
+    bothTagsCount: number;
+  };
+  items: VoterTagsReportItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  loading: boolean;
+  error: string | null;
+}
+
+export interface MigratedVoterReportItem {
+  id: string;
+  epicNo: string;
+  voterName: string;
+  mobileNo: string | null;
+  gender: string | null;
+  age: number | null;
+  voterAvatar: string | null;
+  status: string;
+  migratedTo: string | null;
+  boothId: string | null;
+  boothNumber: number | null;
+  boothName: string | null;
+  taluka: string | null;
+  village: string | null;
+  partyId: string | null;
+  partyName: string | null;
+  partyAbbreviation: string | null;
+  updatedAt: string;
+}
+
+export interface MigratedVotersReportState {
+  summary: {
+    totalMigrated: number;
+    withDestinationCount: number;
+    withoutDestinationCount: number;
+    affectedBoothsCount: number;
+  };
+  items: MigratedVoterReportItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  loading: boolean;
+  error: string | null;
+}
+
+export interface InfluencerReportItem {
+  id: string;
+  name: string;
+  epicNo: string;
+  mobileNo: string | null;
+  avatar: string | null;
+  boothId: string | null;
+  boothName: string | null;
+  boothNumber: number | null;
+  acId: string | null;
+  sourceType: 'external' | 'voter';
+  isExternal: boolean;
+  isFamilyInfluencer: boolean;
+  socialInfluencerScope: 'booth' | 'ac' | null;
+  influencedVotersCount: number;
+  createdAt: string;
+}
+
+export interface InfluencerReportState {
+  summary: {
+    totalInfluencers: number;
+    externalCount: number;
+    voterInfluencerCount: number;
+    totalLinkedVoters: number;
+  };
+  items: InfluencerReportItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  loading: boolean;
+  error: string | null;
+}
+
 export interface ReportsState {
   voterSync: VoterSyncReportState;
   voting: VotingReportState;
   outreachVoters: VolunteerOutreachVotersState;
   votingBoothVoters: VotingBoothVotersState;
+  voterTags: VoterTagsReportState;
+  migratedVoters: MigratedVotersReportState;
+  influencers: InfluencerReportState;
 }
 
 const initialState: ReportsState = {
@@ -158,7 +268,7 @@ const initialState: ReportsState = {
     items: [],
     total: 0,
     page: 1,
-    limit: 25,
+    limit: 100,
     totalPages: 1,
     summary: {
       totalSyncedPairs: 0,
@@ -185,7 +295,7 @@ const initialState: ReportsState = {
     items: [],
     total: 0,
     page: 1,
-    limit: 25,
+    limit: 100,
     totalPages: 1,
     loading: false,
     error: null,
@@ -208,7 +318,56 @@ const initialState: ReportsState = {
     loading: false,
     error: null,
   },
+  voterTags: {
+    summary: {
+      totalTagged: 0,
+      boothTeamCount: 0,
+      villageLeaderCount: 0,
+      bothTagsCount: 0,
+    },
+    items: [],
+    total: 0,
+    page: 1,
+    limit: 100,
+    totalPages: 1,
+    loading: false,
+    error: null,
+  },
+  migratedVoters: {
+    summary: {
+      totalMigrated: 0,
+      withDestinationCount: 0,
+      withoutDestinationCount: 0,
+      affectedBoothsCount: 0,
+    },
+    items: [],
+    total: 0,
+    page: 1,
+    limit: 100,
+    totalPages: 1,
+    loading: false,
+    error: null,
+  },
+  influencers: {
+    summary: {
+      totalInfluencers: 0,
+      externalCount: 0,
+      voterInfluencerCount: 0,
+      totalLinkedVoters: 0,
+    },
+    items: [],
+    total: 0,
+    page: 1,
+    limit: 25,
+    totalPages: 1,
+    loading: false,
+    error: null,
+  },
 };
+
+export const SET_INFLUENCER_REPORT_LOADING = 'SET_INFLUENCER_REPORT_LOADING';
+export const SET_INFLUENCER_REPORT_DATA = 'SET_INFLUENCER_REPORT_DATA';
+export const SET_INFLUENCER_REPORT_ERROR = 'SET_INFLUENCER_REPORT_ERROR';
 
 export const SET_VOTER_SYNC_REPORT_LOADING = 'SET_VOTER_SYNC_REPORT_LOADING';
 export const SET_VOTER_SYNC_REPORT_DATA = 'SET_VOTER_SYNC_REPORT_DATA';
@@ -225,6 +384,14 @@ export const SET_OUTREACH_VOTERS_ERROR = 'SET_OUTREACH_VOTERS_ERROR';
 export const SET_VOTING_BOOTH_VOTERS_LOADING = 'SET_VOTING_BOOTH_VOTERS_LOADING';
 export const SET_VOTING_BOOTH_VOTERS_DATA = 'SET_VOTING_BOOTH_VOTERS_DATA';
 export const SET_VOTING_BOOTH_VOTERS_ERROR = 'SET_VOTING_BOOTH_VOTERS_ERROR';
+
+export const SET_VOTER_TAGS_REPORT_LOADING = 'SET_VOTER_TAGS_REPORT_LOADING';
+export const SET_VOTER_TAGS_REPORT_DATA = 'SET_VOTER_TAGS_REPORT_DATA';
+export const SET_VOTER_TAGS_REPORT_ERROR = 'SET_VOTER_TAGS_REPORT_ERROR';
+
+export const SET_MIGRATED_VOTERS_REPORT_LOADING = 'SET_MIGRATED_VOTERS_REPORT_LOADING';
+export const SET_MIGRATED_VOTERS_REPORT_DATA = 'SET_MIGRATED_VOTERS_REPORT_DATA';
+export const SET_MIGRATED_VOTERS_REPORT_ERROR = 'SET_MIGRATED_VOTERS_REPORT_ERROR';
 
 export default function reportsReducer(state = initialState, action: any): ReportsState {
   switch (action.type) {
@@ -307,6 +474,66 @@ export default function reportsReducer(state = initialState, action: any): Repor
       return {
         ...state,
         votingBoothVoters: { ...state.votingBoothVoters, loading: false, error: action.payload },
+      };
+    case SET_VOTER_TAGS_REPORT_LOADING:
+      return {
+        ...state,
+        voterTags: { ...state.voterTags, loading: action.payload },
+      };
+    case SET_VOTER_TAGS_REPORT_DATA:
+      return {
+        ...state,
+        voterTags: {
+          ...state.voterTags,
+          ...action.payload,
+          loading: false,
+          error: null,
+        },
+      };
+    case SET_VOTER_TAGS_REPORT_ERROR:
+      return {
+        ...state,
+        voterTags: { ...state.voterTags, loading: false, error: action.payload },
+      };
+    case SET_MIGRATED_VOTERS_REPORT_LOADING:
+      return {
+        ...state,
+        migratedVoters: { ...state.migratedVoters, loading: action.payload },
+      };
+    case SET_MIGRATED_VOTERS_REPORT_DATA:
+      return {
+        ...state,
+        migratedVoters: {
+          ...state.migratedVoters,
+          ...action.payload,
+          loading: false,
+          error: null,
+        },
+      };
+    case SET_MIGRATED_VOTERS_REPORT_ERROR:
+      return {
+        ...state,
+        migratedVoters: { ...state.migratedVoters, loading: false, error: action.payload },
+      };
+    case SET_INFLUENCER_REPORT_LOADING:
+      return {
+        ...state,
+        influencers: { ...state.influencers, loading: action.payload },
+      };
+    case SET_INFLUENCER_REPORT_DATA:
+      return {
+        ...state,
+        influencers: {
+          ...state.influencers,
+          ...action.payload,
+          loading: false,
+          error: null,
+        },
+      };
+    case SET_INFLUENCER_REPORT_ERROR:
+      return {
+        ...state,
+        influencers: { ...state.influencers, loading: false, error: action.payload },
       };
     default:
       return state;

@@ -35,7 +35,7 @@ export const WardsPage: React.FC = () => {
   const [page, setPage] = useState(1);
   const [districtId, setDistrictId] = useState('');
   const [acId, setAcId] = useState('');
-  const [limit, setLimit] = useState(25);
+  const [limit, setLimit] = useState(100);
   const [search, setSearch] = useState('');
 
   // Modal States

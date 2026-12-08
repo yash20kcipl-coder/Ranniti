@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { View, FlatList } from 'react-native';
+import { View, FlatList, TouchableOpacity, Text } from 'react-native';
+import { MaterialDesignIcons } from '../../components/MaterialDesignIcons';
+import { CreateExternalInfluencerModal } from './components/CreateExternalInfluencerModal';
 import { useSelector, useDispatch } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import { RootState } from '../../store/store';
@@ -13,7 +15,9 @@ import { InfluencerCardSkeleton } from './components/InfluencerCardSkeleton';
 import { BoothMasterItem } from '../../store/reducers/master';
 import { SocialInfluencer } from '../../store/reducers/influencers';
 import { useDebouncedEffect } from '../../hooks/useDebouncedEffect';
-import { fetchInfluencersAction } from '../../store/actions/influencers';
+import { fetchInfluencersAction, deleteExternalInfluencerAction } from '../../store/actions/influencers';
+import { ConfirmModal } from '../../components/ConfirmModal';
+import toast from '../../utils/toast';
 import { fetchFilterMasterDataAction } from '../../store/actions/master';
 import { BoothSelectorModal } from '../TeamModule/components/BoothSelectorModal';
 import { SearchHeaderWithFilter } from '../../components/SearchHeaderWithFilter';
@@ -37,6 +41,26 @@ export const InfluencerMappingScreen: React.FC = () => {
   // Local state
   const [search, setSearch] = useState('');
   const [isBoothModalOpen, setIsBoothModalOpen] = useState(false);
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<SocialInfluencer | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [refreshTick, setRefreshTick] = useState(0);
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    try {
+      setDeleting(true);
+      await dispatch(deleteExternalInfluencerAction(deleteTarget.id));
+      toast.success(t('externalInfluencerDeleted'));
+      setDeleteTarget(null);
+      setRefreshTick((prev) => prev + 1);
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || err?.message || 'Failed to delete influencer';
+      toast.error(msg);
+    } finally {
+      setDeleting(false);
+    }
+  };
   const [selectedBoothIds, setSelectedBoothIds] = useState<string[]>([]);
 
   // Fetch filter master data on mount for booth picker modal
@@ -55,7 +79,7 @@ export const InfluencerMappingScreen: React.FC = () => {
         })
       );
     },
-    [dispatch, search, selectedBoothIds],
+    [dispatch, search, selectedBoothIds, refreshTick],
     250
   );
 
@@ -136,7 +160,9 @@ export const InfluencerMappingScreen: React.FC = () => {
             />
           </View>
         }
-        renderItem={({ item }: { item: SocialInfluencer }) => <InfluencerCard item={item} />}
+        renderItem={({ item }: { item: SocialInfluencer }) => (
+          <InfluencerCard item={item} onDeleteExternal={(target) => setDeleteTarget(target)} />
+        )}
         ListEmptyComponent={
           loading ? (
             <View style={styles.loadingShimmerBox}>
@@ -145,11 +171,34 @@ export const InfluencerMappingScreen: React.FC = () => {
               <InfluencerCardSkeleton />
             </View>
           ) : (
-            <NoData
-              text={t('noInfluencersFound') || 'No Influencers Found'}
-              description={t('tryAdjustingFilters') || 'Try adjusting your search query or booth filters.'}
-              icon="account-search-outline"
-            />
+            <View style={{ alignItems: 'center', paddingBottom: 24 }}>
+              <NoData
+                text={t('noInfluencersFound') || 'No Influencers Found'}
+                description={t('tryAdjustingFilters') || 'Try adjusting your search query or booth filters.'}
+                icon="account-search-outline"
+              />
+              {search.trim().length > 0 && (
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={() => setIsCreateModalOpen(true)}
+                  style={{
+                    marginTop: 8,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 6,
+                    paddingHorizontal: 18,
+                    paddingVertical: 11,
+                    borderRadius: 12,
+                    backgroundColor: theme.colors.primary,
+                  }}
+                >
+                  <MaterialDesignIcons name="account-plus" size={18} color="#FFFFFF" />
+                  <Text style={{ color: '#FFFFFF', fontWeight: '600', fontSize: 13 }}>
+                    {t('createInfluencerBtn')}
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
           )
         }
       />
@@ -167,6 +216,27 @@ export const InfluencerMappingScreen: React.FC = () => {
         selectedBoothIds={selectedBoothIds}
         onDismiss={() => setIsBoothModalOpen(false)}
         title={t('selectBooths') || 'Filter Booths'}
+      />
+
+      <CreateExternalInfluencerModal
+        visible={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        defaultBoothId={selectedBoothIds.length === 1 ? selectedBoothIds[0] : undefined}
+        initialName={/^\d+$/.test(search.trim()) ? '' : search.trim()}
+        initialMobile={/^\d+$/.test(search.trim()) ? search.trim() : ''}
+        onCreated={() => setRefreshTick((prev) => prev + 1)}
+      />
+
+      <ConfirmModal
+        visible={Boolean(deleteTarget)}
+        onDismiss={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDelete}
+        title={t('deleteExternalInfluencerTitle')}
+        message={t('deleteExternalInfluencerMessage')}
+        confirmText={t('delete')}
+        cancelText={t('cancel')}
+        variant="danger"
+        isLoading={deleting}
       />
     </View>
   );

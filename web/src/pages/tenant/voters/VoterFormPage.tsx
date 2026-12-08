@@ -148,6 +148,8 @@ export const VoterFormPage: React.FC = () => {
     socialInfluencerId: '',
     isFamilyInfluencer: false,
     socialInfluencerScope: null as 'booth' | 'ac' | null,
+    tags: [] as string[],
+    migratedTo: '',
   };
 
   const [formData, setFormData] = useState(initialFormState);
@@ -219,7 +221,7 @@ export const VoterFormPage: React.FC = () => {
               subcasteName: voter.subcasteName || '',
               voterType: voter.voterType || 'Voter',
 
-              status: voter.status || 'ACTIVE',
+              status: String(voter.status || 'ACTIVE').toUpperCase(),
               isDead: Boolean(voter.isDead),
               bloodGroup: voter.bloodGroup || '',
               avatar: voter.avatar || '',
@@ -232,6 +234,8 @@ export const VoterFormPage: React.FC = () => {
               socialInfluencerId: voter.socialInfluencerId ? String(voter.socialInfluencerId) : '',
               isFamilyInfluencer: isFam,
               socialInfluencerScope: socialScope,
+              tags: Array.isArray(voter.tags) ? voter.tags : [],
+              migratedTo: voter.migratedTo || '',
             });
 
             if (voter.fullAddress && voter.fullAddress === voter.voterAddress) {
@@ -729,6 +733,11 @@ export const VoterFormPage: React.FC = () => {
       socialInfluencerId: formData.socialInfluencerId ? formData.socialInfluencerId : null,
       isFamilyInfluencer: formData.isFamilyInfluencer,
       socialInfluencerScope: formData.socialInfluencerScope || null,
+      tags: Array.isArray(formData.tags) ? formData.tags : [],
+      migratedTo:
+        String(formData.status || '').toUpperCase() === 'SHIFTED'
+          ? (formData as any).migratedTo?.trim() || null
+          : null,
     };
 
     try {
@@ -834,7 +843,15 @@ export const VoterFormPage: React.FC = () => {
   }, [religions]);
 
   const casteSuggestions: string[] = useMemo(() => {
-    const primaryCastes = (castes || []).filter((c: any) => !c.parentCasteId);
+    const parentIds = new Set(
+      (castes || [])
+        .map((c: any) => c.parentCasteId || c.parent_caste_id)
+        .filter(Boolean)
+        .map((id: any) => String(id))
+    );
+    const primaryCastes = (castes || []).filter(
+      (c: any) => !(c.parentCasteId || c.parent_caste_id) || parentIds.has(String(c.id))
+    );
     const targetRelId = formData.religionId || (religions || []).find(
       (r: any) => (r.religionName || r.name || '').trim().toLowerCase() === String(formData.religionName || '').trim().toLowerCase()
     )?.id;
@@ -843,7 +860,10 @@ export const VoterFormPage: React.FC = () => {
       return Array.from(
         new Set(
           primaryCastes
-            .filter((c: any) => String(c.religionId) === String(targetRelId))
+            .filter((c: any) => {
+              const cRelId = c.religionId || c.religion_id;
+              return !cRelId || String(cRelId) === String(targetRelId);
+            })
             .map((c: any) => c.casteName || c.name)
             .filter(Boolean)
         )
@@ -853,16 +873,16 @@ export const VoterFormPage: React.FC = () => {
   }, [castes, religions, formData.religionId, formData.religionName]);
 
   const subcasteSuggestions: string[] = useMemo(() => {
-    const subcastes = (castes || []).filter((c: any) => Boolean(c.parentCasteId));
+    const subcastes = (castes || []).filter((c: any) => Boolean(c.parentCasteId || c.parent_caste_id));
     const targetCasteId = formData.casteId || (castes || []).find(
-      (c: any) => !c.parentCasteId && (c.casteName || c.name || '').trim().toLowerCase() === String(formData.casteName || '').trim().toLowerCase()
+      (c: any) => (c.casteName || c.name || '').trim().toLowerCase() === String(formData.casteName || '').trim().toLowerCase()
     )?.id;
 
     if (targetCasteId) {
       return Array.from(
         new Set(
           subcastes
-            .filter((c: any) => String(c.parentCasteId) === String(targetCasteId))
+            .filter((c: any) => String(c.parentCasteId || c.parent_caste_id) === String(targetCasteId))
             .map((c: any) => c.casteName || c.name)
             .filter(Boolean)
         )
@@ -877,7 +897,10 @@ export const VoterFormPage: React.FC = () => {
   }));
 
   const casteOptions: Option[] = (castes || [])
-    .filter((c: any) => !formData.religionId || String(c.religionId) === String(formData.religionId))
+    .filter((c: any) => {
+      const cRelId = c.religionId || c.religion_id;
+      return !formData.religionId || !cRelId || String(cRelId) === String(formData.religionId);
+    })
     .map((c: any) => ({
       label: c.casteName || c.name || `Caste #${c.id}`,
       value: String(c.id),
@@ -943,6 +966,10 @@ export const VoterFormPage: React.FC = () => {
 
   const handleSearchProfessions = React.useCallback(async (query: string) => {
     return dispatch(searchTenantMasterCategory('professions', '/tenant/professions', query, 20));
+  }, [dispatch]);
+
+  const handleSearchCastes = React.useCallback(async (query: string) => {
+    return dispatch(searchTenantMasterCategory('castes', '/tenant/castes', query, 20));
   }, [dispatch]);
 
   const handleSearchSubcastes = React.useCallback(async (query: string) => {
@@ -1062,6 +1089,7 @@ export const VoterFormPage: React.FC = () => {
             professionCategories={professionCategories}
             professions={professions}
             onSearchProfessions={handleSearchProfessions}
+            onSearchCastes={handleSearchCastes}
             onSearchSubcastes={handleSearchSubcastes}
           />
 

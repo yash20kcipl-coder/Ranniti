@@ -22,7 +22,7 @@ export const fetchTenantVotersData = (params: Record<string, any> = {}, showLoad
       const res = await api.get('/tenant/voters', { params });
       const payload = res.data?.data || res.data || {};
       const voters = payload.voters || [];
-      const pagination = payload.pagination || { total: 0, page: 1, limit: 25, totalPages: 1 };
+      const pagination = payload.pagination || { total: 0, page: 1, limit: 100, totalPages: 1 };
 
       dispatch(setVotersData(voters));
       dispatch(setVotersPagination(pagination));
@@ -239,6 +239,54 @@ export const exportTenantVotersData = (params: Record<string, any> = {}) => {
     };
   };
 
+  export const createTenantExternalInfluencerAction = (payload: {
+    name: string;
+    mobileNo: string;
+    boothId?: string | null;
+    socialInfluencerScope?: 'booth' | 'ac';
+    profession?: string | null;
+    notes?: string | null;
+  }) => {
+    return async (dispatch: AppDispatch) => {
+      try {
+        const res = await api.post('/tenant/voters/external-influencers', payload);
+        return res.data?.data || res.data;
+      } catch (err) {
+        dispatch(errorHandler(err));
+        throw err;
+      }
+    };
+  };
+
+  export const fetchTenantExternalInfluencersAction = (params?: {
+    search?: string;
+    boothId?: string;
+    page?: number;
+    limit?: number;
+  }) => {
+    return async (dispatch: AppDispatch) => {
+      try {
+        const res = await api.get('/tenant/voters/external-influencers', { params });
+        return res.data?.data || res.data;
+      } catch (err) {
+        dispatch(errorHandler(err));
+        return { externalInfluencers: [], pagination: { total: 0, page: 1, limit: 50, totalPages: 1 } };
+      }
+    };
+  };
+
+  export const deleteTenantExternalInfluencerAction = (id: string) => {
+    return async (dispatch: AppDispatch) => {
+      try {
+        const res = await api.delete(`/tenant/voters/external-influencers/${id}`);
+        return res.data?.data || res.data;
+      } catch (err) {
+        dispatch(errorHandler(err));
+        throw err;
+      }
+    };
+  };
+
   export const bulkAssignTenantInfluencerAction = (payload: {
     influencerId: string | null;
     influencerType: 'family' | 'social';
@@ -248,6 +296,22 @@ export const exportTenantVotersData = (params: Record<string, any> = {}) => {
     return async (dispatch: AppDispatch) => {
       try {
         const res = await api.post('/tenant/voters/bulk-assign-influencer', payload);
+        return res.data?.data || res.data;
+      } catch (err) {
+        dispatch(errorHandler(err));
+        throw err;
+      }
+    };
+  };
+
+  export const bulkAssignTenantTagsAction = (payload: {
+    voterIds: string[];
+    tags: string[];
+    mode?: 'add' | 'remove' | 'replace';
+  }) => {
+    return async (dispatch: AppDispatch) => {
+      try {
+        const res = await api.post('/tenant/voters/bulk-assign-tags', payload);
         return res.data?.data || res.data;
       } catch (err) {
         dispatch(errorHandler(err));

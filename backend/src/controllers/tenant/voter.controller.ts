@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { attachFileUrls } from '../../utils/fileUrl';
 import { ApiResponse } from '../../utils/apiResponse';
+import { ApiError } from '../../utils/apiError';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { VoterService } from '../../services/tenant/voter.service';
 import { VoterPdfExportService } from '../../services/tenant/voterPdfExport.service';
@@ -34,6 +35,7 @@ export class VoterController {
       socialInfluencerScope: (req.query.socialInfluencerScope as string) || (req.query.isSocialInfluencer === 'true' ? 'any' : undefined),
       influencerStatus: req.query.influencerStatus as string,
       influencerRole: req.query.influencerRole as string,
+      tags: req.query.tags as string,
       isVolunteer: req.query.isVolunteer as string,
       cachedTotal: req.query.cachedTotal ? parseInt(req.query.cachedTotal as string, 10) : undefined,
     };
@@ -132,6 +134,61 @@ export class VoterController {
     res.status(response.statusCode).json(response.body);
   });
 
+  static createExternalInfluencer = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const { name, mobileNo, boothId, socialInfluencerScope, profession, notes } = req.body;
+    const created = await VoterService.createExternalInfluencer(
+      {
+        name,
+        mobileNo,
+        boothId: boothId || null,
+        socialInfluencerScope: socialInfluencerScope || (boothId ? 'booth' : 'ac'),
+        profession: profession || null,
+        notes: notes || null,
+        createdBy: req.user?.userId || (req.user as any)?.id || null,
+      },
+      req.tenantDbName || req.user?.tenantDbName
+    );
+    const response = ApiResponse.success(created, 'External influencer created successfully', 201);
+    res.status(response.statusCode).json(response.body);
+  });
+
+  static getExternalInfluencers = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const boothIdsParam = req.query.boothIds as string | undefined;
+    const result = await VoterService.getExternalInfluencers(
+      {
+        search: req.query.search as string | undefined,
+        boothId: req.query.boothId as string | undefined,
+        boothIds: boothIdsParam ? boothIdsParam.split(',').map((s) => s.trim()).filter(Boolean) : undefined,
+        page: req.query.page ? Number(req.query.page) : 1,
+        limit: req.query.limit ? Number(req.query.limit) : 50,
+      },
+      req.tenantDbName || req.user?.tenantDbName
+    );
+    const response = ApiResponse.success(
+      {
+        externalInfluencers: result.data,
+        pagination: {
+          total: result.total,
+          page: result.page,
+          limit: result.limit,
+          totalPages: result.totalPages,
+        },
+      },
+      'External influencers retrieved successfully'
+    );
+    res.status(response.statusCode).json(response.body);
+  });
+
+  static deleteExternalInfluencer = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const id = String(req.params.id);
+    const deleted = await VoterService.deleteExternalInfluencer(id, req.tenantDbName || req.user?.tenantDbName);
+    if (!deleted) {
+      throw ApiError.notFound('External influencer not found');
+    }
+    const response = ApiResponse.success({ id }, 'External influencer deleted successfully');
+    res.status(response.statusCode).json(response.body);
+  });
+
   static bulkAssignInfluencer = asyncHandler(async (req: Request, res: Response): Promise<void> => {
     const { influencerId, influencerType, voterIds = [], socialInfluencerScope } = req.body;
     const count = await VoterService.bulkAssignInfluencer(
@@ -146,6 +203,21 @@ export class VoterController {
         ? 'Social influencer tag updated successfully'
         : `${count} voters successfully linked to influencer`;
     const response = ApiResponse.success({ updatedCount: count }, message);
+    res.status(response.statusCode).json(response.body);
+  });
+
+  static bulkAssignTags = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const { voterIds = [], tags = [], mode = 'add' } = req.body;
+    const count = await VoterService.bulkAssignTags({
+      voterIds,
+      tags,
+      mode,
+      tenantDbName: (req.tenantDbName || req.user?.tenantDbName),
+    });
+    const response = ApiResponse.success(
+      { updatedCount: count },
+      `Tags updated for ${count} voter${count === 1 ? '' : 's'}`
+    );
     res.status(response.statusCode).json(response.body);
   });
 

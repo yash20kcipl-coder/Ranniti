@@ -262,7 +262,12 @@ export class VoterProvisionService {
               let paramIdx = 1;
 
               for (const v of subChunk) {
-                const rowData: Record<string, any> = { ...v, family_influencer_id: null, social_influencer_id: null };
+                const rowData: Record<string, any> = {
+                  ...v,
+                  family_influencer_id: null,
+                  social_influencer_id: null,
+                  external_social_influencer_id: null,
+                };
                 const rowPlaceholders: string[] = [];
                 for (const col of columns) {
                   values.push(rowData[col] ?? null);

@@ -7,10 +7,11 @@ import { TranslationKeys } from '../../../languages/en';
 import { useNavigation } from '@react-navigation/native';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import { SafeImage } from '../../../components/SafeImage';
+import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { logVolunteerInteractionAction } from '../../../store/actions/voters';
 import { openPhoneDialer, openWhatsAppChat, openSmsComposer } from '../../../utils/linkingUtils';
-import { Phone, MessageCircle, MessageSquare, ChevronDown, CheckCircle2, Circle } from 'lucide-react-native';
+import { Phone, MessageCircle, MessageSquare, ChevronDown, CheckCircle2, Circle, CheckSquare, Square, ArrowLeftRight } from 'lucide-react-native';
 
 export interface VoterCardProps {
   voter: Voter | any;
@@ -21,6 +22,10 @@ export interface VoterCardProps {
   onSmsPress?: (voter: any) => void;
   // Election Poll Day mode props
   onToggleVote?: (voter: any) => void;
+  // Multi-select mode props
+  selectionMode?: boolean;
+  isSelected?: boolean;
+  onToggleSelect?: (voterId: string) => void;
 }
 
 export const VoterCard: React.FC<VoterCardProps> = memo(({
@@ -30,6 +35,9 @@ export const VoterCard: React.FC<VoterCardProps> = memo(({
   onWhatsAppPress,
   onSmsPress,
   onToggleVote,
+  selectionMode = false,
+  isSelected = false,
+  onToggleSelect,
   t,
 }) => {
   const dispatch = useDispatch();
@@ -81,7 +89,18 @@ export const VoterCard: React.FC<VoterCardProps> = memo(({
         <TouchableOpacity
           style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}
           activeOpacity={0.7}
-          onPress={handleCardPress}
+          onPress={() => {
+            if (selectionMode && onToggleSelect) {
+              onToggleSelect(voter.id);
+            } else {
+              handleCardPress();
+            }
+          }}
+          onLongPress={() => {
+            if (onToggleSelect) {
+              onToggleSelect(voter.id);
+            }
+          }}
         >
           <SafeImage
             placeholderType="avatar"
@@ -102,10 +121,15 @@ export const VoterCard: React.FC<VoterCardProps> = memo(({
               </View>
             )}
 
-            {/* Main Title: English Name */}
-            <Text style={styles.voterName} numberOfLines={1}>
-              {englishName || hindiName}
-            </Text>
+            {/* Main Title: English Name + Shifted Icon */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Text style={[styles.voterName, { flexShrink: 1 }]} numberOfLines={1}>
+                {englishName || hindiName}
+              </Text>
+              {(Boolean(voter.isShifted) || String(voter.status || '').toUpperCase() === 'SHIFTED' || Boolean(voter.migratedTo)) && (
+                <ArrowLeftRight {...({ size: 11, color: '#B45309' } as any)} />
+              )}
+            </View>
 
             {/* Subtitle: Hindi / Native Name */}
             {Boolean(hindiName && englishName && hindiName !== englishName) && (
@@ -119,6 +143,45 @@ export const VoterCard: React.FC<VoterCardProps> = memo(({
                 {[voter.boothNo, voter.wardNo, voter.acName].filter(Boolean).join(' • ')}
               </Text>
             </View>
+
+            {Array.isArray(voter.tags) && voter.tags.length > 0 && (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
+                {voter.tags.map((tagVal: string) => {
+                  const isBoothTeam = tagVal === 'booth_team';
+                  return (
+                    <View
+                      key={tagVal}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 4,
+                        paddingHorizontal: 6,
+                        paddingVertical: 2,
+                        borderRadius: 6,
+                        backgroundColor: isBoothTeam ? '#ECFDF5' : '#F0F9FF',
+                        borderWidth: 1,
+                        borderColor: isBoothTeam ? '#A7F3D0' : '#BAE6FD',
+                      }}
+                    >
+                      <MaterialDesignIcons
+                        name={isBoothTeam ? 'account-group' : 'home-account'}
+                        size={11}
+                        color={isBoothTeam ? '#047857' : '#0369A1'}
+                      />
+                      <Text
+                        style={{
+                          fontSize: 10,
+                          fontWeight: '600',
+                          color: isBoothTeam ? '#047857' : '#0369A1',
+                        }}
+                      >
+                        {isBoothTeam ? t('boothTeam') : t('villageLeader')}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
+            )}
           </View>
         </TouchableOpacity>
 
@@ -210,6 +273,19 @@ export const VoterCard: React.FC<VoterCardProps> = memo(({
             </TouchableOpacity>
           )}
         </View>
+        {selectionMode && (
+          <TouchableOpacity
+            onPress={() => onToggleSelect?.(voter.id)}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            style={{ marginLeft: 'auto', paddingLeft: 8, justifyContent: 'center' }}
+          >
+            {isSelected ? (
+              <CheckSquare {...({ size: 20, color: '#4F46E5' } as any)} />
+            ) : (
+              <Square {...({ size: 20, color: '#94A3B8' } as any)} />
+            )}
+          </TouchableOpacity>
+        )}
       </View>
     </View>
   );

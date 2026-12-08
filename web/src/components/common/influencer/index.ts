@@ -9,3 +9,6 @@ export type { LinkToInfluencerModalProps } from './LinkToInfluencerModal';
 
 export { VoterInfluencerManageModal } from './VoterInfluencerManageModal';
 export type { VoterInfluencerManageModalProps } from './VoterInfluencerManageModal';
+
+export { CreateExternalInfluencerModal } from './CreateExternalInfluencerModal';
+export type { CreateExternalInfluencerModalProps } from './CreateExternalInfluencerModal';

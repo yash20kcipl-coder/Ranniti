@@ -52,8 +52,11 @@ Primary database entity for storing voter information across electoral constitue
 | `party_id`             | `UUID`         | Yes      | `NULL`              | Foreign Key -> `political_parties(id)` (Voter's political party view)   |
 | `family_influencer_id` | `UUID`         | Yes      | `NULL`              | Foreign Key -> `voters(id)` (Family Influencer / Head link)              |
 | `social_influencer_id` | `UUID`         | Yes      | `NULL`              | Foreign Key -> `voters(id)` (Social Influencer link)                    |
+| `external_social_influencer_id` | `UUID` | Yes    | `NULL`              | Foreign Key -> `external_influencers(id)` (Out-of-AC Social Influencer link) |
 | `is_family_influencer` | `BOOLEAN`      | Yes      | `FALSE`             | Explicit Family Influencer / Head of House role flag                    |
 | `social_influencer_scope` | `VARCHAR(10)` | Yes    | `NULL`              | Social Influencer scope (`NULL` = none, `'booth'` = booth-wise, `'ac'` = AC-wise) |
+| `tags`                 | `TEXT[]`       | No       | `'{}'`              | Multi-select campaign tags (`'booth_team'`, `'village_leader'`)          |
+| `migrated_to`          | `TEXT`         | Yes      | `NULL`              | Destination/location where a shifted/migrated voter has moved            |
 | `family_id`            | `VARCHAR(50)`  | Yes      | `NULL`              | Canonical Family ID / Household code (e.g. FAM-B042-H12A)               |
 | `created_at`           | `TIMESTAMPTZ`  | No       | `NOW()`             | Record creation timestamp                                               |
 | `updated_at`           | `TIMESTAMPTZ`  | No       | `NOW()`             | Record update timestamp                                                 |
@@ -78,7 +81,11 @@ Primary database entity for storing voter information across electoral constitue
 | `idx_voters_party_id` | `B-Tree` | `party_id` | Party affiliation filtering |
 | `idx_voters_family_influencer_id` | `B-Tree` | `family_influencer_id` | Fast family influencer relationship lookup |
 | `idx_voters_social_influencer_id` | `B-Tree` | `social_influencer_id` | Fast social influencer relationship lookup |
+| `idx_voters_external_social_inf` | `B-Tree (Partial)` | `external_social_influencer_id WHERE external_social_influencer_id IS NOT NULL` | Fast external social influencer relationship lookup |
+| `idx_voters_is_family_inf` | `B-Tree (Partial)` | `id WHERE is_family_influencer = TRUE` | Fast family influencer lookup for reports and filters |
 | `idx_voters_social_inf_scope` | `B-Tree (Partial)` | `social_influencer_scope WHERE social_influencer_scope IS NOT NULL` | Fast lookup of booth-wise and AC-wise social influencers |
+| `idx_voters_tags` | `GIN` | `tags` | Fast array overlap/containment filtering for voter tags (`booth_team`, `village_leader`) |
+| `idx_voters_status_shifted` | `B-Tree (Partial)` | `status WHERE LOWER(status) = 'shifted'` | Fast lookup of migrated/shifted voters for reporting |
 | `idx_voters_state_id` | `B-Tree` | `state_id` | Covering foreign key index for state filtering |
 | `idx_voters_district_id` | `B-Tree` | `district_id` | Covering foreign key index for district filtering |
 | `idx_voters_pc_id` | `B-Tree` | `pc_id` | Covering foreign key index for parliamentary constituency filtering |

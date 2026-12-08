@@ -69,7 +69,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
   extraActions,
   embedded = false,
   className = '',
-  controlClassName = 'rounded-xl',
+  controlClassName = 'rounded-xl !bg-slate-100/80 !border-slate-200 hover:!bg-slate-100 focus:!bg-white dark:!bg-slate-800/70 dark:!border-slate-700/70 dark:hover:!bg-slate-800',
   showDrawerButton = true,
   showResetButton = true,
 }) => {
@@ -524,9 +524,8 @@ export const FilterBar: React.FC<FilterBarProps> = ({
             return (
               <div
                 key={field.key}
-                className={`w-full sm:w-auto sm:min-w-[180px] md:min-w-[200px] ${
-                  field.type === 'daterange' ? 'max-w-[280px]' : 'max-w-[260px]'
-                }`}
+                className={`w-full sm:w-auto sm:min-w-[180px] md:min-w-[200px] ${field.type === 'daterange' ? 'max-w-[280px]' : 'max-w-[260px]'
+                  }`}
               >
                 <FormInput
                   size="md"
@@ -551,38 +550,38 @@ export const FilterBar: React.FC<FilterBarProps> = ({
               onClick={() => setIsDrawerOpen(true)}
               className={`inline-flex items-center gap-1.5 px-3 h-9 ${controlClassName} text-xs font-semibold font-slab border transition-all whitespace-nowrap shrink-0 cursor-pointer active:scale-[0.98] ${totalActiveFilterCount > 0
                 ? 'bg-indigo-50/70 dark:bg-indigo-950/30 hover:bg-indigo-100/70 dark:hover:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 border-indigo-200/70 dark:border-indigo-800/60 shadow-[0_1px_2px_rgba(0,0,0,0.02)]'
-                : 'bg-white dark:bg-slate-800/80 hover:bg-slate-50 dark:hover:bg-slate-700/60 text-slate-600 dark:text-slate-300 border-slate-200/70 dark:border-slate-700/60 shadow-[0_1px_2px_rgba(0,0,0,0.02)]'
+                : 'bg-slate-100/80 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-700/60 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700/60 shadow-[0_1px_2px_rgba(0,0,0,0.02)]'
                 }`}
             >
-              <Filter className={`w-3.5 h-3.5 shrink-0 ${totalActiveFilterCount > 0 ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 dark:text-slate-500'}`} />
-              <span>Filters</span>
-              {totalActiveFilterCount > 0 && (
-                <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold font-mono">
-                  {totalActiveFilterCount}
-                </span>
-              )}
-            </button>
+          <Filter className={`w-3.5 h-3.5 shrink-0 ${totalActiveFilterCount > 0 ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 dark:text-slate-500'}`} />
+          <span>Filters</span>
+          {totalActiveFilterCount > 0 && (
+            <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold font-mono">
+              {totalActiveFilterCount}
+            </span>
+          )}
+        </button>
           )}
 
-          {/* Quick Reset All button when active filters exist */}
-          {showResetButton && totalActiveFilterCount > 0 && onReset && (
-            <button
-              type="button"
-              onClick={onReset}
-              className={`inline-flex items-center gap-1.5 px-2.5 h-9 ${controlClassName} text-xs font-semibold font-slab border border-slate-200/70 dark:border-slate-700/60 bg-white dark:bg-slate-800/80 hover:bg-rose-50/80 dark:hover:bg-rose-950/30 text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-200 dark:hover:border-rose-800 shadow-[0_1px_2px_rgba(0,0,0,0.02)] transition-all shrink-0 cursor-pointer`}
-              title="Reset all filters"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Reset</span>
-            </button>
-          )}
+        {/* Quick Reset All button when active filters exist */}
+        {showResetButton && totalActiveFilterCount > 0 && onReset && (
+          <button
+            type="button"
+            onClick={onReset}
+            className={`inline-flex items-center gap-1.5 px-2.5 h-9 ${controlClassName} text-xs font-semibold font-slab border border-slate-200/70 dark:border-slate-700/60 bg-white dark:bg-slate-800/80 hover:bg-rose-50/80 dark:hover:bg-rose-950/30 text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-200 dark:hover:border-rose-800 shadow-[0_1px_2px_rgba(0,0,0,0.02)] transition-all shrink-0 cursor-pointer`}
+            title="Reset all filters"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Reset</span>
+          </button>
+        )}
 
-          {extraActions}
-        </div>
+        {extraActions}
       </div>
-
-      {renderDrawer()}
     </div>
+
+      { renderDrawer() }
+    </div >
   );
 };
 

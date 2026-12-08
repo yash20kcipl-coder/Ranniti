@@ -203,5 +203,36 @@ export const MOBILE_ACCESS_FILTER_OPTIONS: Option[] = [
   { label: 'No App Access', value: 'false' },
 ];
 
+export const VOTER_TAG_OPTIONS: Option[] = [
+  { label: 'Booth Team', value: 'booth_team' },
+  { label: 'Village Leader', value: 'village_leader' },
+];
+
+export const VOTER_TAG_FILTER_OPTIONS: Option[] = [
+  { label: 'All Tags', value: '' },
+  { label: 'Booth Team', value: 'booth_team' },
+  { label: 'Village Leader', value: 'village_leader' },
+];
+
+export const VOTER_TAG_REPORT_FILTER_OPTIONS: Option[] = [
+  { label: 'All Tagged Voters', value: '' },
+  { label: 'Booth Team', value: 'booth_team' },
+  { label: 'Village Leader', value: 'village_leader' },
+  { label: 'Both Tags', value: 'both' },
+];
+
+export const MIGRATED_DESTINATION_FILTER_OPTIONS: Option[] = [
+  { label: 'All Shifted', value: '' },
+  { label: 'With Destination', value: 'true' },
+  { label: 'Destination Missing', value: 'false' },
+];
+
+export const INFLUENCER_SOURCE_FILTER_OPTIONS: Option[] = [
+  { label: 'All Influencers', value: 'all' },
+  { label: 'Social Influencer', value: 'social' },
+  { label: 'External Influencer', value: 'external' },
+  { label: 'Family Influencer', value: 'family' },
+];
+
 
 

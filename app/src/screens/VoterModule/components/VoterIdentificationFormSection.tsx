@@ -328,6 +328,17 @@ export const VoterIdentificationFormSection: React.FC<VoterIdentificationFormSec
         onSelect={(val) => setFormData((prev: any) => ({ ...prev, status: val }))}
       />
 
+      {String(formData.status || '').toUpperCase() === 'SHIFTED' && (
+        <AppTextInput
+          label={t('migratedTo')}
+          placeholder={t('migratedToPlaceholder')}
+          value={formData.migratedTo || ''}
+          editable={canEditVoterStatus}
+          icon="map-marker-path"
+          onChangeText={(val) => setFormData((prev: any) => ({ ...prev, migratedTo: val }))}
+        />
+      )}
+
       {/* Voter Type */}
       <AppDropdown
         value={formData.voterType}

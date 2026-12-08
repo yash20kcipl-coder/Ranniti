@@ -19,6 +19,7 @@ import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
 import {
   getAgeGroupOptions,
   getVoterTypeOptions,
+  getVoterTagOptions,
 } from '../../../constants/dropdownOptions';
 
 export interface VoterFilterParams {
@@ -32,6 +33,7 @@ export interface VoterFilterParams {
   voterType?: string;
   politicalView?: string;
   influencerRole?: string;
+  tags?: string;
   supportingParty?: string;
 }
 
@@ -123,6 +125,7 @@ export const VoterFilterModal: React.FC<VoterFilterModalProps> = ({
   const [selectedVoterType, setSelectedVoterType] = useState(filters.voterType || '');
   const [selectedIsDead, setSelectedIsDead] = useState(filters.isDead || '');
   const [selectedInfluencerRole, setSelectedInfluencerRole] = useState(filters.influencerRole || '');
+  const [selectedTags, setSelectedTags] = useState(filters.tags || '');
   const [selectedBooth, setSelectedBooth] = useState(filters.boothNo || 'All');
   const [selectedAc, setSelectedAc] = useState(filters.acId || '');
 
@@ -143,6 +146,7 @@ export const VoterFilterModal: React.FC<VoterFilterModalProps> = ({
       setSelectedVoterType(filters.voterType || '');
       setSelectedIsDead(filters.isDead || '');
       setSelectedInfluencerRole(filters.influencerRole || '');
+      setSelectedTags(filters.tags || '');
       setSelectedBooth(filters.boothNo || 'All');
       setSelectedAc(filters.acId || '');
     }
@@ -164,6 +168,7 @@ export const VoterFilterModal: React.FC<VoterFilterModalProps> = ({
     Boolean(selectedVoterType),
     Boolean(selectedIsDead),
     Boolean(selectedInfluencerRole),
+    Boolean(selectedTags),
     selectedBooth !== 'All',
     Boolean(selectedAc),
   ].filter(Boolean).length;
@@ -177,6 +182,7 @@ export const VoterFilterModal: React.FC<VoterFilterModalProps> = ({
       voterType: selectedVoterType,
       isDead: selectedIsDead,
       influencerRole: selectedInfluencerRole,
+      tags: selectedTags,
       boothNo: selectedBooth,
       acId: selectedAc,
     });
@@ -564,6 +570,41 @@ export const VoterFilterModal: React.FC<VoterFilterModalProps> = ({
             </View>
           </>
         )}
+
+        <View style={styles.divider} />
+
+        {/* ─── Voter Tags (Booth Team, Village Leader) ─── */}
+        <View style={styles.sectionHeaderRow}>
+          <Text style={styles.sectionTitle}>{t('voterTags')}</Text>
+          {selectedTags ? (
+            <TouchableOpacity onPress={() => setSelectedTags('')}>
+              <Text style={styles.clearText}>{t('clear') || 'Clear'}</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+        <View style={styles.segmentedContainer}>
+          {getVoterTagOptions(t, true).map((opt) => {
+            const currentVal = selectedTags || 'all';
+            const isActive = currentVal === opt.id;
+            return (
+              <TouchableOpacity
+                key={opt.id}
+                style={[styles.segmentBtn, isActive && styles.segmentBtnActive]}
+                onPress={() => setSelectedTags(opt.id === 'all' ? '' : opt.id)}
+                activeOpacity={0.7}
+              >
+                <MaterialDesignIcons
+                  name={(opt.icon as any) || 'tag-outline'}
+                  size={15}
+                  color={isActive ? theme.colors.primary : theme.colors.textSecondary}
+                />
+                <Text style={[styles.segmentText, isActive && styles.segmentTextActive]}>
+                  {opt.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
 
         <View style={styles.divider} />
 

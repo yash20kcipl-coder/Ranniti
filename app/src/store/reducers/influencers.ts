@@ -14,6 +14,7 @@ export interface SocialInfluencer {
   influenceArea?: string;
   socialInfluencerScope?: 'booth' | 'ac' | null;
   isFamilyInfluencer?: boolean;
+  isExternal?: boolean;
   influencedVotersCount: number;
   influencedVoters: Array<{
     id: string;

@@ -14,4 +14,19 @@ export default defineConfig({
       '@': path.resolve(import.meta.dirname, './src'),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        assetFileNames: (assetInfo) => {
+          const isMjs =
+            assetInfo.names?.some((n) => n.endsWith('.mjs')) ||
+            assetInfo.name?.endsWith('.mjs');
+          if (isMjs) {
+            return 'assets/[name]-[hash].js';
+          }
+          return 'assets/[name]-[hash][extname]';
+        },
+      },
+    },
+  },
 })

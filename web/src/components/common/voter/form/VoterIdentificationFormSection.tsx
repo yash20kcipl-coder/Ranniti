@@ -1,6 +1,6 @@
 import React from 'react';
 import SectionContainer from '../SectionContainer';
-import { IdCard, AlertTriangle } from 'lucide-react';
+import { IdCard, AlertTriangle, MapPin } from 'lucide-react';
 import FormInput from '@/components/common/FormInput';
 import type { Option } from '@/components/common/FormInput';
 import { FileUploadInput } from '@/components/common/FileUploadInput';
@@ -110,6 +110,20 @@ export const VoterIdentificationFormSection: React.FC<VoterIdentificationFormSec
             onChange={handleChange}
             options={voterTypeOptions}
           />
+
+          {String(formData.status || '').toUpperCase() === 'SHIFTED' && (
+            <div className="sm:col-span-2 md:col-span-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-800/40 p-3.5">
+              <FormInput
+                label="Shifted To"
+                name="migratedTo"
+                value={formData.migratedTo || ''}
+                onChange={handleChange}
+                icon={<MapPin className="w-4 h-4 text-amber-600 dark:text-amber-400" />}
+                placeholder="e.g. Surat, Ahmedabad, Mumbai..."
+                helperText="Specify the city, village, or address where this voter has shifted"
+              />
+            </div>
+          )}
 
           <FormInput
             label="Gender"

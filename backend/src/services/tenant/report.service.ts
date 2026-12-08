@@ -840,6 +840,588 @@ export class TenantReportService {
       rows
     );
   }
+
+  async getVoterTagsReport(
+    tenantDbName: string,
+    filters: {
+      tag?: string;
+      boothId?: string;
+      acId?: string;
+      partyId?: string;
+      search?: string;
+      page?: number;
+      limit?: number;
+    }
+  ) {
+    const page = Math.max(1, filters.page || 1);
+    const limit = Math.min(200, Math.max(1, filters.limit || 25));
+    const offset = (page - 1) * limit;
+
+    const baseConditions: string[] = [];
+    const values: any[] = [];
+    let paramIdx = 1;
+
+    if (filters.boothId && filters.boothId !== 'all') {
+      baseConditions.push(`v.booth_id = $${paramIdx}`);
+      values.push(filters.boothId);
+      paramIdx++;
+    }
+    if (filters.acId && filters.acId !== 'all') {
+      baseConditions.push(`v.ac_id = $${paramIdx}`);
+      values.push(filters.acId);
+      paramIdx++;
+    }
+    if (filters.partyId && filters.partyId !== 'all') {
+      baseConditions.push(`v.party_id = $${paramIdx}`);
+      values.push(filters.partyId);
+      paramIdx++;
+    }
+    if (filters.search && filters.search.trim()) {
+      const q = `%${filters.search.trim()}%`;
+      baseConditions.push(
+        `(v.eng_first_name ILIKE $${paramIdx} OR v.eng_surname ILIKE $${paramIdx} OR v.first_name ILIKE $${paramIdx} OR v.epic_no ILIKE $${paramIdx} OR v.mobile_no ILIKE $${paramIdx} OR v.village ILIKE $${paramIdx} OR v.taluka ILIKE $${paramIdx})`
+      );
+      values.push(q);
+      paramIdx++;
+    }
+
+    const baseWhere = baseConditions.length > 0 ? `WHERE ${baseConditions.join(' AND ')}` : '';
+
+    const tagConditions = [...baseConditions];
+    if (filters.tag === 'booth_team') {
+      tagConditions.push(`v.tags @> ARRAY['booth_team']::text[]`);
+    } else if (filters.tag === 'village_leader') {
+      tagConditions.push(`v.tags @> ARRAY['village_leader']::text[]`);
+    } else if (filters.tag === 'both') {
+      tagConditions.push(`v.tags @> ARRAY['booth_team', 'village_leader']::text[]`);
+    } else {
+      tagConditions.push(`COALESCE(cardinality(v.tags), 0) > 0`);
+    }
+    const listWhere = `WHERE ${tagConditions.join(' AND ')}`;
+
+    const summarySql = `
+      SELECT
+        COUNT(*) FILTER (WHERE COALESCE(cardinality(v.tags), 0) > 0)::int AS "totalTagged",
+        COUNT(*) FILTER (WHERE v.tags @> ARRAY['booth_team']::text[])::int AS "boothTeamCount",
+        COUNT(*) FILTER (WHERE v.tags @> ARRAY['village_leader']::text[])::int AS "villageLeaderCount",
+        COUNT(*) FILTER (WHERE v.tags @> ARRAY['booth_team', 'village_leader']::text[])::int AS "bothTagsCount"
+      FROM voters v
+      ${baseWhere}
+    `;
+
+    const countSql = `SELECT COUNT(*)::int AS total FROM voters v ${listWhere}`;
+
+    const listSql = `
+      SELECT
+        v.id,
+        v.epic_no AS "epicNo",
+        COALESCE(
+          NULLIF(CONCAT_WS(' ', NULLIF(v.eng_first_name, ''), NULLIF(v.eng_middle_name, ''), NULLIF(v.eng_surname, '')), ''),
+          CONCAT_WS(' ', NULLIF(v.first_name, ''), NULLIF(v.middle_name, ''), NULLIF(v.surname, ''))
+        ) AS "voterName",
+        v.mobile_no AS "mobileNo",
+        v.gender,
+        v.age,
+        v.avatar AS "voterAvatar",
+        v.booth_id AS "boothId",
+        b.booth_number AS "boothNumber",
+        b.name AS "boothName",
+        v.taluka,
+        v.village,
+        v.party_id AS "partyId",
+        p.name AS "partyName",
+        p.abbreviation AS "partyAbbreviation",
+        COALESCE(v.tags, '{}') AS "tags",
+        v.updated_at AS "updatedAt"
+      FROM voters v
+      LEFT JOIN booths b ON v.booth_id = b.id
+      LEFT JOIN parties p ON v.party_id = p.id
+      ${listWhere}
+      ORDER BY b.booth_number ASC NULLS LAST, v.serial_no ASC NULLS LAST, v.eng_first_name ASC NULLS LAST
+      LIMIT $${paramIdx} OFFSET $${paramIdx + 1}
+    `;
+
+    const [summaryRes, countRes, listRes] = await Promise.all([
+      TenantPoolManager.query(tenantDbName, summarySql, values),
+      TenantPoolManager.query(tenantDbName, countSql, values),
+      TenantPoolManager.query(tenantDbName, listSql, [...values, limit, offset]),
+    ]);
+
+    const total = countRes.rows[0]?.total || 0;
+    const summary = summaryRes.rows[0] || {
+      totalTagged: 0,
+      boothTeamCount: 0,
+      villageLeaderCount: 0,
+      bothTagsCount: 0,
+    };
+
+    return {
+      summary,
+      items: listRes.rows,
+      total,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    };
+  }
+
+  async exportVoterTagsExcel(
+    tenantDbName: string,
+    filters: {
+      tag?: string;
+      boothId?: string;
+      acId?: string;
+      partyId?: string;
+      search?: string;
+    },
+    res: Response
+  ): Promise<void> {
+    const result = await this.getVoterTagsReport(tenantDbName, {
+      ...filters,
+      page: 1,
+      limit: 50000,
+    });
+
+    const TAG_LABELS: Record<string, string> = {
+      booth_team: 'Booth Team',
+      village_leader: 'Village Leader',
+    };
+
+    const rows = (result.items as any[]).map((item, idx) => ({
+      srNo: idx + 1,
+      epicNo: item.epicNo || '',
+      voterName: item.voterName || '',
+      mobileNo: item.mobileNo || '',
+      boothNo: item.boothNumber ? `#${item.boothNumber}` : '',
+      boothName: item.boothName || '',
+      taluka: item.taluka || '',
+      village: item.village || '',
+      partyName: item.partyAbbreviation || item.partyName || '',
+      tags: Array.isArray(item.tags)
+        ? item.tags.map((t: string) => TAG_LABELS[t] || t).join(', ')
+        : '',
+    }));
+
+    await this.streamExcel(
+      res,
+      'Voter_Tags_Report.xlsx',
+      'Voter Tags',
+      [
+        { header: 'Sr No', key: 'srNo', width: 8 },
+        { header: 'EPIC No', key: 'epicNo', width: 16 },
+        { header: 'Voter Name', key: 'voterName', width: 26 },
+        { header: 'Mobile No', key: 'mobileNo', width: 15 },
+        { header: 'Booth No', key: 'boothNo', width: 12 },
+        { header: 'Booth Name', key: 'boothName', width: 26 },
+        { header: 'Taluka', key: 'taluka', width: 18 },
+        { header: 'Village', key: 'village', width: 18 },
+        { header: 'Party', key: 'partyName', width: 14 },
+        { header: 'Tags', key: 'tags', width: 28 },
+      ],
+      rows
+    );
+  }
+
+  async getMigratedVotersReport(
+    tenantDbName: string,
+    filters: {
+      boothId?: string;
+      acId?: string;
+      hasDestination?: string;
+      search?: string;
+      page?: number;
+      limit?: number;
+    }
+  ) {
+    const page = Math.max(1, filters.page || 1);
+    const limit = Math.min(200, Math.max(1, filters.limit || 25));
+    const offset = (page - 1) * limit;
+
+    const baseConditions: string[] = [
+      `(LOWER(COALESCE(v.status, '')) = 'shifted' OR NULLIF(TRIM(COALESCE(v.migrated_to, '')), '') IS NOT NULL)`,
+    ];
+    const values: any[] = [];
+    let paramIdx = 1;
+
+    if (filters.boothId && filters.boothId !== 'all') {
+      baseConditions.push(`v.booth_id = $${paramIdx}`);
+      values.push(filters.boothId);
+      paramIdx++;
+    }
+    if (filters.acId && filters.acId !== 'all') {
+      baseConditions.push(`v.ac_id = $${paramIdx}`);
+      values.push(filters.acId);
+      paramIdx++;
+    }
+    if (filters.search && filters.search.trim()) {
+      const q = `%${filters.search.trim()}%`;
+      baseConditions.push(
+        `(v.eng_first_name ILIKE $${paramIdx} OR v.eng_surname ILIKE $${paramIdx} OR v.first_name ILIKE $${paramIdx} OR v.epic_no ILIKE $${paramIdx} OR v.mobile_no ILIKE $${paramIdx} OR v.village ILIKE $${paramIdx} OR v.taluka ILIKE $${paramIdx} OR v.migrated_to ILIKE $${paramIdx})`
+      );
+      values.push(q);
+      paramIdx++;
+    }
+
+    const baseWhere = `WHERE ${baseConditions.join(' AND ')}`;
+
+    const listConditions = [...baseConditions];
+    if (filters.hasDestination === 'true') {
+      listConditions.push(`NULLIF(TRIM(COALESCE(v.migrated_to, '')), '') IS NOT NULL`);
+    } else if (filters.hasDestination === 'false') {
+      listConditions.push(`NULLIF(TRIM(COALESCE(v.migrated_to, '')), '') IS NULL`);
+    }
+    const listWhere = `WHERE ${listConditions.join(' AND ')}`;
+
+    const summarySql = `
+      SELECT
+        COUNT(*)::int AS "totalMigrated",
+        COUNT(*) FILTER (WHERE NULLIF(TRIM(COALESCE(v.migrated_to, '')), '') IS NOT NULL)::int AS "withDestinationCount",
+        COUNT(*) FILTER (WHERE NULLIF(TRIM(COALESCE(v.migrated_to, '')), '') IS NULL)::int AS "withoutDestinationCount",
+        COUNT(DISTINCT v.booth_id) FILTER (WHERE v.booth_id IS NOT NULL)::int AS "affectedBoothsCount"
+      FROM voters v
+      ${baseWhere}
+    `;
+
+    const countSql = `SELECT COUNT(*)::int AS total FROM voters v ${listWhere}`;
+
+    const listSql = `
+      SELECT
+        v.id,
+        v.epic_no AS "epicNo",
+        COALESCE(
+          NULLIF(CONCAT_WS(' ', NULLIF(v.eng_first_name, ''), NULLIF(v.eng_middle_name, ''), NULLIF(v.eng_surname, '')), ''),
+          CONCAT_WS(' ', NULLIF(v.first_name, ''), NULLIF(v.middle_name, ''), NULLIF(v.surname, ''))
+        ) AS "voterName",
+        v.mobile_no AS "mobileNo",
+        v.gender,
+        v.age,
+        v.avatar AS "voterAvatar",
+        v.status,
+        v.migrated_to AS "migratedTo",
+        v.booth_id AS "boothId",
+        b.booth_number AS "boothNumber",
+        b.name AS "boothName",
+        v.taluka,
+        v.village,
+        v.party_id AS "partyId",
+        p.name AS "partyName",
+        p.abbreviation AS "partyAbbreviation",
+        v.updated_at AS "updatedAt"
+      FROM voters v
+      LEFT JOIN booths b ON v.booth_id = b.id
+      LEFT JOIN parties p ON v.party_id = p.id
+      ${listWhere}
+      ORDER BY v.updated_at DESC NULLS LAST, b.booth_number ASC NULLS LAST, v.serial_no ASC NULLS LAST
+      LIMIT $${paramIdx} OFFSET $${paramIdx + 1}
+    `;
+
+    const [summaryRes, countRes, listRes] = await Promise.all([
+      TenantPoolManager.query(tenantDbName, summarySql, values),
+      TenantPoolManager.query(tenantDbName, countSql, values),
+      TenantPoolManager.query(tenantDbName, listSql, [...values, limit, offset]),
+    ]);
+
+    const total = countRes.rows[0]?.total || 0;
+    const summary = summaryRes.rows[0] || {
+      totalMigrated: 0,
+      withDestinationCount: 0,
+      withoutDestinationCount: 0,
+      affectedBoothsCount: 0,
+    };
+
+    return {
+      summary,
+      items: listRes.rows,
+      total,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    };
+  }
+
+  async exportMigratedVotersExcel(
+    tenantDbName: string,
+    filters: {
+      boothId?: string;
+      acId?: string;
+      hasDestination?: string;
+      search?: string;
+    },
+    res: Response
+  ): Promise<void> {
+    const result = await this.getMigratedVotersReport(tenantDbName, {
+      ...filters,
+      page: 1,
+      limit: 50000,
+    });
+
+    const rows = (result.items as any[]).map((item, idx) => ({
+      srNo: idx + 1,
+      epicNo: item.epicNo || '',
+      voterName: item.voterName || '',
+      mobileNo: item.mobileNo || '',
+      boothNo: item.boothNumber ? `#${item.boothNumber}` : '',
+      boothName: item.boothName || '',
+      taluka: item.taluka || '',
+      village: item.village || '',
+      migratedTo: item.migratedTo || 'Not Specified',
+      partyName: item.partyAbbreviation || item.partyName || '',
+    }));
+
+    await this.streamExcel(
+      res,
+      'Migrated_Voters_Report.xlsx',
+      'Migrated Voters',
+      [
+        { header: 'Sr No', key: 'srNo', width: 8 },
+        { header: 'EPIC No', key: 'epicNo', width: 16 },
+        { header: 'Voter Name', key: 'voterName', width: 26 },
+        { header: 'Mobile No', key: 'mobileNo', width: 15 },
+        { header: 'Booth No', key: 'boothNo', width: 12 },
+        { header: 'Booth Name', key: 'boothName', width: 26 },
+        { header: 'Taluka', key: 'taluka', width: 18 },
+        { header: 'Village', key: 'village', width: 18 },
+        { header: 'Migrated To', key: 'migratedTo', width: 28 },
+        { header: 'Party', key: 'partyName', width: 14 },
+      ],
+      rows
+    );
+  }
+
+  async getInfluencerReport(
+    tenantDbName: string,
+    params: {
+      sourceType?: string;
+      roleType?: string;
+      boothId?: string;
+      search?: string;
+      page?: number;
+      limit?: number;
+      forExport?: boolean;
+    }
+  ) {
+    const page = Math.max(1, Number(params.page) || 1);
+    const maxLimit = params.forExport ? 10000 : 200;
+    const limit = Math.max(1, Math.min(maxLimit, Number(params.limit) || 25));
+    const offset = (page - 1) * limit;
+
+    const validSources = ['external', 'voter', 'social', 'family'];
+    const sourceType = validSources.includes(params.sourceType || '') ? params.sourceType! : 'all';
+    const roleType = params.roleType === 'social' || params.roleType === 'family' ? params.roleType : 'all';
+
+    const effectiveRole =
+      sourceType === 'social' || sourceType === 'family' ? sourceType : roleType;
+
+    const voterRoleCondition =
+      effectiveRole === 'social'
+        ? `v.social_influencer_scope IS NOT NULL`
+        : effectiveRole === 'family'
+          ? `v.is_family_influencer = TRUE`
+          : `(v.is_family_influencer = TRUE OR v.social_influencer_scope IS NOT NULL)`;
+
+    const voterConds: string[] = [voterRoleCondition];
+    const extConds: string[] = [];
+    const values: any[] = [];
+    let idx = 1;
+
+    if (params.boothId) {
+      voterConds.push(`v.booth_id = $${idx}`);
+      extConds.push(`(ei.booth_id = $${idx} OR ei.social_influencer_scope = 'ac')`);
+      values.push(params.boothId);
+      idx++;
+    }
+
+    if (params.search && params.search.trim()) {
+      const pattern = `%${params.search.trim()}%`;
+      voterConds.push(
+        `(v.epic_no ILIKE $${idx} OR v.mobile_no ILIKE $${idx} OR v.eng_first_name ILIKE $${idx} OR v.eng_middle_name ILIKE $${idx} OR v.eng_surname ILIKE $${idx} OR v.first_name ILIKE $${idx} OR v.middle_name ILIKE $${idx} OR v.surname ILIKE $${idx})`
+      );
+      extConds.push(`(ei.name ILIKE $${idx} OR ei.mobile_no ILIKE $${idx})`);
+      values.push(pattern);
+      idx++;
+    }
+
+    const voterWhere = `WHERE ${voterConds.join(' AND ')}`;
+    const extWhere = extConds.length > 0 ? `WHERE ${extConds.join(' AND ')}` : '';
+
+    const countsCtes = `
+      fam_counts AS (
+        SELECT family_influencer_id AS id, COUNT(*)::int AS cnt
+        FROM voters
+        WHERE family_influencer_id IS NOT NULL
+        GROUP BY family_influencer_id
+      ),
+      soc_counts AS (
+        SELECT social_influencer_id AS id, COUNT(*)::int AS cnt
+        FROM voters
+        WHERE social_influencer_id IS NOT NULL
+        GROUP BY social_influencer_id
+      ),
+      ext_counts AS (
+        SELECT external_social_influencer_id AS id, COUNT(*)::int AS cnt
+        FROM voters
+        WHERE external_social_influencer_id IS NOT NULL
+        GROUP BY external_social_influencer_id
+      )
+    `;
+
+    const voterCte = `
+      SELECT
+        v.id,
+        COALESCE(NULLIF(CONCAT_WS(' ', NULLIF(v.eng_first_name, ''), NULLIF(v.eng_middle_name, ''), NULLIF(v.eng_surname, '')), ''), CONCAT_WS(' ', NULLIF(v.first_name, ''), NULLIF(v.middle_name, ''), NULLIF(v.surname, ''))) AS name,
+        v.epic_no AS "epicNo",
+        v.mobile_no AS "mobileNo",
+        v.avatar,
+        v.booth_id AS "boothId",
+        b.name AS "boothName",
+        b.booth_number AS "boothNumber",
+        v.ac_id AS "acId",
+        'voter'::text AS "sourceType",
+        FALSE AS "isExternal",
+        COALESCE(v.is_family_influencer, FALSE) AS "isFamilyInfluencer",
+        v.social_influencer_scope AS "socialInfluencerScope",
+        (COALESCE(fc.cnt, 0) + COALESCE(sc.cnt, 0))::int AS "influencedVotersCount",
+        v.created_at AS "createdAt"
+      FROM voters v
+      LEFT JOIN booths b ON v.booth_id = b.id
+      LEFT JOIN fam_counts fc ON fc.id = v.id
+      LEFT JOIN soc_counts sc ON sc.id = v.id
+      ${voterWhere}
+    `;
+
+    const extCte = `
+      SELECT
+        ei.id,
+        ei.name,
+        'EXTERNAL'::text AS "epicNo",
+        ei.mobile_no AS "mobileNo",
+        NULL::text AS avatar,
+        ei.booth_id AS "boothId",
+        b.name AS "boothName",
+        b.booth_number AS "boothNumber",
+        b.ac_id AS "acId",
+        'external'::text AS "sourceType",
+        TRUE AS "isExternal",
+        FALSE AS "isFamilyInfluencer",
+        ei.social_influencer_scope AS "socialInfluencerScope",
+        COALESCE(ec.cnt, 0)::int AS "influencedVotersCount",
+        ei.created_at AS "createdAt"
+      FROM external_influencers ei
+      LEFT JOIN booths b ON ei.booth_id = b.id
+      LEFT JOIN ext_counts ec ON ec.id = ei.id
+      ${extWhere}
+    `;
+
+    const includeExternal =
+      (sourceType === 'all' || sourceType === 'external') && effectiveRole !== 'family';
+    const includeVoter = sourceType !== 'external';
+
+    const unionSql =
+      includeExternal && includeVoter
+        ? `${extCte} UNION ALL ${voterCte}`
+        : includeExternal
+          ? extCte
+          : includeVoter
+            ? voterCte
+            : `${extCte} WHERE 1 = 0`;
+
+    const summarySql = `
+      WITH ${countsCtes},
+      unified AS (${unionSql})
+      SELECT
+        COUNT(*)::int AS "totalInfluencers",
+        COUNT(*) FILTER (WHERE "isExternal" = TRUE)::int AS "externalCount",
+        COUNT(*) FILTER (WHERE "isExternal" = FALSE)::int AS "voterInfluencerCount",
+        COALESCE(SUM("influencedVotersCount"), 0)::int AS "totalLinkedVoters"
+      FROM unified
+    `;
+
+    const dataSql = `
+      WITH ${countsCtes},
+      unified AS (${unionSql})
+      SELECT *
+      FROM unified
+      ORDER BY "isExternal" DESC, "influencedVotersCount" DESC, "createdAt" DESC, name ASC
+      LIMIT $${idx} OFFSET $${idx + 1}
+    `;
+
+    const [summaryRes, dataRes] = await Promise.all([
+      TenantPoolManager.query(tenantDbName, summarySql, values),
+      TenantPoolManager.query(tenantDbName, dataSql, [...values, limit, offset]),
+    ]);
+
+    const summary = summaryRes.rows[0] || {
+      totalInfluencers: 0,
+      externalCount: 0,
+      voterInfluencerCount: 0,
+      totalLinkedVoters: 0,
+    };
+    const total = summary.totalInfluencers || 0;
+
+    return {
+      items: dataRes.rows,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit) || 1,
+      summary,
+    };
+  }
+
+  async exportInfluencerReportExcel(
+    tenantDbName: string,
+    params: {
+      sourceType?: string;
+      roleType?: string;
+      boothId?: string;
+      search?: string;
+    },
+    res: any
+  ) {
+    const result = await this.getInfluencerReport(tenantDbName, {
+      ...params,
+      page: 1,
+      limit: 10000,
+      forExport: true,
+    });
+
+    const rows = (result.items || []).map((item: any, index: number) => ({
+      srNo: index + 1,
+      name: item.name || '',
+      sourceType: item.isExternal ? 'External Influencer' : 'Voter Influencer',
+      role: [
+        item.socialInfluencerScope === 'ac'
+          ? 'Social (AC)'
+          : item.socialInfluencerScope === 'booth'
+            ? 'Social (Booth)'
+            : null,
+        item.isFamilyInfluencer ? 'Family Head' : null,
+      ]
+        .filter(Boolean)
+        .join(', '),
+      mobileNo: item.mobileNo || '',
+      epicNo: item.epicNo || '',
+      booth: item.boothNumber ? `#${item.boothNumber} ${item.boothName || ''}`.trim() : item.boothName || 'AC-Wide',
+      linkedVoters: item.influencedVotersCount || 0,
+    }));
+
+    await this.streamExcel(
+      res,
+      'Influencer_Report.xlsx',
+      'Influencers',
+      [
+        { header: 'Sr No', key: 'srNo', width: 8 },
+        { header: 'Influencer Name', key: 'name', width: 28 },
+        { header: 'Type', key: 'sourceType', width: 20 },
+        { header: 'Role / Scope', key: 'role', width: 22 },
+        { header: 'Mobile No', key: 'mobileNo', width: 16 },
+        { header: 'EPIC No', key: 'epicNo', width: 16 },
+        { header: 'Booth', key: 'booth', width: 26 },
+        { header: 'Linked Voters', key: 'linkedVoters', width: 14 },
+      ],
+      rows
+    );
+  }
 }
 
 export const tenantReportService = new TenantReportService();

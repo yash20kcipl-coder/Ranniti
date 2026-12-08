@@ -5,6 +5,7 @@ import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
 import { FontFamily } from '../../../utils/typography';
 import { rfValue } from '../../../utils/responsive';
 import { Theme } from '../../../constants/theme';
+import { getVoterTagOptions } from '../../../constants/dropdownOptions';
 
 export interface VoterInfluencerFormSectionProps {
   formData: any;
@@ -405,6 +406,55 @@ export const VoterInfluencerFormSection: React.FC<VoterInfluencerFormSectionProp
           </Text>
         )}
       </View>
+
+      {/* Voter Tags (Booth Team, Village Leader) */}
+      <View style={[styles.tagsSection, { borderTopColor: theme.colors.border }]}>
+        <Text style={[styles.tagsSectionTitle, { color: theme.colors.text }]}>
+          {t('voterTags')}
+        </Text>
+        <View style={styles.tagsChipsRow}>
+          {getVoterTagOptions(t).map((opt) => {
+            const selectedTags: string[] = Array.isArray(formData.tags) ? formData.tags : [];
+            const isSelected = selectedTags.includes(opt.id);
+            return (
+              <TouchableOpacity
+                key={opt.id}
+                activeOpacity={0.75}
+                onPress={() => {
+                  setFormData((prev: any) => {
+                    const current: string[] = Array.isArray(prev.tags) ? prev.tags : [];
+                    const next = current.includes(opt.id)
+                      ? current.filter((tagId) => tagId !== opt.id)
+                      : [...current, opt.id];
+                    return { ...prev, tags: next };
+                  });
+                }}
+                style={[
+                  styles.tagChip,
+                  {
+                    backgroundColor: isSelected ? theme.colors.primary + '15' : theme.colors.background,
+                    borderColor: isSelected ? theme.colors.primary : theme.colors.border,
+                  },
+                ]}
+              >
+                <MaterialDesignIcons
+                  name={isSelected ? 'check-circle' : (opt.icon as any) || 'tag-outline'}
+                  size={16}
+                  color={isSelected ? theme.colors.primary : theme.colors.textSecondary}
+                />
+                <Text
+                  style={[
+                    styles.tagChipText,
+                    { color: isSelected ? theme.colors.primary : theme.colors.text },
+                  ]}
+                >
+                  {opt.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </View>
     </View>
   );
 };
@@ -553,5 +603,33 @@ const styles = StyleSheet.create({
     marginTop: 8,
     textAlign: 'center',
     paddingHorizontal: 8,
+  },
+  tagsSection: {
+    marginTop: 14,
+    paddingTop: 14,
+    borderTopWidth: 1,
+  },
+  tagsSectionTitle: {
+    fontSize: rfValue(13),
+    fontFamily: FontFamily.bodyBold,
+    marginBottom: 10,
+  },
+  tagsChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  tagChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    gap: 6,
+  },
+  tagChipText: {
+    fontSize: rfValue(12),
+    fontFamily: FontFamily.medium,
   },
 });

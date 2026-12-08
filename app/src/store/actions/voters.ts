@@ -123,6 +123,8 @@ export const mapApiVoterToVoter = (item: any): Voter => {
     socialInfluencerName: item.socialInfluencerName || '',
     socialInfluencerEpic: item.socialInfluencerEpic || '',
     socialInfluencedCount: Number(item.socialInfluencedCount) || 0,
+    tags: Array.isArray(item.tags) ? item.tags : [],
+    migratedTo: item.migratedTo || undefined,
   };
 };
 
@@ -172,6 +174,7 @@ export const fetchVotersAction = (
         if (filters.influencerRole === 'family') params.isFamilyInfluencer = true;
         if (filters.influencerRole === 'social') params.socialInfluencerScope = 'any';
       }
+      if (filters.tags && filters.tags !== 'all') params.tags = filters.tags;
       if (filters.society) params.society = filters.society;
 
       const response = await apiClient.get('/mobile/voters', { params });
@@ -458,6 +461,8 @@ export const addVoterAction = (newVoter: Record<string, any>, onSuccess?: (creat
         socialInfluencerScope: v.socialInfluencerScope || null,
         familyInfluencerId: v.isFamilyInfluencer ? null : (v.familyInfluencerId || null),
         socialInfluencerId: v.socialInfluencerId || null,
+        tags: Array.isArray(v.tags) ? v.tags : [],
+        migratedTo: v.migratedTo?.trim() || null,
 
         // Demographics & Contact
         mobileNo: v.mobileNo?.trim() || v.mobile?.trim() || null,
@@ -535,6 +540,8 @@ export const updateVoterAction = (voterData: Record<string, any>, onSuccess?: (u
           familyInfluencerId: v.isFamilyInfluencer ? null : (v.familyInfluencerId || null),
         }),
         ...(v.socialInfluencerId !== undefined && { socialInfluencerId: v.socialInfluencerId || null }),
+        ...(v.tags !== undefined && { tags: Array.isArray(v.tags) ? v.tags : [] }),
+        ...(v.migratedTo !== undefined && { migratedTo: v.migratedTo?.trim() || null }),
 
         // Demographics & Contact
         ...((v.mobileNo !== undefined || v.mobile !== undefined) && {
@@ -638,6 +645,24 @@ export const bulkAssignInfluencerAction = (payload: {
       return res?.data?.data || res?.data;
     } catch (err: any) {
       console.error('Bulk assign influencer error:', err);
+      throw err;
+    }
+  };
+};
+
+export const bulkAssignVoterTagsAction = (payload: {
+  voterIds: string[];
+  tags: string[];
+  mode?: 'add' | 'remove' | 'replace';
+}) => {
+  return async (dispatch: Dispatch) => {
+    try {
+      const res = await apiClient.post('/mobile/voters/bulk-assign-tags', payload);
+      await dispatch(fetchVotersAction(1, false) as any);
+      return res?.data?.data || res?.data;
+    } catch (err: any) {
+      console.error('Bulk assign voter tags error:', err);
+      toast.error(err?.response?.data?.message || 'Failed to update voter tags');
       throw err;
     }
   };

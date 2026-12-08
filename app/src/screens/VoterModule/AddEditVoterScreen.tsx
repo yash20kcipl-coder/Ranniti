@@ -127,7 +127,7 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
     casteName: existingVoter?.casteName || '',
     subcasteName: existingVoter?.subcasteName || '',
     voterType: existingVoter?.voterType || existingVoter?.supportingParty || 'Voter',
-    status: existingVoter?.status || 'ACTIVE',
+    status: String(existingVoter?.status || 'ACTIVE').toUpperCase(),
     isDead: Boolean(existingVoter?.isDead),
     bloodGroup: existingVoter?.bloodGroup || '',
     avatar: existingVoter?.avatar || existingVoter?.image || '',
@@ -140,6 +140,8 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
     socialInfluencerId: existingVoter?.socialInfluencerId ? String(existingVoter.socialInfluencerId) : '',
     isFamilyInfluencer: Boolean(existingVoter?.isFamilyInfluencer || existingVoter?.isFamilyHead),
     socialInfluencerScope: (existingVoter?.socialInfluencerScope || null) as 'booth' | 'ac' | null,
+    tags: Array.isArray(existingVoter?.tags) ? existingVoter.tags : ([] as string[]),
+    migratedTo: existingVoter?.migratedTo || '',
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -221,6 +223,8 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
               familyInfluencerId: freshVoter.familyInfluencerId ? String(freshVoter.familyInfluencerId) : '',
               socialInfluencerId: freshVoter.socialInfluencerId ? String(freshVoter.socialInfluencerId) : '',
               socialInfluencerScope: freshVoter.socialInfluencerScope || null,
+              tags: Array.isArray(freshVoter.tags) ? freshVoter.tags : prev.tags,
+              migratedTo: freshVoter.migratedTo || prev.migratedTo,
               guardianName: freshVoter.guardianName || freshVoter.relativeName || prev.guardianName,
               relativeName: freshVoter.relativeName || freshVoter.guardianName || prev.relativeName,
               relation: freshVoter.relation || prev.relation,
@@ -819,6 +823,11 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
       socialInfluencerScope: formData.socialInfluencerScope || null,
       familyInfluencerId: formData.isFamilyInfluencer ? null : (formData.familyInfluencerId || null),
       socialInfluencerId: formData.socialInfluencerId || null,
+      tags: Array.isArray(formData.tags) ? formData.tags : [],
+      migratedTo:
+        String(formData.status || '').toUpperCase() === 'SHIFTED'
+          ? formData.migratedTo?.trim() || null
+          : null,
 
       // Contact & Demographics
       mobileNo: formData.mobileNo?.trim() || null,

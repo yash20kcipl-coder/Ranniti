@@ -10,7 +10,12 @@ export class SuperAdminCasteService {
    */
   static async getAllCastes(): Promise<any[]> {
     const res = await query(`
-      SELECT c.*, r.name AS religion_name
+      SELECT
+        c.*,
+        c.religion_id AS "religionId",
+        r.name AS "religionName",
+        r.name AS religion_name,
+        c.parent_caste_id AS "parentCasteId"
       FROM castes c
       LEFT JOIN religions r ON c.religion_id = r.id
       ORDER BY c.name ASC

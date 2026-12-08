@@ -110,11 +110,12 @@ export const VoterDetailHeader: React.FC<VoterDetailHeaderProps> = ({ voter, t, 
             )}
 
             {/* Shifted Flag */}
-            {Boolean(voter.isShifted) && (
+            {(Boolean(voter.isShifted) || String(voter.status || '').toUpperCase() === 'SHIFTED' || Boolean(voter.migratedTo)) && (
               <View style={[styles.badge, { backgroundColor: '#FEF3C7', borderColor: '#FDE68A' }]}>
                 <MaterialDesignIcons name="account-arrow-right-outline" size={12} color="#D97706" />
                 <Text style={[styles.badgeText, { color: '#D97706' }]}>
                   {t('shifted')}
+                  {voter.migratedTo ? ` • ${voter.migratedTo}` : ''}
                 </Text>
               </View>
             )}
@@ -122,8 +123,8 @@ export const VoterDetailHeader: React.FC<VoterDetailHeaderProps> = ({ voter, t, 
         </View>
       </View>
 
-      {/* Influencer Highlight Banner */}
-      {(Boolean(voter.socialInfluencerScope) || Boolean(voter.isFamilyInfluencer) || Boolean(voter.isFamilyHead)) && (
+      {/* Influencer & Voter Tags Highlight Banner */}
+      {(Boolean(voter.socialInfluencerScope) || Boolean(voter.isFamilyInfluencer) || Boolean(voter.isFamilyHead) || (Array.isArray(voter.tags) && voter.tags.length > 0)) && (
         <View style={styles.influencerBanner}>
           {Boolean(voter.socialInfluencerScope) && (
             <View style={[styles.influencerChip, { backgroundColor: '#FEF3C7', borderColor: '#FDE68A' }]}>
@@ -142,6 +143,24 @@ export const VoterDetailHeader: React.FC<VoterDetailHeaderProps> = ({ voter, t, 
               <Text style={[styles.influencerChipText, { color: '#6D28D9' }]}>
                 {t('familyInfluencer')}
                 {voter.familyInfluencedCount ? ` • ${voter.familyInfluencedCount} ${t('votersCount')}` : ''}
+              </Text>
+            </View>
+          )}
+
+          {Array.isArray(voter.tags) && voter.tags.includes('booth_team') && (
+            <View style={[styles.influencerChip, { backgroundColor: '#D1FAE5', borderColor: '#A7F3D0' }]}>
+              <MaterialDesignIcons name="account-group" size={15} color="#059669" />
+              <Text style={[styles.influencerChipText, { color: '#047857' }]}>
+                {t('boothTeam')}
+              </Text>
+            </View>
+          )}
+
+          {Array.isArray(voter.tags) && voter.tags.includes('village_leader') && (
+            <View style={[styles.influencerChip, { backgroundColor: '#E0F2FE', borderColor: '#BAE6FD' }]}>
+              <MaterialDesignIcons name="home-account" size={15} color="#0284C7" />
+              <Text style={[styles.influencerChipText, { color: '#0369A1' }]}>
+                {t('villageLeader')}
               </Text>
             </View>
           )}

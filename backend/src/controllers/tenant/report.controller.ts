@@ -177,6 +177,152 @@ export class TenantReportController {
       res
     );
   });
+
+  getVoterTagsReport = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const tenantDbName = (req as any).tenantDbName || (req.user as any)?.tenantDbName;
+    if (!tenantDbName) {
+      res.status(400).json(ApiResponse.error('Tenant database context required', 400).body);
+      return;
+    }
+
+    const { tag, boothId, acId, partyId, search, page, limit } = req.query;
+    const result = await tenantReportService.getVoterTagsReport(tenantDbName, {
+      tag: tag ? String(tag) : undefined,
+      boothId: boothId ? String(boothId) : undefined,
+      acId: acId ? String(acId) : undefined,
+      partyId: partyId ? String(partyId) : undefined,
+      search: search ? String(search) : undefined,
+      page: page ? Number(page) : 1,
+      limit: limit ? Number(limit) : 25,
+    });
+
+    const formattedItems = result.items.map((item: any) =>
+      attachFileUrls(item, ['voterAvatar'], req)
+    );
+
+    const response = ApiResponse.success(
+      { ...result, items: formattedItems },
+      'Voter tags report retrieved successfully'
+    );
+    res.status(response.statusCode).json(response.body);
+  });
+
+  exportVoterTagsExcel = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const tenantDbName = (req as any).tenantDbName || (req.user as any)?.tenantDbName;
+    if (!tenantDbName) {
+      res.status(400).json(ApiResponse.error('Tenant database context required', 400).body);
+      return;
+    }
+
+    const { tag, boothId, acId, partyId, search } = req.query;
+    await tenantReportService.exportVoterTagsExcel(
+      tenantDbName,
+      {
+        tag: tag ? String(tag) : undefined,
+        boothId: boothId ? String(boothId) : undefined,
+        acId: acId ? String(acId) : undefined,
+        partyId: partyId ? String(partyId) : undefined,
+        search: search ? String(search) : undefined,
+      },
+      res
+    );
+  });
+
+  getMigratedVotersReport = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const tenantDbName = (req as any).tenantDbName || (req.user as any)?.tenantDbName;
+    if (!tenantDbName) {
+      res.status(400).json(ApiResponse.error('Tenant database context required', 400).body);
+      return;
+    }
+
+    const { boothId, acId, hasDestination, search, page, limit } = req.query;
+    const result = await tenantReportService.getMigratedVotersReport(tenantDbName, {
+      boothId: boothId ? String(boothId) : undefined,
+      acId: acId ? String(acId) : undefined,
+      hasDestination: hasDestination ? String(hasDestination) : undefined,
+      search: search ? String(search) : undefined,
+      page: page ? Number(page) : 1,
+      limit: limit ? Number(limit) : 25,
+    });
+
+    const formattedItems = result.items.map((item: any) =>
+      attachFileUrls(item, ['voterAvatar'], req)
+    );
+
+    const response = ApiResponse.success(
+      { ...result, items: formattedItems },
+      'Migrated voters report retrieved successfully'
+    );
+    res.status(response.statusCode).json(response.body);
+  });
+
+  exportMigratedVotersExcel = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const tenantDbName = (req as any).tenantDbName || (req.user as any)?.tenantDbName;
+    if (!tenantDbName) {
+      res.status(400).json(ApiResponse.error('Tenant database context required', 400).body);
+      return;
+    }
+
+    const { boothId, acId, hasDestination, search } = req.query;
+    await tenantReportService.exportMigratedVotersExcel(
+      tenantDbName,
+      {
+        boothId: boothId ? String(boothId) : undefined,
+        acId: acId ? String(acId) : undefined,
+        hasDestination: hasDestination ? String(hasDestination) : undefined,
+        search: search ? String(search) : undefined,
+      },
+      res
+    );
+  });
+
+  getInfluencerReport = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const tenantDbName = (req as any).tenantDbName || (req.user as any)?.tenantDbName;
+    if (!tenantDbName) {
+      res.status(400).json(ApiResponse.error('Tenant database context required', 400).body);
+      return;
+    }
+
+    const { sourceType, roleType, boothId, search, page, limit } = req.query;
+    const result = await tenantReportService.getInfluencerReport(tenantDbName, {
+      sourceType: sourceType ? String(sourceType) : undefined,
+      roleType: roleType ? String(roleType) : undefined,
+      boothId: boothId ? String(boothId) : undefined,
+      search: search ? String(search) : undefined,
+      page: page ? Number(page) : 1,
+      limit: limit ? Number(limit) : 25,
+    });
+
+    const formattedItems = result.items.map((item: any) =>
+      attachFileUrls(item, ['avatar'], req)
+    );
+
+    const response = ApiResponse.success(
+      { ...result, items: formattedItems },
+      'Influencer report retrieved successfully'
+    );
+    res.status(response.statusCode).json(response.body);
+  });
+
+  exportInfluencerReportExcel = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const tenantDbName = (req as any).tenantDbName || (req.user as any)?.tenantDbName;
+    if (!tenantDbName) {
+      res.status(400).json(ApiResponse.error('Tenant database context required', 400).body);
+      return;
+    }
+
+    const { sourceType, roleType, boothId, search } = req.query;
+    await tenantReportService.exportInfluencerReportExcel(
+      tenantDbName,
+      {
+        sourceType: sourceType ? String(sourceType) : undefined,
+        roleType: roleType ? String(roleType) : undefined,
+        boothId: boothId ? String(boothId) : undefined,
+        search: search ? String(search) : undefined,
+      },
+      res
+    );
+  });
 }
 
 export const tenantReportController = new TenantReportController();

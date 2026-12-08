@@ -263,24 +263,24 @@ export const VoterGeographyFormSection: React.FC<VoterGeographyFormSectionProps>
           </View>
           <View style={styles.flex1}>
             <AppAutocompleteInput
-              label={t('village')}
+              label={t('taluka')}
               disabled={!canEditContact}
-              value={formData.village || ''}
-              suggestions={villageSuggestions}
-              placeholder={t('villagePlaceholder') || 'Village'}
+              value={formData.taluka || ''}
+              suggestions={talukaSuggestions}
+              placeholder={t('talukaPlaceholder') || 'Taluka'}
               onChangeText={(val) => {
-                setFormData((prev: any) => ({ ...prev, village: val }));
-                const matchingV = (rawVillages || []).find(
-                  (v: any) => (v.name || '').toLowerCase().trim() === val.toLowerCase().trim()
+                setFormData((prev: any) => ({ ...prev, taluka: val }));
+                const matchingT = (rawTalukas || []).find(
+                  (t: any) => (t.name || '').toLowerCase().trim() === val.toLowerCase().trim()
                 );
-                if (matchingV && onSelectVillage) {
-                  onSelectVillage(matchingV);
+                if (matchingT && onSelectTaluka) {
+                  onSelectTaluka(matchingT);
                 }
               }}
-              onRemoteSearch={onSearchVillages}
+              onRemoteSearch={onSearchTalukas}
               onSelectSuggestion={(item) => {
-                if (onSelectVillage) {
-                  onSelectVillage(item);
+                if (onSelectTaluka) {
+                  onSelectTaluka(item);
                 }
               }}
             />
@@ -288,24 +288,24 @@ export const VoterGeographyFormSection: React.FC<VoterGeographyFormSectionProps>
         </View>
 
         <AppAutocompleteInput
-          label={t('taluka')}
+          label={t('village')}
           disabled={!canEditContact}
-          value={formData.taluka || ''}
-          suggestions={talukaSuggestions}
-          placeholder={t('talukaPlaceholder') || 'Taluka'}
+          value={formData.village || ''}
+          suggestions={villageSuggestions}
+          placeholder={t('villagePlaceholder') || 'Village'}
           onChangeText={(val) => {
-            setFormData((prev: any) => ({ ...prev, taluka: val }));
-            const matchingT = (rawTalukas || []).find(
-              (t: any) => (t.name || '').toLowerCase().trim() === val.toLowerCase().trim()
+            setFormData((prev: any) => ({ ...prev, village: val }));
+            const matchingV = (rawVillages || []).find(
+              (v: any) => (v.name || '').toLowerCase().trim() === val.toLowerCase().trim()
             );
-            if (matchingT && onSelectTaluka) {
-              onSelectTaluka(matchingT);
+            if (matchingV && onSelectVillage) {
+              onSelectVillage(matchingV);
             }
           }}
-          onRemoteSearch={onSearchTalukas}
+          onRemoteSearch={onSearchVillages}
           onSelectSuggestion={(item) => {
-            if (onSelectTaluka) {
-              onSelectTaluka(item);
+            if (onSelectVillage) {
+              onSelectVillage(item);
             }
           }}
         />

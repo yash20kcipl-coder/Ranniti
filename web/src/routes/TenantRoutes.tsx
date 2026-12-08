@@ -26,6 +26,9 @@ import {
   VolunteerOutreachReportPage,
   VoterSyncReportPage,
   VotingReportPage,
+  VoterTagsReportPage,
+  MigratedVotersReportPage,
+  InfluencerReportPage,
 } from '@/pages/tenant/reports';
 
 // Tenant Volunteer Surveys & Gamification Page
@@ -82,6 +85,9 @@ export const TenantRoutes: React.FC = () => {
       <Route path="reports/volunteer-outreach" element={<VolunteerOutreachReportPage />} />
       <Route path="reports/voter-sync" element={<VoterSyncReportPage />} />
       <Route path="reports/voting" element={<VotingReportPage />} />
+      <Route path="reports/voter-tags" element={<VoterTagsReportPage />} />
+      <Route path="reports/migrated-voters" element={<MigratedVotersReportPage />} />
+      <Route path="reports/influencers" element={<InfluencerReportPage />} />
       <Route path="reports/surveys" element={<TenantVolunteerSurveysPage />} />
 
       {/* Tenant Import Hub */}

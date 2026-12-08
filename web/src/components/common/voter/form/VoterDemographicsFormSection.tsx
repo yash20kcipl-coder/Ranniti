@@ -19,6 +19,7 @@ export interface VoterDemographicsFormSectionProps {
   errors: Record<string, string>;
   handleChange: (e: any) => void;
   onSearchProfessions?: (query: string) => Promise<any[]>;
+  onSearchCastes?: (query: string) => Promise<any[]>;
   onSearchSubcastes?: (query: string) => Promise<any[]>;
 }
 
@@ -35,6 +36,7 @@ export const VoterDemographicsFormSection: React.FC<VoterDemographicsFormSection
   professionCategories,
   professions,
   onSearchProfessions,
+  onSearchCastes,
   onSearchSubcastes,
 }) => {
   // Resolve unique autocomplete suggestion lists
@@ -167,6 +169,7 @@ export const VoterDemographicsFormSection: React.FC<VoterDemographicsFormSection
           placeholder="Select or type Caste"
           suggestions={resolvedCasteSuggestions}
           error={errors.caste || errors.casteId}
+          onRemoteSearch={onSearchCastes}
         />
 
         <FormInput

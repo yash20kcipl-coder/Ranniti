@@ -83,7 +83,33 @@ export class MasterQueries {
   }
 
   // --- CASTES ---
-  static async getCastes(): Promise<Caste[]> {
+  static async getCastes(search?: string, limit?: number): Promise<Caste[]> {
+    const trimmedSearch = search?.trim();
+    if (trimmedSearch) {
+      const params: any[] = [`%${trimmedSearch}%`];
+      let sql = `SELECT 
+          c.id, 
+          c.name, 
+          c.category, 
+          c.religion_id AS "religionId", 
+          r.name AS "religionName",
+          c.parent_caste_id AS "parentCasteId",
+          pc.name AS "parentCasteName",
+          c.created_at AS "createdAt", 
+          c.updated_at AS "updatedAt" 
+         FROM castes c 
+         LEFT JOIN religions r ON c.religion_id = r.id
+         LEFT JOIN castes pc ON c.parent_caste_id = pc.id
+         WHERE c.name ILIKE $1
+         ORDER BY c.parent_caste_id IS NOT NULL ASC, c.name ASC`;
+      if (limit && limit > 0) {
+        params.push(limit);
+        sql += ` LIMIT $${params.length}`;
+      }
+      const res = await query(sql, params);
+      return res.rows;
+    }
+
     return CacheService.getOrSet('ranniti:masters:castes', 86400, async () => {
       const res = await query(
         `SELECT 

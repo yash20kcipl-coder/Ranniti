@@ -11,7 +11,7 @@ const initialState: SuperAdminElectionState = {
   elections: [],
   total: 0,
   page: 1,
-  limit: 25,
+  limit: 100,
   totalPages: 1,
   selectedElection: null,
   electionOptions: [],

@@ -17,6 +17,7 @@ import { useAppDispatch, useAppSelector } from '@/redux/hooks';
 import { useDebouncedEffect } from '@/hooks/useDebouncedEffect';
 import { PageHeader } from '@/components/common/PageHeader';
 import { DEFAULT_TABLE_PAGE_SIZE } from '@/components/common/DataTable';
+import { Pagination } from '@/components/common/Pagination';
 import { FormInput } from '@/components/common/FormInput';
 import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { FailedRecordsModal } from '@/components/common/FailedRecordsModal';
@@ -582,27 +583,12 @@ export const BulkUploadTestPage: React.FC = () => {
             <span>
               Showing {demoRecords.length} of {pagination.total.toLocaleString()} records
             </span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                disabled={currentPage <= 1 || isFetching}
-                className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-              >
-                Previous
-              </button>
-              <span className="px-2 font-semibold">
-                Page {currentPage} of {pagination.totalPages}
-              </span>
-              <button
-                type="button"
-                onClick={() => setCurrentPage((p) => Math.min(pagination.totalPages, p + 1))}
-                disabled={currentPage >= pagination.totalPages || isFetching}
-                className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-              >
-                Next
-              </button>
-            </div>
+            <Pagination
+              currentPage={currentPage}
+              totalPages={pagination.totalPages}
+              onPageChange={setCurrentPage}
+              disabled={isFetching}
+            />
           </div>
         )}
       </div>

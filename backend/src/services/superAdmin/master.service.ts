@@ -54,8 +54,8 @@ export class MasterService {
   }
 
   // Castes
-  async getCastes(): Promise<Caste[]> {
-    return MasterQueries.getCastes();
+  async getCastes(search?: string, limit?: number): Promise<Caste[]> {
+    return MasterQueries.getCastes(search, limit);
   }
 
   async createCaste(

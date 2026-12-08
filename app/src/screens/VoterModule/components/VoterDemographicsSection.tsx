@@ -207,17 +207,6 @@ export const VoterDemographicsSection: React.FC<VoterDemographicsSectionProps> =
             </Text>
           </View>
 
-          {/* Village / City */}
-          <View style={[styles.tile, { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }]}>
-            <View style={styles.tileHeader}>
-              <MaterialDesignIcons name="city-variant-outline" size={15} color={theme.colors.textSecondary} />
-              <Text style={[styles.label, { color: theme.colors.textSecondary }]}>{t('village')}</Text>
-            </View>
-            <Text style={[styles.value, { color: theme.colors.text }]} numberOfLines={1}>
-              {voter.village || '—'}
-            </Text>
-          </View>
-
           {/* Taluka */}
           {Boolean(voter.taluka) && (
             <View style={[styles.tile, { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }]}>
@@ -230,6 +219,17 @@ export const VoterDemographicsSection: React.FC<VoterDemographicsSectionProps> =
               </Text>
             </View>
           )}
+
+          {/* Village / City */}
+          <View style={[styles.tile, { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }]}>
+            <View style={styles.tileHeader}>
+              <MaterialDesignIcons name="city-variant-outline" size={15} color={theme.colors.textSecondary} />
+              <Text style={[styles.label, { color: theme.colors.textSecondary }]}>{t('village')}</Text>
+            </View>
+            <Text style={[styles.value, { color: theme.colors.text }]} numberOfLines={1}>
+              {voter.village || '—'}
+            </Text>
+          </View>
 
           {/* District */}
           {Boolean(voter.districtName) && (
