@@ -777,6 +777,7 @@ export const hi: Record<TranslationKeys, string> = {
   boothTeamDesc: 'बूथ-स्तरीय अभियान टीम सदस्य',
   villageLeaderDesc: 'प्रमुख ग्राम या क्षेत्र नेता',
   applyTagsBtn: 'टैग लागू करें',
+  assignVoters: 'असाइन करें',
 };
 
 

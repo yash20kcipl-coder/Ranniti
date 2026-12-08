@@ -16,7 +16,15 @@ import { FontFamily } from '../../../utils/typography';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import { SafeImage } from '../../../components/SafeImage';
 import type { FamilyGroup } from '../../../store/reducers/familyMapping';
-import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
+import {
+  Home,
+  Users,
+  ChevronUp,
+  ChevronDown,
+  MapPin,
+  Phone,
+  MessageCircle,
+} from 'lucide-react-native';
 import { openPhoneDialer, openWhatsAppChat } from '../../../utils/linkingUtils';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -27,32 +35,25 @@ interface FamilyCardProps {
   item: FamilyGroup;
   isExpanded: boolean;
   onToggle: (familyId: string) => void;
-  onToggleVoted: (voterId: string) => void;
 }
 
 export const FamilyCard: React.FC<FamilyCardProps> = memo(({
   item,
   isExpanded,
   onToggle,
-  onToggleVoted,
 }) => {
   const { t } = useLanguage();
   const { theme, styles } = useAppTheme(createStyles);
 
   const members = item.members || [];
   const totalCount = item.totalMembers || members.length;
-  const votedCount = members.filter((m) => m.isVoted).length;
-  const allVoted = totalCount > 0 && votedCount === totalCount;
-  const noneVoted = votedCount === 0;
-  const turnoutPercent = totalCount > 0 ? Math.round((votedCount / totalCount) * 100) : 0;
 
   const handleToggle = () => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     onToggle(item.familyId);
   };
 
-  const statusColor = allVoted ? '#16A34A' : noneVoted ? '#94A3B8' : '#D97706';
-  const statusBg = allVoted ? '#DCFCE7' : noneVoted ? '#F1F5F9' : '#FEF3C7';
+  const statusColor = theme.colors.primary;
 
   const headDisplayName = item.headName || item.headLocalName || '';
   const headNativeSub =
@@ -80,14 +81,14 @@ export const FamilyCard: React.FC<FamilyCardProps> = memo(({
         <View style={styles.headInfo}>
           <View style={styles.badgeRow}>
             <View style={[styles.headBadge, { backgroundColor: '#FEF3C7' }]}>
-              <MaterialDesignIcons name="home-account" size={11} color="#B45309" />
+              <Home {...({ size: 11, color: '#B45309' } as any)} />
               <Text style={styles.headBadgeText}>{t('familyHead') || 'Family Head'}</Text>
             </View>
 
-            <View style={[styles.turnoutBadge, { backgroundColor: statusBg }]}>
-              <MaterialDesignIcons name="account-group" size={11} color={statusColor} />
-              <Text style={[styles.turnoutBadgeText, { color: statusColor }]}>
-                {votedCount}/{totalCount} • {turnoutPercent}%
+            <View style={[styles.turnoutBadge, { backgroundColor: '#F1F5F9' }]}>
+              <Users {...({ size: 11, color: '#475569' } as any)} />
+              <Text style={[styles.turnoutBadgeText, { color: '#475569' }]}>
+                {totalCount} {t('votersCount') || 'Voters'}
               </Text>
             </View>
           </View>
@@ -110,18 +111,18 @@ export const FamilyCard: React.FC<FamilyCardProps> = memo(({
 
         {/* Chevron Indicator */}
         <View style={[styles.chevronBox, { backgroundColor: theme.colors.inputBackground }]}>
-          <MaterialDesignIcons
-            name={isExpanded ? 'chevron-up' : 'chevron-down'}
-            size={18}
-            color={theme.colors.textSecondary}
-          />
+          {isExpanded ? (
+            <ChevronUp {...({ size: 17, color: theme.colors.textSecondary } as any)} />
+          ) : (
+            <ChevronDown {...({ size: 17, color: theme.colors.textSecondary } as any)} />
+          )}
         </View>
       </TouchableOpacity>
 
       {/* Address Row */}
       {Boolean(item.address) && (
         <View style={styles.addressRow}>
-          <MaterialDesignIcons name="map-marker-outline" size={13} color={theme.colors.textSecondary} />
+          <MapPin {...({ size: 13, color: theme.colors.textSecondary } as any)} />
           <Text style={[styles.addressText, { color: theme.colors.textSecondary }]} numberOfLines={1}>
             {item.address}
           </Text>
@@ -132,7 +133,7 @@ export const FamilyCard: React.FC<FamilyCardProps> = memo(({
       {isExpanded && (
         <View style={[styles.membersContainer, { backgroundColor: theme.colors.inputBackground }]}>
           <View style={styles.membersHeaderRow}>
-            <MaterialDesignIcons name="account-multiple-outline" size={14} color={theme.colors.primary} />
+            <Users {...({ size: 14, color: theme.colors.primary } as any)} />
             <Text style={[styles.membersTitle, { color: theme.colors.text }]}>
               {t('familyMembers') || 'Family Members'} ({members.length})
             </Text>
@@ -144,17 +145,17 @@ export const FamilyCard: React.FC<FamilyCardProps> = memo(({
             </Text>
           ) : (
             members.map((member) => (
-              <View
-                key={member.id}
-                style={[
-                  styles.memberRow,
-                  {
-                    backgroundColor: theme.colors.surface,
-                    borderColor: theme.colors.border,
-                    borderLeftColor: member.isVoted ? '#16A34A' : '#CBD5E1',
-                  },
-                ]}
-              >
+                <View
+                  key={member.id}
+                  style={[
+                    styles.memberRow,
+                    {
+                      backgroundColor: theme.colors.surface,
+                      borderColor: theme.colors.border,
+                      borderLeftColor: theme.colors.primary,
+                    },
+                  ]}
+                >
                 {/* Member Details */}
                 <View style={styles.memberTextCol}>
                   <Text style={[styles.memberName, { color: theme.colors.text }]} numberOfLines={1}>
@@ -179,52 +180,28 @@ export const FamilyCard: React.FC<FamilyCardProps> = memo(({
                   </View>
                 </View>
 
-                {/* Quick actions & Voted toggle */}
-                <View style={styles.memberActions}>
-                  {Boolean(member.mobile) && (
-                    <>
-                      <TouchableOpacity
-                        style={[styles.actionBtn, { backgroundColor: '#EFF6FF' }]}
-                        onPress={() => openPhoneDialer(member.mobile)}
-                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                      >
-                        <MaterialDesignIcons name="phone-outline" size={13} color="#2563EB" />
-                      </TouchableOpacity>
+                  {/* Quick actions */}
+                  <View style={styles.memberActions}>
+                    {Boolean(member.mobile) && (
+                      <>
+                        <TouchableOpacity
+                          style={[styles.actionBtn, { backgroundColor: '#EFF6FF' }]}
+                          onPress={() => openPhoneDialer(member.mobile)}
+                          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                        >
+                          <Phone {...({ size: 13, color: '#2563EB' } as any)} />
+                        </TouchableOpacity>
 
-                      <TouchableOpacity
-                        style={[styles.actionBtn, { backgroundColor: '#F0FDF4' }]}
-                        onPress={() => openWhatsAppChat(member.mobile)}
-                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                      >
-                        <MaterialDesignIcons name="whatsapp" size={13} color="#16A34A" />
-                      </TouchableOpacity>
-                    </>
-                  )}
-
-                  {/* Voted Status Pill Button */}
-                  <TouchableOpacity
-                    style={[
-                      styles.votedBadgeBtn,
-                      member.isVoted ? styles.votedActive : styles.votedInactive,
-                    ]}
-                    onPress={() => onToggleVoted(member.id)}
-                    activeOpacity={0.8}
-                  >
-                    <MaterialDesignIcons
-                      name={member.isVoted ? 'check-circle' : 'circle-outline'}
-                      size={13}
-                      color={member.isVoted ? '#15803D' : '#64748B'}
-                    />
-                    <Text
-                      style={[
-                        styles.votedBadgeText,
-                        member.isVoted ? styles.votedTextActive : styles.votedTextInactive,
-                      ]}
-                    >
-                      {member.isVoted ? t('voted') || 'VOTED' : t('notVoted') || 'PENDING'}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
+                        <TouchableOpacity
+                          style={[styles.actionBtn, { backgroundColor: '#F0FDF4' }]}
+                          onPress={() => openWhatsAppChat(member.mobile)}
+                          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                        >
+                          <MessageCircle {...({ size: 13, color: '#16A34A' } as any)} />
+                        </TouchableOpacity>
+                      </>
+                    )}
+                  </View>
               </View>
             ))
           )}

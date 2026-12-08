@@ -775,6 +775,7 @@ export const en = {
   boothTeamDesc: 'Booth-level campaign team member',
   villageLeaderDesc: 'Key village or area leader',
   applyTagsBtn: 'Apply Tags',
+  assignVoters: 'Assign',
 };
 
 export type TranslationKeys = keyof typeof en;

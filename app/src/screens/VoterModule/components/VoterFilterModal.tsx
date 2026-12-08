@@ -28,7 +28,6 @@ export interface VoterFilterParams {
   gender?: string;
   isDead?: string;
   boothNo?: string;
-  isVoted?: string;
   ageGroup?: string;
   voterType?: string;
   politicalView?: string;
@@ -118,7 +117,6 @@ export const VoterFilterModal: React.FC<VoterFilterModalProps> = ({
   const { acs, booths, parties, loading, boothsLoading } = master;
 
   // Local filter states
-  const [selectedVoted, setSelectedVoted] = useState(filters.isVoted || 'all');
   const [selectedGender, setSelectedGender] = useState(filters.gender || 'all');
   const [selectedParty, setSelectedParty] = useState(filters.supportingParty || 'All');
   const [selectedAgeGroup, setSelectedAgeGroup] = useState(filters.ageGroup || '');
@@ -139,7 +137,6 @@ export const VoterFilterModal: React.FC<VoterFilterModalProps> = ({
   // Sync incoming filters when modal opens
   React.useEffect(() => {
     if (visible) {
-      setSelectedVoted(filters.isVoted || 'all');
       setSelectedGender(filters.gender || 'all');
       setSelectedParty(filters.supportingParty || 'All');
       setSelectedAgeGroup(filters.ageGroup || '');
@@ -161,7 +158,6 @@ export const VoterFilterModal: React.FC<VoterFilterModalProps> = ({
 
   // Active filters count
   const activeCount = [
-    selectedVoted !== 'all',
     selectedGender !== 'all',
     selectedParty !== 'All',
     Boolean(selectedAgeGroup),
@@ -177,7 +173,6 @@ export const VoterFilterModal: React.FC<VoterFilterModalProps> = ({
     onApplyFilters({
       gender: selectedGender,
       supportingParty: selectedParty,
-      isVoted: selectedVoted,
       ageGroup: selectedAgeGroup,
       voterType: selectedVoterType,
       isDead: selectedIsDead,
@@ -259,38 +254,6 @@ export const VoterFilterModal: React.FC<VoterFilterModalProps> = ({
             </Text>
           </View>
           {loading && <ActivityIndicator size="small" color={theme.colors.primary} />}
-        </View>
-
-        {/* ─── 1. Voting Status (Segmented Control) ─── */}
-        <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionTitle}>{t('votingStatus') || 'Voting Status'}</Text>
-          {selectedVoted !== 'all' && (
-            <TouchableOpacity onPress={() => setSelectedVoted('all')}>
-              <Text style={styles.clearText}>{t('clear') || 'Clear'}</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-        <View style={styles.segmentedContainer}>
-          {votedOptions.map((opt) => {
-            const isActive = selectedVoted === opt.id;
-            return (
-              <TouchableOpacity
-                key={opt.id}
-                style={[styles.segmentBtn, isActive && styles.segmentBtnActive]}
-                onPress={() => setSelectedVoted(opt.id)}
-                activeOpacity={0.7}
-              >
-                <MaterialDesignIcons
-                  name={opt.icon as any}
-                  size={15}
-                  color={isActive ? theme.colors.primary : theme.colors.textSecondary}
-                />
-                <Text style={[styles.segmentText, isActive && styles.segmentTextActive]}>
-                  {opt.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
         </View>
 
         {/* ─── 2. Gender (Iconic Segmented Bar) ─── */}

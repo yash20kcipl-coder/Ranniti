@@ -24,7 +24,6 @@ export interface SocialInfluencer {
     epicNo: string;
     mobile?: string;
     boothNo?: string;
-    isVoted?: boolean;
   }>;
 }
 

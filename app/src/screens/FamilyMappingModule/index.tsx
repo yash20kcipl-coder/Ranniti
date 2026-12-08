@@ -11,7 +11,6 @@ import { BoothMasterItem } from '../../store/reducers/master';
 import { FamilyGroup } from '../../store/reducers/familyMapping';
 import { FamilyFilterBar } from './components/FamilyFilterBar';
 import { useDebouncedEffect } from '../../hooks/useDebouncedEffect';
-import { toggleVotedStatusAction } from '../../store/actions/voters';
 import { FamilyCardSkeleton } from './components/FamilyCardSkeleton';
 import { View, FlatList } from 'react-native';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
@@ -30,7 +29,7 @@ export const FamilyMappingScreen: React.FC = () => {
   const user = useSelector((state: RootState) => state.auth?.user);
   const masterWards = useSelector((state: RootState) => state.master?.wards || []);
   const masterBooths = useSelector((state: RootState) => state.master?.booths || []);
-  const { families, totalFamilies, totalMembers, votedMembers, loading } = useSelector((state: RootState) => state.familyMapping);
+  const { families, totalFamilies, totalMembers, loading } = useSelector((state: RootState) => state.familyMapping);
 
   const assignedBoothIds: string[] = user?.assignedBoothIds || [];
   const isVolunteer = user?.role === 'supporter' || user?.role === 'sub_leader' || user?.role === 'volunteer';
@@ -63,13 +62,6 @@ export const FamilyMappingScreen: React.FC = () => {
   const handleToggle = useCallback((familyId: string) => {
     setExpandedFamilyIds((prev) => ({ ...prev, [familyId]: !prev[familyId] }));
   }, []);
-
-  const handleToggleVoted = useCallback(
-    (voterId: string) => {
-      dispatch(toggleVotedStatusAction(voterId));
-    },
-    [dispatch]
-  );
 
   // Filter booths available for volunteer scoping
   const selectableBooths = useMemo(() => {
@@ -128,7 +120,6 @@ export const FamilyMappingScreen: React.FC = () => {
             <FamilyKpiCards
               totalFamilies={totalFamilies || families.length}
               totalMembers={totalMembers}
-              votedMembers={votedMembers}
             />
 
             {/* Subheader & Booth Selector Bar */}
@@ -146,7 +137,6 @@ export const FamilyMappingScreen: React.FC = () => {
             item={item}
             isExpanded={Boolean(expandedFamilyIds[item.familyId])}
             onToggle={handleToggle}
-            onToggleVoted={handleToggleVoted}
           />
         )}
         ItemSeparatorComponent={() => <View style={styles.separator} />}

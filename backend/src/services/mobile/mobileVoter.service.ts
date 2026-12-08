@@ -84,7 +84,7 @@ export class MobileVoterService {
           CONCAT_WS(' ', NULLIF(v.eng_first_name, ''), NULLIF(v.eng_middle_name, ''), NULLIF(v.eng_surname, '')) AS "engName",
           CONCAT_WS(' ', NULLIF(v.first_name, ''), NULLIF(v.middle_name, ''), NULLIF(v.surname, '')) AS "name",
           v.gender, v.age, v.mobile_no AS "mobileNo", v.relation, v.guardian_name AS "guardianName",
-          v.avatar, (v.status = 'voted') AS "isVoted", v.party_id AS "partyId", p.name AS "partyName",
+          v.avatar, v.party_id AS "partyId", p.name AS "partyName",
           p.symbol_logo AS "partySymbol",
           v.is_family_influencer AS "isFamilyInfluencer", v.family_id AS "familyId"
         FROM voters v
@@ -104,7 +104,7 @@ export class MobileVoterService {
           CONCAT_WS(' ', NULLIF(v.eng_first_name, ''), NULLIF(v.eng_middle_name, ''), NULLIF(v.eng_surname, '')) AS "engName",
           CONCAT_WS(' ', NULLIF(v.first_name, ''), NULLIF(v.middle_name, ''), NULLIF(v.surname, '')) AS "name",
           v.gender, v.age, v.mobile_no AS "mobileNo", v.relation, v.guardian_name AS "guardianName",
-          v.avatar, (v.status = 'voted') AS "isVoted", v.party_id AS "partyId", p.name AS "partyName",
+          v.avatar, v.party_id AS "partyId", p.name AS "partyName",
           p.symbol_logo AS "partySymbol",
           v.is_family_influencer AS "isFamilyInfluencer", v.family_id AS "familyId"
         FROM voters v
@@ -133,7 +133,6 @@ export class MobileVoterService {
         relation: voter.relation,
         guardianName: voter.guardianName,
         avatar: voter.avatar,
-        isVoted: (voter.status === 'voted'),
         partyId: voter.partyId,
         partyName: voter.partyName,
         isFamilyInfluencer: voter.isFamilyInfluencer,
@@ -142,7 +141,6 @@ export class MobileVoterService {
     }
 
     const head = members.find((m) => m.isFamilyInfluencer) || members[0];
-    const votedCount = members.filter((m) => m.isVoted).length;
 
     return {
       familyId: familyCode || head.familyId || `FAM-${voter.houseNo || 'NA'}`,
@@ -150,7 +148,6 @@ export class MobileVoterService {
       head,
       members,
       totalMembers: members.length,
-      votedMembers: votedCount,
     };
   }
 
@@ -407,7 +404,7 @@ export class MobileVoterService {
     }
 
     // Voter status field guard for creation
-    const statusKeys = ['status', 'isDead', 'isShifted', 'isVoted'];
+    const statusKeys = ['status', 'isDead', 'isShifted'];
     const specifiesStatus = statusKeys.some(key => {
       const val = (voterData as any)[key];
       return val !== undefined && val !== null && val !== false && val !== 'Active';
@@ -492,7 +489,7 @@ export class MobileVoterService {
     }
 
     // Voter status field guard
-    const statusKeys = ['status', 'isDead', 'isShifted', 'isVoted'];
+    const statusKeys = ['status', 'isDead', 'isShifted'];
     const modifiesStatus = statusKeys.some(key => key in updateData);
     if (modifiesStatus && !perms.canEditVoterStatus) {
       throw ApiError.forbidden('Your role is not allowed to edit voter status');

@@ -206,7 +206,6 @@ export const VoterListScreen: React.FC<any> = ({ navigation, route }) => {
         acId: '',
         supportingParty: 'All',
         politicalView: 'All',
-        isVoted: 'all',
         gender: 'all',
         ageGroup: '',
         voterType: '',
@@ -223,7 +222,6 @@ export const VoterListScreen: React.FC<any> = ({ navigation, route }) => {
     else if (filterKey === 'boothNo') patch.boothNo = 'All';
     else if (filterKey === 'acId') patch.acId = '';
     else if (filterKey === 'supportingParty') patch.supportingParty = 'All';
-    else if (filterKey === 'isVoted') patch.isVoted = 'all';
     else if (filterKey === 'gender') patch.gender = 'all';
     else if (filterKey === 'ageGroup') patch.ageGroup = '';
     else if (filterKey === 'voterType') patch.voterType = '';
@@ -239,7 +237,6 @@ export const VoterListScreen: React.FC<any> = ({ navigation, route }) => {
       (filters.boothNo && filters.boothNo !== 'All') ||
       (filters.acId && filters.acId !== 'All') ||
       (filters.supportingParty && filters.supportingParty !== 'All') ||
-      (filters.isVoted && filters.isVoted !== 'all') ||
       (filters.gender && filters.gender !== 'all') ||
       Boolean(filters.ageGroup) ||
       Boolean(filters.voterType) ||

@@ -760,4 +760,5 @@ export const gu: Record<TranslationKeys, string> = {
   boothTeamDesc: 'Booth-level campaign team member',
   villageLeaderDesc: 'Key village or area leader',
   applyTagsBtn: 'Apply Tags',
+  assignVoters: 'Assign',
 };

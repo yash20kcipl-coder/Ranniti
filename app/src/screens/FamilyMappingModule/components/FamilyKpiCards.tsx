@@ -6,22 +6,21 @@ import { rfValue } from '../../../utils/responsive';
 import { View, Text, StyleSheet } from 'react-native';
 import { FontFamily } from '../../../utils/typography';
 import { useAppTheme } from '../../../hooks/useAppTheme';
+import { TrendingUp } from 'lucide-react-native';
 import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
 
 interface FamilyKpiCardsProps {
   totalFamilies: number;
   totalMembers: number;
-  votedMembers: number;
 }
 
 export const FamilyKpiCards: React.FC<FamilyKpiCardsProps> = ({
   totalFamilies,
   totalMembers,
-  votedMembers,
 }) => {
   const { t } = useLanguage();
   const { theme, styles } = useAppTheme(createStyles);
-  const turnoutPercent = totalMembers > 0 ? Math.round((votedMembers / totalMembers) * 100) : 0;
+  const avgSize = totalFamilies > 0 ? (totalMembers / totalFamilies).toFixed(1) : '0';
 
   return (
     <View style={styles.gridContainer}>
@@ -67,7 +66,7 @@ export const FamilyKpiCards: React.FC<FamilyKpiCardsProps> = ({
         </Text>
       </View>
 
-      {/* Card 3: Voted Members & Turnout */}
+      {/* Card 3: Avg Members per Family */}
       <View
         style={[
           styles.card,
@@ -78,13 +77,13 @@ export const FamilyKpiCards: React.FC<FamilyKpiCardsProps> = ({
         ]}
       >
         <View style={[styles.iconWrapper, { backgroundColor: 'rgba(16, 185, 129, 0.12)' }]}>
-          <MaterialDesignIcons name="check-decagram" size={18} color="#059669" />
+          <TrendingUp {...({ size: 18, color: '#059669' } as any)} />
         </View>
         <Text style={[styles.cardValue, { color: theme.colors.text }]} numberOfLines={1}>
-          {votedMembers.toLocaleString()}
+          {avgSize}
         </Text>
         <Text style={[styles.cardLabel, { color: theme.colors.textSecondary }]} numberOfLines={1}>
-          {t('voted') || 'Voted'} ({turnoutPercent}%)
+          {t('avgReachPerLeader') || 'Avg / Family'}
         </Text>
       </View>
     </View>

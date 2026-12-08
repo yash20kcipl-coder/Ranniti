@@ -26,7 +26,6 @@ interface FamilyMember {
   mobileNo?: string;
   relation?: string;
   guardianName?: string;
-  isVoted?: boolean;
   isFamilyInfluencer?: boolean;  // backend uses this for family head
 }
 
@@ -164,31 +163,6 @@ export const VoterFamilyModal: React.FC<VoterFamilyModalProps> = ({
               </Text>
             ) : null}
           </View>
-        </View>
-
-        {/* Right: Voted Pill */}
-        <View
-          style={[
-            styles.votedPill,
-            {
-              backgroundColor: item.isVoted ? '#DCFCE7' : '#FEF9C3',
-              borderColor: item.isVoted ? '#86EFAC' : '#FDE047',
-            },
-          ]}
-        >
-          <MaterialDesignIcons
-            name={item.isVoted ? 'check-circle' : 'clock-outline'}
-            size={11}
-            color={item.isVoted ? '#15803D' : '#A16207'}
-          />
-          <Text
-            style={[
-              styles.votedPillText,
-              { color: item.isVoted ? '#15803D' : '#A16207' },
-            ]}
-          >
-            {item.isVoted ? t('markAsNotVoted') : t('markAsVoted')}
-          </Text>
         </View>
       </View>
     );

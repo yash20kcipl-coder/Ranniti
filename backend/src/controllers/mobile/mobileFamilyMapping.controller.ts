@@ -65,7 +65,6 @@ export class MobileFamilyMappingController {
         gender: m.gender || '',
         epicNo: m.epicNo || '',
         mobile: m.mobileNo || '',
-        isVoted: m.status === 'voted',
         supportingParty: m.partyName || 'Unknown',
       }));
 

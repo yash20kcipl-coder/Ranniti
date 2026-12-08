@@ -86,7 +86,7 @@ export interface Voter {
   partyColor?: string;
   politicalView: 'Favorable' | 'Neutral' | 'Unfavorable' | 'Opposite' | 'Pending';
   status?: string;
-  isVoted: boolean;
+  isVoted?: boolean;
   isDead?: boolean;
   isShifted?: boolean;
 
@@ -138,7 +138,6 @@ export interface VoterState {
     acId?: string;
     supportingParty: string;
     politicalView: string;
-    isVoted: string; // 'all' | 'voted' | 'not_voted'
     gender?: string;
     ageGroup?: string;
     voterType?: string;
@@ -183,7 +182,6 @@ const initialVoterState: VoterState = {
     acId: '',
     supportingParty: 'All',
     politicalView: 'All',
-    isVoted: 'all',
     gender: 'all',
     ageGroup: '',
     voterType: '',

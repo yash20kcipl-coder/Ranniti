@@ -106,8 +106,7 @@ export const mapApiVoterToVoter = (item: any): Voter => {
     partySymbol: item.partySymbol || '',
     partyColor: item.partyColor || '',
     politicalView: (item.politicalView || item.voterType || 'Pending') as any,
-    status: item.status || (item.isVoted ? 'Voted' : 'Not Voted'),
-    isVoted: item.status === 'Voted' || Boolean(item.isVoted),
+    status: item.status || 'Active',
     isDead: Boolean(item.isDead),
     isShifted: Boolean(item.isShifted),
 
@@ -162,10 +161,6 @@ export const fetchVotersAction = (
       if (filters.acId && filters.acId !== 'All') params.acId = filters.acId;
       if (filters.supportingParty && filters.supportingParty !== 'All') params.partyId = filters.supportingParty;
       if (filters.voterType && filters.voterType !== 'All') params.voterType = filters.voterType;
-      if (filters.isVoted && filters.isVoted !== 'all') {
-        params.status = filters.isVoted;
-        params.isVoted = filters.isVoted;
-      }
       if (filters.gender && filters.gender !== 'all') params.gender = filters.gender;
       if (filters.ageGroup) params.ageGroup = filters.ageGroup;
       if (filters.isDead !== undefined && filters.isDead !== '' && filters.isDead !== 'all') params.isDead = filters.isDead;

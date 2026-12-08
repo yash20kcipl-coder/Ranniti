@@ -7,7 +7,10 @@ import {
   TouchableOpacity,
   StyleSheet,
   StatusBar,
+  Modal as RNModal,
+  TouchableWithoutFeedback,
 } from 'react-native';
+import { Check, Globe } from 'lucide-react-native';
 import { useSelector, useDispatch } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -84,6 +87,14 @@ export const SwitchProfileScreen: React.FC = () => {
   const user = useSelector((state: RootState) => state.auth.user);
   const canGoBack = Boolean(navigation?.canGoBack && navigation.canGoBack());
   const [pendingProfile, setPendingProfile] = useState<LinkedProfileItem | null>(null);
+  const [langModalVisible, setLangModalVisible] = useState(false);
+
+  const LANGUAGE_OPTIONS: Array<{ code: 'en' | 'hi' | 'gu'; short: string; label: string; native: string }> = [
+    { code: 'en', short: 'EN', label: 'English', native: 'English' },
+    { code: 'hi', short: 'हिं', label: 'Hindi', native: 'हिन्दी' },
+    { code: 'gu', short: 'ગુ', label: 'Gujarati', native: 'ગુજરાતી' },
+  ];
+  const activeLang = LANGUAGE_OPTIONS.find((l) => l.code === language) || LANGUAGE_OPTIONS[0];
   const linkedProfiles: LinkedProfileItem[] = useSelector((state: RootState) => state.auth.linkedProfiles || []);
   const [loading, setLoading] = useState(linkedProfiles.length === 0);
 
@@ -124,7 +135,7 @@ export const SwitchProfileScreen: React.FC = () => {
   };
 
   const toggleLanguage = () => {
-    setLanguage(language === 'en' ? 'hi' : 'en');
+    setLangModalVisible(true);
   };
 
   const { activeProfile, otherProfiles } = useMemo(() => {
@@ -212,8 +223,8 @@ export const SwitchProfileScreen: React.FC = () => {
               onPress={toggleLanguage}
               style={styles.langPill}
             >
-              <MaterialDesignIcons name="web" size={14} color="#FFFFFF" />
-              <Text style={styles.langPillText}>{language.toUpperCase()}</Text>
+              <Globe size={14} color="#FFFFFF" />
+              <Text style={styles.langPillText}>{activeLang.short}</Text>
               <MaterialDesignIcons name="chevron-down" size={14} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
@@ -388,19 +399,6 @@ export const SwitchProfileScreen: React.FC = () => {
                   </View>
                 </View>
               )}
-
-              {/* Info Banner */}
-              <View
-                style={[
-                  styles.infoNoteCard,
-                  { backgroundColor: theme.colors.subtleSurface, borderColor: theme.colors.border },
-                ]}
-              >
-                <MaterialDesignIcons name="information-outline" size={18} color={theme.colors.textSecondary} />
-                <Text style={[styles.infoNoteText, { color: theme.colors.textSecondary }]}>
-                  {t('switchCampaignInfoNote')}
-                </Text>
-              </View>
             </>
           )}
         </View>
@@ -422,6 +420,77 @@ export const SwitchProfileScreen: React.FC = () => {
         onConfirm={handleConfirmSwitch}
         onClose={() => !isSwitching && setPendingProfile(null)}
       />
+
+      {/* Language Selection Bottom Sheet */}
+      <RNModal
+        visible={langModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setLangModalVisible(false)}
+      >
+        <TouchableWithoutFeedback onPress={() => setLangModalVisible(false)}>
+          <View style={langSheetStyles.backdrop}>
+            <TouchableWithoutFeedback>
+              <View
+                style={[
+                  langSheetStyles.card,
+                  { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
+                ]}
+              >
+                <View style={langSheetStyles.handle} />
+                <View style={langSheetStyles.list}>
+                  {LANGUAGE_OPTIONS.map((opt) => {
+                    const selected = opt.code === language;
+                    return (
+                      <TouchableOpacity
+                        key={opt.code}
+                        activeOpacity={0.75}
+                        onPress={() => {
+                          setLanguage(opt.code);
+                          setLangModalVisible(false);
+                        }}
+                        style={[
+                          langSheetStyles.row,
+                          {
+                            borderColor: selected ? theme.colors.primary : theme.colors.border,
+                            backgroundColor: selected
+                              ? theme.colors.primary + '12'
+                              : theme.colors.background,
+                          },
+                        ]}
+                      >
+                        <View style={langSheetStyles.rowLeft}>
+                          <View
+                            style={[
+                              langSheetStyles.badge,
+                              {
+                                backgroundColor: selected
+                                  ? theme.colors.primary
+                                  : theme.colors.border,
+                              },
+                            ]}
+                          >
+                            <Text style={langSheetStyles.badgeText}>{opt.short}</Text>
+                          </View>
+                          <View>
+                            <Text style={[langSheetStyles.native, { color: theme.colors.text }]}>
+                              {opt.native}
+                            </Text>
+                            <Text style={[langSheetStyles.label, { color: theme.colors.textSecondary }]}>
+                              {opt.label}
+                            </Text>
+                          </View>
+                        </View>
+                        {selected && <Check {...({ size: 18, color: theme.colors.primary } as any)} />}
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+            </TouchableWithoutFeedback>
+          </View>
+        </TouchableWithoutFeedback>
+      </RNModal>
     </View>
   );
 };
@@ -727,6 +796,66 @@ const styles = StyleSheet.create({
     fontSize: rfValue(12),
     fontFamily: FontFamily.body,
     lineHeight: 18,
+  },
+});
+
+const langSheetStyles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.5)',
+    justifyContent: 'flex-end',
+  },
+  card: {
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    borderWidth: 1,
+    paddingHorizontal: 18,
+    paddingTop: 10,
+    paddingBottom: 28,
+  },
+  handle: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#CBD5E1',
+    alignSelf: 'center',
+    marginBottom: 16,
+  },
+  list: {
+    gap: 10,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1.5,
+  },
+  rowLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  badge: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: {
+    color: '#FFFFFF',
+    fontSize: rfValue(12),
+    fontFamily: FontFamily.bold,
+  },
+  native: {
+    fontSize: rfValue(14),
+    fontFamily: FontFamily.bold,
+  },
+  label: {
+    fontSize: rfValue(11.5),
+    fontFamily: FontFamily.body,
   },
 });
 

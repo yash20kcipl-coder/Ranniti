@@ -138,50 +138,51 @@ export class MobileDashboardService {
       whereClause += ` AND pc_id = $${queryParams.length}`;
     }
 
-    // 2. Query Voter Statistics from Tenant DB
-    const voterCountRes = await executeTenantQuery(
-      `SELECT COUNT(*)::int AS total,
-              COUNT(CASE WHEN status = 'VOTED' THEN 1 END)::int AS voted_count,
-              COUNT(CASE WHEN is_family_influencer = true THEN 1 END)::int AS family_influencers,
-              COUNT(CASE WHEN social_influencer_scope IS NOT NULL THEN 1 END)::int AS social_influencers,
-              COUNT(CASE WHEN LOWER(gender) IN ('male', 'm') THEN 1 END)::int AS male_count,
-              COUNT(CASE WHEN LOWER(gender) IN ('female', 'f') THEN 1 END)::int AS female_count,
-              COUNT(CASE WHEN LOWER(gender) NOT IN ('male', 'm', 'female', 'f') AND gender IS NOT NULL THEN 1 END)::int AS other_gender,
-              COUNT(CASE WHEN age >= 18 AND age <= 30 THEN 1 END)::int AS youth_age,
-              COUNT(CASE WHEN age >= 31 AND age <= 50 THEN 1 END)::int AS adult_age,
-              COUNT(CASE WHEN age > 50 THEN 1 END)::int AS senior_age
-       FROM voters ${whereClause}`,
-      queryParams
-    );
+    // 2. Query Voter Statistics, External Influencers & Synced Contacts in parallel
+    let extSql = `SELECT COUNT(*)::int AS count FROM external_influencers`;
+    const extParams: any[] = [];
+    if (boothId) {
+      extParams.push(boothId);
+      extSql += ` WHERE (booth_id = $1 OR social_influencer_scope = 'ac')`;
+    } else if (hasBoothFilter) {
+      extParams.push(assignedBoothIds);
+      extSql += ` WHERE (booth_id = ANY($1) OR social_influencer_scope = 'ac')`;
+    }
+
+    const syncSql = boothId
+      ? `SELECT COUNT(DISTINCT usc.voter_id)::int AS count
+         FROM user_synced_contacts usc
+         JOIN voters v ON v.id = usc.voter_id
+         WHERE usc.user_id = $1 AND v.booth_id = $2`
+      : `SELECT COUNT(DISTINCT voter_id)::int AS count FROM user_synced_contacts WHERE user_id = $1`;
+    const syncParams = boothId ? [userId, boothId] : [userId];
+
+    const [voterCountRes, extRes, syncRes] = await Promise.all([
+      executeTenantQuery(
+        `SELECT COUNT(*)::int AS total,
+                COUNT(CASE WHEN is_family_influencer = true THEN 1 END)::int AS family_influencers,
+                COUNT(CASE WHEN social_influencer_scope IS NOT NULL THEN 1 END)::int AS social_influencers,
+                COUNT(CASE WHEN LOWER(gender) IN ('male', 'm') THEN 1 END)::int AS male_count,
+                COUNT(CASE WHEN LOWER(gender) IN ('female', 'f') THEN 1 END)::int AS female_count,
+                COUNT(CASE WHEN LOWER(gender) NOT IN ('male', 'm', 'female', 'f') AND gender IS NOT NULL THEN 1 END)::int AS other_gender,
+                COUNT(CASE WHEN age >= 18 AND age <= 30 THEN 1 END)::int AS youth_age,
+                COUNT(CASE WHEN age >= 31 AND age <= 50 THEN 1 END)::int AS adult_age,
+                COUNT(CASE WHEN age > 50 THEN 1 END)::int AS senior_age
+         FROM voters ${whereClause}`,
+        queryParams
+      ),
+      executeTenantQuery(extSql, extParams).catch(() => ({ rows: [{ count: 0 }] })),
+      executeTenantQuery(syncSql, syncParams).catch(() => ({ rows: [{ count: 0 }] })),
+    ]);
 
     const row = voterCountRes.rows[0] || {};
     const totalVotersCount = parseInt(row.total || '0', 10);
-    let votedCount = parseInt(row.voted_count || '0', 10);
+    let votedCount = 0;
     const familyInfluencersCount = parseInt(row.family_influencers || '0', 10);
-    const socialInfluencersCount = parseInt(row.social_influencers || '0', 10);
-
-    // 2b. Query Synced Contacts Count from user_synced_contacts table (voters synced from mobile address book)
-    let syncedContactsVotersCount = 0;
-    try {
-      if (boothId) {
-        const syncRes = await executeTenantQuery(
-          `SELECT COUNT(DISTINCT usc.voter_id)::int AS count
-           FROM user_synced_contacts usc
-           JOIN voters v ON v.id = usc.voter_id
-           WHERE usc.user_id = $1 AND v.booth_id = $2`,
-          [userId, boothId]
-        );
-        syncedContactsVotersCount = parseInt(syncRes.rows[0]?.count || '0', 10);
-      } else {
-        const syncRes = await executeTenantQuery(
-          `SELECT COUNT(DISTINCT voter_id)::int AS count FROM user_synced_contacts WHERE user_id = $1`,
-          [userId]
-        );
-        syncedContactsVotersCount = parseInt(syncRes.rows[0]?.count || '0', 10);
-      }
-    } catch {
-      syncedContactsVotersCount = 0;
-    }
+    const socialInfluencersCount =
+      parseInt(row.social_influencers || '0', 10) +
+      parseInt(extRes.rows[0]?.count || '0', 10);
+    const syncedContactsVotersCount = parseInt(syncRes.rows[0]?.count || '0', 10);
 
     // 3. Query Team Hierarchy Counts from Tenant DB (`tenant_users`)
     let acLeadersCount = 0;

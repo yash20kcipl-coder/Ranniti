@@ -52,15 +52,15 @@ export const fetchInfluencersAction = (params?: {
         apiClient.get('/mobile/voters', { params: queryParams }),
         params?.type !== 'family'
           ? apiClient
-              .get('/mobile/voters/external-influencers', {
-                params: {
-                  search: params?.search?.trim() || undefined,
-                  boothIds: effectiveBoothIds && effectiveBoothIds.length > 0 ? effectiveBoothIds.join(',') : undefined,
-                  limit: params?.limit || 50,
-                  page: params?.page || 1,
-                },
-              })
-              .catch(() => null)
+            .get('/mobile/voters/external-influencers', {
+              params: {
+                search: params?.search?.trim() || undefined,
+                boothIds: effectiveBoothIds && effectiveBoothIds.length > 0 ? effectiveBoothIds.join(',') : undefined,
+                limit: params?.limit || 50,
+                page: params?.page || 1,
+              },
+            })
+            .catch(() => null)
           : Promise.resolve(null),
       ]);
 
@@ -74,10 +74,9 @@ export const fetchInfluencersAction = (params?: {
         id: String(ext.id),
         name: ext.name || 'External Influencer',
         englishName: ext.name || undefined,
-        profession: ext.profession || 'External Influencer',
+        profession: ext.profession || '',
         mobile: ext.mobileNo || '',
-        supportingParty: 'External',
-        influenceArea: ext.boothName || (ext.boothNumber ? `Booth #${ext.boothNumber}` : 'AC-Wise'),
+        influenceArea: ext.boothName || (ext.boothNumber ? `Booth #${ext.boothNumber}` : ''),
         socialInfluencerScope: ext.socialInfluencerScope || 'booth',
         isFamilyInfluencer: false,
         isExternal: true,
@@ -101,7 +100,7 @@ export const fetchInfluencersAction = (params?: {
           influenceArea: v.socialInfluenceArea || v.address || v.boothName || `Booth #${v.boothNumber || '—'}`,
           socialInfluencerScope: v.socialInfluencerScope || null,
           isFamilyInfluencer: Boolean(v.isFamilyInfluencer),
-          influencedVotersCount: Number(v.influencedVoterCount || v.influencedVotersCount || (v.familyMembers ? v.familyMembers.length : 0)),
+          influencedVotersCount: Number(v.socialInfluencedCount ?? v.influencedVoterCount ?? v.influencedVotersCount ?? (v.familyMembers ? v.familyMembers.length : 0)),
           influencedVoters: (v.familyMembers || v.influencedVoters || []).map((mem: any) => {
             const mEng = [mem.engFirstName, mem.engMiddleName, mem.engSurname].filter(Boolean).join(' ') || mem.englishName || mem.engName || '';
             const mHindi = [mem.firstName, mem.middleName, mem.surname].filter(Boolean).join(' ') || mem.hindiName || mem.name || '';
@@ -113,7 +112,6 @@ export const fetchInfluencersAction = (params?: {
               epicNo: mem.epicNo || mem.epic_no || '—',
               mobile: mem.mobileNumber || mem.mobileNo || mem.mobile || '',
               boothNo: mem.boothNumber ? `Booth #${mem.boothNumber}` : (mem.boothNo || '—'),
-              isVoted: Boolean(mem.isVoted || mem.voted),
             };
           }),
         };
@@ -162,5 +160,27 @@ export const deleteExternalInfluencerAction = (id: string) => {
   return async () => {
     const response = await apiClient.delete(`/mobile/voters/external-influencers/${id}`);
     return response.data?.data || response.data;
+  };
+};
+
+export const fetchInfluencedVotersAction = (influencerId: string) => {
+  return async () => {
+    const response = await apiClient.get('/mobile/voters', {
+      params: { socialInfluencerId: influencerId, limit: 50, page: 1 },
+    });
+    const rawVoters = response.data?.data?.voters || (Array.isArray(response.data?.data) ? response.data.data : []);
+    return (Array.isArray(rawVoters) ? rawVoters : []).map((mem: any) => {
+      const mEng = [mem.engFirstName, mem.engMiddleName, mem.engSurname].filter(Boolean).join(' ') || mem.englishName || mem.engName || '';
+      const mHindi = [mem.firstName, mem.middleName, mem.surname].filter(Boolean).join(' ') || mem.hindiName || mem.name || '';
+      return {
+        id: String(mem.id),
+        name: mEng || mHindi || mem.fullName || 'Voter',
+        englishName: mEng || undefined,
+        hindiName: mHindi || undefined,
+        epicNo: mem.epicNo || mem.epic_no || '—',
+        mobile: mem.mobileNumber || mem.mobileNo || mem.mobile || '',
+        boothNo: mem.boothNumber ? `Booth #${mem.boothNumber}` : (mem.boothNo || '—'),
+      };
+    });
   };
 };

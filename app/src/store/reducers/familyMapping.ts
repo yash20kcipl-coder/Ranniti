@@ -20,7 +20,6 @@ export interface FamilyGroup {
     gender: string;
     epicNo: string;
     mobile?: string;
-    isVoted: boolean;
     supportingParty?: string;
   }>;
 }
@@ -29,7 +28,6 @@ interface FamilyState {
   families: FamilyGroup[];
   totalFamilies: number;
   totalMembers: number;
-  votedMembers: number;
   searchQuery: string;
   loading: boolean;
 }
@@ -38,7 +36,6 @@ const initialState: FamilyState = {
   families: [],
   totalFamilies: 0,
   totalMembers: 0,
-  votedMembers: 0,
   searchQuery: '',
   loading: false,
 };
@@ -60,17 +57,12 @@ const familyMappingReducer = (state = initialState, action: any): FamilyState =>
       }
 
       let totalMembers = 0;
-      let votedMembers = 0;
 
       if (action.payload && typeof action.payload === 'object' && action.payload.totalMembers !== undefined) {
         totalMembers = Number(action.payload.totalMembers);
-        votedMembers = Number(action.payload.votedMembers || 0);
       } else {
         families.forEach((fam) => {
           totalMembers += Number(fam.totalMembers || fam.members?.length || 0);
-          (fam.members || []).forEach((mem) => {
-            if (mem.isVoted) votedMembers++;
-          });
         });
       }
 
@@ -79,7 +71,6 @@ const familyMappingReducer = (state = initialState, action: any): FamilyState =>
         families,
         totalFamilies,
         totalMembers,
-        votedMembers,
         loading: false,
       };
     }

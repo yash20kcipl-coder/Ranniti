@@ -88,17 +88,7 @@ export const AppliedFiltersBar: React.FC<AppliedFiltersBarProps> = ({
       });
     }
 
-    // 5. Voted Status
-    if (filters.isVoted && filters.isVoted !== 'all') {
-      list.push({
-        key: 'isVoted',
-        label: t?.('status') || 'Status',
-        valueText: filters.isVoted === 'voted' ? t?.('voted') || 'Voted' : t?.('notVoted') || 'Not Voted',
-        icon: filters.isVoted === 'voted' ? 'check-circle-outline' : 'close-circle-outline',
-      });
-    }
-
-    // 6. Gender
+    // 5. Gender
     if (filters.gender && filters.gender !== 'all') {
       list.push({
         key: 'gender',

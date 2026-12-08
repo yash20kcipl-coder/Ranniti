@@ -27,7 +27,6 @@ export interface SyncedContactVoter {
   status?: string | null;
   avatar?: string | null;
   syncedAt?: string;
-  isVoted?: boolean;
 }
 
 export interface DeviceContactItem {

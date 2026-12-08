@@ -1325,41 +1325,41 @@ export class TenantReportService {
             ? voterCte
             : `${extCte} WHERE 1 = 0`;
 
-    const summarySql = `
+    const combinedSql = `
       WITH ${countsCtes},
-      unified AS (${unionSql})
+      unified AS (${unionSql}),
+      summary_row AS (
+        SELECT
+          COUNT(*)::int AS "totalInfluencers",
+          COUNT(*) FILTER (WHERE "isExternal" = TRUE)::int AS "externalCount",
+          COUNT(*) FILTER (WHERE "isExternal" = FALSE)::int AS "voterInfluencerCount",
+          COALESCE(SUM("influencedVotersCount"), 0)::int AS "totalLinkedVoters"
+        FROM unified
+      ),
+      paged AS (
+        SELECT *
+        FROM unified
+        ORDER BY "isExternal" DESC, "influencedVotersCount" DESC, "createdAt" DESC, name ASC
+        LIMIT $${idx} OFFSET $${idx + 1}
+      )
       SELECT
-        COUNT(*)::int AS "totalInfluencers",
-        COUNT(*) FILTER (WHERE "isExternal" = TRUE)::int AS "externalCount",
-        COUNT(*) FILTER (WHERE "isExternal" = FALSE)::int AS "voterInfluencerCount",
-        COALESCE(SUM("influencedVotersCount"), 0)::int AS "totalLinkedVoters"
-      FROM unified
+        (SELECT row_to_json(summary_row) FROM summary_row) AS summary,
+        COALESCE((SELECT json_agg(paged) FROM paged), '[]'::json) AS items
     `;
 
-    const dataSql = `
-      WITH ${countsCtes},
-      unified AS (${unionSql})
-      SELECT *
-      FROM unified
-      ORDER BY "isExternal" DESC, "influencedVotersCount" DESC, "createdAt" DESC, name ASC
-      LIMIT $${idx} OFFSET $${idx + 1}
-    `;
-
-    const [summaryRes, dataRes] = await Promise.all([
-      TenantPoolManager.query(tenantDbName, summarySql, values),
-      TenantPoolManager.query(tenantDbName, dataSql, [...values, limit, offset]),
-    ]);
-
-    const summary = summaryRes.rows[0] || {
+    const combinedRes = await TenantPoolManager.query(tenantDbName, combinedSql, [...values, limit, offset]);
+    const row = combinedRes.rows[0] || {};
+    const summary = row.summary || {
       totalInfluencers: 0,
       externalCount: 0,
       voterInfluencerCount: 0,
       totalLinkedVoters: 0,
     };
+    const items = Array.isArray(row.items) ? row.items : [];
     const total = summary.totalInfluencers || 0;
 
     return {
-      items: dataRes.rows,
+      items,
       total,
       page,
       limit,

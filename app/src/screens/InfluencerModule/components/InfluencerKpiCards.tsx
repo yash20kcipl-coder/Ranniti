@@ -6,6 +6,7 @@ import { rfValue } from '../../../utils/responsive';
 import { View, Text, StyleSheet } from 'react-native';
 import { FontFamily } from '../../../utils/typography';
 import { useAppTheme } from '../../../hooks/useAppTheme';
+import { Users, TrendingUp } from 'lucide-react-native';
 import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
 
 interface InfluencerKpiCardsProps {
@@ -55,7 +56,7 @@ export const InfluencerKpiCards: React.FC<InfluencerKpiCardsProps> = ({
         ]}
       >
         <View style={[styles.iconWrapper, { backgroundColor: 'rgba(16, 185, 129, 0.12)' }]}>
-          <MaterialDesignIcons name="account-group" size={18} color="#059669" />
+          <Users {...({ size: 18, color: '#059669' } as any)} />
         </View>
         <Text style={[styles.cardValue, { color: theme.colors.text }]} numberOfLines={1}>
           {totalInfluencedVoters.toLocaleString()}
@@ -76,7 +77,7 @@ export const InfluencerKpiCards: React.FC<InfluencerKpiCardsProps> = ({
         ]}
       >
         <View style={[styles.iconWrapper, { backgroundColor: 'rgba(245, 158, 11, 0.12)' }]}>
-          <MaterialDesignIcons name="chart-bell-curve-cumulative" size={18} color="#D97706" />
+          <TrendingUp {...({ size: 18, color: '#D97706' } as any)} />
         </View>
         <Text style={[styles.cardValue, { color: theme.colors.text }]} numberOfLines={1}>
           {avgVoters}

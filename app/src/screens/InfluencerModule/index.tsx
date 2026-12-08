@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { View, FlatList, TouchableOpacity, Text } from 'react-native';
 import { MaterialDesignIcons } from '../../components/MaterialDesignIcons';
 import { CreateExternalInfluencerModal } from './components/CreateExternalInfluencerModal';
+import { InfluencerMemberAssignModal } from '../VoterModule/components/InfluencerMemberAssignModal';
 import { useSelector, useDispatch } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import { RootState } from '../../store/store';
@@ -42,6 +43,7 @@ export const InfluencerMappingScreen: React.FC = () => {
   const [search, setSearch] = useState('');
   const [isBoothModalOpen, setIsBoothModalOpen] = useState(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [assignTarget, setAssignTarget] = useState<SocialInfluencer | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<SocialInfluencer | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [refreshTick, setRefreshTick] = useState(0);
@@ -134,7 +136,7 @@ export const InfluencerMappingScreen: React.FC = () => {
         currentCount={totalCount || influencers.length}
         countLabel={t('socialInfluencers') || 'Social Influencers'}
         loadingCount={loading}
-        placeholder={t('searchInfluencer') || 'Search by name, mobile, or profession...'}
+        placeholder={t('search') || 'Search name or mobile...'}
       />
 
       <FlatList
@@ -161,7 +163,11 @@ export const InfluencerMappingScreen: React.FC = () => {
           </View>
         }
         renderItem={({ item }: { item: SocialInfluencer }) => (
-          <InfluencerCard item={item} onDeleteExternal={(target) => setDeleteTarget(target)} />
+          <InfluencerCard
+            item={item}
+            onAssignVoters={(target) => setAssignTarget(target)}
+            onDeleteExternal={(target) => setDeleteTarget(target)}
+          />
         )}
         ListEmptyComponent={
           loading ? (
@@ -225,6 +231,21 @@ export const InfluencerMappingScreen: React.FC = () => {
         initialName={/^\d+$/.test(search.trim()) ? '' : search.trim()}
         initialMobile={/^\d+$/.test(search.trim()) ? search.trim() : ''}
         onCreated={() => setRefreshTick((prev) => prev + 1)}
+      />
+
+      <InfluencerMemberAssignModal
+        visible={Boolean(assignTarget)}
+        onClose={() => setAssignTarget(null)}
+        influencer={
+          assignTarget
+            ? {
+                id: assignTarget.id,
+                name: assignTarget.englishName || assignTarget.name,
+              }
+            : null
+        }
+        type="social"
+        onSuccess={() => setRefreshTick((prev) => prev + 1)}
       />
 
       <ConfirmModal
