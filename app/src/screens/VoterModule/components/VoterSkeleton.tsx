@@ -15,7 +15,7 @@ export const VoterSkeleton: React.FC = memo(() => {
           <Skeleton width={140} height={16} borderRadius={4} />
           <Skeleton width={110} height={14} borderRadius={4} />
         </View>
-        <Skeleton width={64} height={28} borderRadius={4} />
+        <Skeleton width={64} height={24} borderRadius={4} />
       </View>
 
       <View style={styles.line}>
@@ -42,8 +42,9 @@ export default VoterSkeleton;
 
 const styles = StyleSheet.create({
   row: {
-    gap: 12,
-    padding: 16,
+    gap: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
     borderBottomWidth: 1,
   },
   line: {

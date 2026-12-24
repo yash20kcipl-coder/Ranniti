@@ -79,7 +79,7 @@ export const VoterListHeader: React.FC<VoterListHeaderProps> = ({
 
   return (
     <View>
-      <View style={[styles.header, { paddingTop: top + 8 }]}>
+      <View style={[styles.header, { paddingTop: top + 4 }]}>
         <View style={styles.titleRow}>
           <TouchableOpacity
             onPress={goBack}
@@ -224,7 +224,7 @@ export default VoterListHeader;
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
     header: {
-      gap: 12,
+      gap: 8,
       paddingHorizontal: 16,
       backgroundColor: theme.colors.header,
     },
@@ -324,7 +324,7 @@ const createStyles = (theme: Theme) =>
     chipRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingVertical: 12,
+      paddingVertical: 8,
       borderBottomWidth: 1,
       borderBottomColor: theme.colors.border,
       backgroundColor: theme.colors.surface,
@@ -337,9 +337,9 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: 16,
     },
     chip: {
-      height: 36,
-      borderRadius: 18,
-      paddingHorizontal: 16,
+      height: 32,
+      borderRadius: 16,
+      paddingHorizontal: 12,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: theme.colors.inputBackground,
@@ -355,7 +355,7 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.surface,
     },
     selectBtn: {
-      height: 36,
+      height: 32,
       paddingHorizontal: 16,
       alignItems: 'center',
       justifyContent: 'center',

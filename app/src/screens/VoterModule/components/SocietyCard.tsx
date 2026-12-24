@@ -61,7 +61,8 @@ const createStyles = (theme: Theme) =>
   StyleSheet.create({
     row: {
       gap: 12,
-      padding: 16,
+      paddingVertical: 12,
+      paddingHorizontal: 16,
       borderBottomWidth: 1,
       flexDirection: 'row',
       alignItems: 'center',

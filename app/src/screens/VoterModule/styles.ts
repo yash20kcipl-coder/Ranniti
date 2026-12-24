@@ -17,8 +17,9 @@ export const voterListStyles = (theme: Theme) =>
       paddingBottom: 104,
     },
     voterRow: {
-      gap: 12,
-      padding: 16,
+      gap: 8,
+      paddingVertical: 12,
+      paddingHorizontal: 16,
       borderBottomWidth: 1,
       borderColor: theme.colors.border,
       backgroundColor: theme.colors.surface,
@@ -72,13 +73,13 @@ export const voterListStyles = (theme: Theme) =>
     partyTag: {
       gap: 8,
       maxWidth: 112,
-      minHeight: listSize.control,
+      minHeight: listSize.rowControl,
       flexDirection: 'row',
       alignItems: 'center',
     },
     partyLogo: {
-      width: 28,
-      height: 28,
+      width: 24,
+      height: 24,
       borderRadius: 0,
       backgroundColor: 'transparent',
     },

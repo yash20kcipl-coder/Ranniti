@@ -19,10 +19,10 @@ export const listText = {
 
 /** Shared sizes; spacing between items is always 8, 12 or 16 */
 export const listSize = {
-  icon: 20,
+  icon: 18,
   smallIcon: 14,
-  control: 44,
-  rowControl: 40,
-  avatar: 48,
+  control: 40,
+  rowControl: 36,
+  avatar: 44,
   radius: 12,
 };

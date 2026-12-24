@@ -220,6 +220,7 @@ export const VoterCard: React.FC<VoterCardProps> = memo(({
           {Boolean(voterMobile) && (
             <>
               <TouchableOpacity
+                hitSlop={4}
                 style={[styles.contactBtn, { backgroundColor: '#E8EEFD' }]}
                 onPress={handleCall}
                 accessibilityRole="button"
@@ -230,17 +231,19 @@ export const VoterCard: React.FC<VoterCardProps> = memo(({
               </TouchableOpacity>
 
               <TouchableOpacity
+                hitSlop={4}
                 style={[styles.contactBtn, { backgroundColor: '#E3F6EA' }]}
                 onPress={handleWhatsApp}
                 accessibilityRole="button"
                 accessibilityLabel={t('whatsApp')}
                 activeOpacity={0.7}
               >
-                <MaterialDesignIcons name="whatsapp" size={22} color="#157A3C" />
+                <MaterialDesignIcons name="whatsapp" size={20} color="#157A3C" />
               </TouchableOpacity>
 
               {!onToggleVote && (
                 <TouchableOpacity
+                  hitSlop={4}
                   style={[styles.contactBtn, { backgroundColor: '#F1EBFD' }]}
                   onPress={handleSms}
                   accessibilityRole="button"
@@ -255,6 +258,7 @@ export const VoterCard: React.FC<VoterCardProps> = memo(({
 
           {canEdit && (
             <TouchableOpacity
+              hitSlop={4}
               style={[styles.contactBtn, { backgroundColor: '#EEF1F6' }]}
               onPress={handleEditPress}
               accessibilityRole="button"
