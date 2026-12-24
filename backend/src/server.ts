@@ -12,6 +12,9 @@ import { MasterVoterSyncQueueService } from './services/sync/masterVoterSyncQueu
 const app = createApp();
 
 const server = http.createServer({ maxHeaderSize: 65536 }, app);
+// Keep idle sockets open longer than typical mobile/proxy pools to prevent keep-alive race drops
+server.keepAliveTimeout = 65000;
+server.headersTimeout = 66000;
 
 server.listen(config.port, () => {
   logger.info(`Server running in ${config.env} mode on http://localhost:${config.port}`);

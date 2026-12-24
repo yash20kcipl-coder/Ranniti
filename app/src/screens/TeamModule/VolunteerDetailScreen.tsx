@@ -9,6 +9,7 @@ import { SCREENS } from '../../navigation/constants';
 import { canCreateTeamMember } from '../../utils/permissionUtils';
 import { MaterialDesignIcons } from '../../components/MaterialDesignIcons';
 import { AppHeader } from '../../components/AppHeader';
+import { formatRoleLabel } from '../../utils/roleLabel';
 import { Button } from '../../components/Button';
 import { ConfirmModal } from '../../components/ConfirmModal';
 import { FontFamily } from '../../utils/typography';
@@ -65,7 +66,7 @@ export const VolunteerDetailScreen: React.FC<any> = ({ navigation, route }) => {
       {/* AppHeader Component */}
       <AppHeader
         title={member.name || t('volunteerDetails')}
-        subtitle={member.roleName || member.role}
+        subtitle={formatRoleLabel(member.role, member.roleName, t('acLeader'))}
         showBack={true}
         onBack={() => navigation.goBack()}
         variant="primary"

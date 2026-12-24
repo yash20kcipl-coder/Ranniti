@@ -54,7 +54,7 @@ export const customDrawerStyles = (theme: Theme, insets: any) =>
     avatarContainer: {
       width: 56,
       height: 56,
-      borderWidth: 1,
+      borderWidth: .5,
       borderRadius: 28,
       position: 'relative',
       borderColor: 'rgba(255, 255, 255, 0.4)',

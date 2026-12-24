@@ -14,7 +14,7 @@ import Animated, {
   withTiming,
   interpolateColor,
 } from 'react-native-reanimated';
-import React, { useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { rfValue } from '../utils/responsive';
 import { FontFamily } from '../utils/typography';
 import { MaterialDesignIcons } from './MaterialDesignIcons';
@@ -58,9 +58,7 @@ const MdSearchBar: React.FC<MdSearchBarProps> = ({
 
   // Clear handler
   const handleClear = () => {
-    if (onChangeText) {
-      onChangeText('');
-    }
+    onChangeText?.('');
     inputRef.current?.clear();
   };
 
@@ -76,12 +74,9 @@ const MdSearchBar: React.FC<MdSearchBarProps> = ({
       [0, 1],
       ['rgba(255, 255, 255, 0.12)', 'rgba(255, 255, 255, 0.2)']
     );
-    const scale = withSpring(focusProgress.value ? 1.015 : 1.0, { damping: 15 });
-
     return {
       backgroundColor,
       borderColor,
-      transform: [{ scale }],
     };
   });
 
@@ -100,7 +95,7 @@ const MdSearchBar: React.FC<MdSearchBarProps> = ({
   const hasText = !!value;
   const clearProgress = useSharedValue(0);
 
-  React.useEffect(() => {
+  useEffect(() => {
     clearProgress.value = withSpring(hasText ? 1 : 0, { damping: 15 });
   }, [hasText, clearProgress]);
 
@@ -148,12 +143,6 @@ const MdSearchBar: React.FC<MdSearchBarProps> = ({
         <Animated.View style={[clearAnimatedStyle, { marginLeft: 6 }]} pointerEvents={hasText ? 'auto' : 'none'}>
           <Pressable
             onPress={handleClear}
-            onPressIn={() => {
-              clearPressed.value = withSpring(0.85, { damping: 10 });
-            }}
-            onPressOut={() => {
-              clearPressed.value = withSpring(1, { damping: 10 });
-            }}
             hitSlop={8}
           >
             <Animated.View style={clearPressStyle}>
@@ -170,12 +159,6 @@ const MdSearchBar: React.FC<MdSearchBarProps> = ({
       {showFilter && (
         <Pressable
           onPress={onFilterPress}
-          onPressIn={() => {
-            filterPressed.value = withSpring(0.92, { damping: 10 });
-          }}
-          onPressOut={() => {
-            filterPressed.value = withSpring(1, { damping: 10 });
-          }}
         >
           <Animated.View style={[styles.filterButton, filterAnimatedStyle]}>
             <MaterialDesignIcons name="filter-variant" size={15} color="#FFFFFF" />

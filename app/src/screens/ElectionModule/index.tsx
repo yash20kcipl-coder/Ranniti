@@ -32,7 +32,7 @@ import { RootState, AppDispatch } from '../../store/store';
 import { VoterCard } from '../VoterModule/components/VoterCard';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { useDebouncedEffect } from '../../hooks/useDebouncedEffect';
-import { fetchAssignedBoothsAction } from '../../store/actions/booths';
+import { fetchAllAssignedBoothsAction } from '../../store/actions/booths';
 import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import { WhatsAppTemplatePickerModal } from '../VoterModule/components/WhatsAppTemplatePickerModal';
 
@@ -51,7 +51,7 @@ export const ElectionPollingScreen: React.FC = () => {
   // Selected booth handling: selectedBoothId > route param > state.election.booth > first assigned booth
   const routeBoothId = route.params?.boothId;
   const [selectedBoothId, setSelectedBoothId] = useState<string | null>(routeBoothId || null);
-  const activeBoothId = selectedBoothId || routeBoothId || booth?.id || boothsState.booths?.[0]?.id;
+  const activeBoothId = selectedBoothId || routeBoothId || booth?.id || boothsState.allBooths?.[0]?.id;
 
   // Modal states
   const [isUndoing, setIsUndoing] = useState(false);
@@ -89,10 +89,10 @@ export const ElectionPollingScreen: React.FC = () => {
 
   // 1. Initial Booths fetch if empty
   useEffect(() => {
-    if (!boothsState.booths?.length) {
-      dispatch(fetchAssignedBoothsAction(1, false, ''));
+    if (!boothsState.allBooths?.length) {
+      dispatch(fetchAllAssignedBoothsAction());
     }
-  }, [dispatch, boothsState.booths?.length]);
+  }, [dispatch, boothsState.allBooths?.length]);
 
   // 2. Fetch voters with Debounced Effect (Rule 13)
   useDebouncedEffect(
@@ -222,8 +222,8 @@ export const ElectionPollingScreen: React.FC = () => {
   }, [dispatch, voterToUndo, activeBoothId, election?.id]);
 
   const currentBoothItem = useMemo(
-    () => boothsState.booths?.find((b) => b.id === activeBoothId),
-    [boothsState.booths, activeBoothId]
+    () => boothsState.allBooths?.find((b) => b.id === activeBoothId),
+    [boothsState.allBooths, activeBoothId]
   );
 
   // Render individual voter card using standard VoterCard
@@ -294,7 +294,7 @@ export const ElectionPollingScreen: React.FC = () => {
         }}
         value={searchInput}
         onChangeText={setSearchInput}
-        placeholder={t('searchBySerialOrName') || 'Search by Serial #, Name, EPIC...'}
+        placeholder={t('search')}
         filterOptions={[
           { id: 'all', label: t('filterAll') || 'All', count: turnoutSummary.totalVoters },
           { id: 'not_voted', label: t('filterYetToVote') || 'Yet to Vote', count: turnoutSummary.pendingCount },
@@ -308,7 +308,7 @@ export const ElectionPollingScreen: React.FC = () => {
       {/* Offline Sync Banner */}
       <OfflineSyncBanner electionId={election?.id} />
 
-      {!activeBoothId && !loading && (!boothsState.booths || boothsState.booths.length === 0) ? (
+      {!activeBoothId && !loading && (!boothsState.allBooths || boothsState.allBooths.length === 0) ? (
         <ScrollView
           refreshApi={handleRefresh}
           contentContainerStyle={screenStyles.emptyContainer}
@@ -325,7 +325,7 @@ export const ElectionPollingScreen: React.FC = () => {
           <ElectionBoothBar
             booth={booth}
             summary={turnoutSummary}
-            canChangeBooth={(boothsState.booths?.length || 0) > 1}
+            canChangeBooth={(boothsState.allBooths?.length || 0) > 1}
             onChangeBooth={() => setBoothPickerVisible(true)}
             onPressSurge={async () => {
               setHourlyModalVisible(true);
@@ -362,7 +362,7 @@ export const ElectionPollingScreen: React.FC = () => {
       <BoothPickerModal
         visible={boothPickerVisible}
         onClose={() => setBoothPickerVisible(false)}
-        booths={boothsState.booths || []}
+        booths={boothsState.allBooths || []}
         activeBoothId={activeBoothId}
         onSelectBooth={handleSelectBooth}
       />

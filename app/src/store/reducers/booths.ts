@@ -4,6 +4,8 @@ export const SET_BOOTHS_LOADING = "SET_BOOTHS_LOADING";
 export const SET_BOOTHS_LOADING_MORE = "SET_BOOTHS_LOADING_MORE";
 export const SET_BOOTHS_PAGINATION = "SET_BOOTHS_PAGINATION";
 export const SET_BOOTHS_SEARCH = "SET_BOOTHS_SEARCH";
+export const SET_ALL_BOOTHS_LIST = "SET_ALL_BOOTHS_LIST";
+export const SET_ALL_BOOTHS_LOADING = "SET_ALL_BOOTHS_LOADING";
 export const RESET_BOOTHS = "RESET_BOOTHS";
 
 export interface BoothItem {
@@ -33,6 +35,9 @@ export interface BoothPagination {
 
 export interface BoothsState {
   booths: BoothItem[];
+  allBooths: BoothItem[];
+  allBoothsTotal: number;
+  allBoothsLoading: boolean;
   loading: boolean;
   loadingMore: boolean;
   search: string;
@@ -41,6 +46,9 @@ export interface BoothsState {
 
 const initialState: BoothsState = {
   booths: [],
+  allBooths: [],
+  allBoothsTotal: 0,
+  allBoothsLoading: false,
   loading: true,
   loadingMore: false,
   search: "",
@@ -85,6 +93,20 @@ export const boothsReducer = (state = initialState, action: any): BoothsState =>
       return {
         ...state,
         pagination: { ...state.pagination, ...action.payload },
+      };
+
+    case SET_ALL_BOOTHS_LOADING:
+      return {
+        ...state,
+        allBoothsLoading: action.payload,
+      };
+
+    case SET_ALL_BOOTHS_LIST:
+      return {
+        ...state,
+        allBooths: action.payload.booths,
+        allBoothsTotal: action.payload.total,
+        allBoothsLoading: false,
       };
 
     case RESET_BOOTHS:

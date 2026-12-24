@@ -110,14 +110,14 @@ export const SUB_LEADER_CREATABLE_ROLE_OPTIONS: Option[] = [
 export const VOLUNTEER_ROLE_OPTIONS: Option[] = [
   { label: 'All Roles', value: '' },
   { label: 'PC Leader', value: 'pc_leader' },
-  { label: 'AC Leader', value: 'ac_leader' },
+  { label: 'Leader', value: 'ac_leader' },
   { label: 'Sub-Leader', value: 'sub_leader' },
   { label: 'Volunteer', value: 'supporter' },
 ];
 
 export const FORM_VOLUNTEER_ROLE_OPTIONS: Option[] = [
   { label: 'PC Leader', value: 'pc_leader' },
-  { label: 'AC Leader', value: 'ac_leader' },
+  { label: 'Leader', value: 'ac_leader' },
   { label: 'Sub-Leader', value: 'sub_leader' },
   { label: 'Volunteer', value: 'supporter' },
 ];
@@ -128,13 +128,13 @@ export const FORM_ROLE_CATEGORY_OPTIONS: Option[] = [
   { label: 'Data Operator', value: 'data_operator' },
   { label: 'Election Coordinator', value: 'election_coordinator' },
   { label: 'PC Leader', value: 'pc_leader' },
-  { label: 'AC Leader', value: 'ac_leader' },
+  { label: 'Leader', value: 'ac_leader' },
   { label: 'Sub-Leader', value: 'sub_leader' },
   { label: 'Volunteer', value: 'supporter' },
 ];
 
 export const SUBORDINATE_ROLE_DELEGATION_OPTIONS = [
-  { key: 'ac_leader', label: 'AC Leader', desc: 'Can manage assembly operations and subordinates' },
+  { key: 'ac_leader', label: 'Leader', desc: 'Can manage assembly operations and subordinates' },
   { key: 'sub_leader', label: 'Sub-Leader', desc: 'Can manage ward clusters and booth volunteers' },
   { key: 'supporter', label: 'Volunteer', desc: 'Can perform ground surveys and booth voter lookups' },
 ];

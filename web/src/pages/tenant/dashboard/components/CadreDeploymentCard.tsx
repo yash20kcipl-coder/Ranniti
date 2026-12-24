@@ -16,7 +16,7 @@ interface CadreDeploymentCardProps {
 
 const ROLE_LABELS: Record<string, string> = {
   pc_leader: 'PC Leader',
-  ac_leader: 'AC Leader',
+  ac_leader: 'Leader',
   leader: 'Leader',
   sub_leader: 'Booth Sub-Leader',
   supporter: 'Supporter',

@@ -91,7 +91,7 @@ export const BoothPickerModal: React.FC<BoothPickerModalProps> = ({
             <TextInput
               value={query}
               onChangeText={setQuery}
-              placeholder={t('searchBoothsPlaceholder')}
+              placeholder={t('search')}
               placeholderTextColor={textMuted}
               style={[styles.searchInput, { color: textCol }]}
               autoCapitalize="none"

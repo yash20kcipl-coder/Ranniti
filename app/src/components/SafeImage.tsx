@@ -7,13 +7,12 @@ import {
   ImageSourcePropType,
   StyleProp,
   ViewStyle,
-  TextStyle,
 } from 'react-native';
+import { User } from 'lucide-react-native';
 import { Skeleton } from './Skeleton';
 import React, { useState, useEffect } from 'react';
 
-// Register native optimized local placeholders downloaded via asset build system.
-const UserPlaceholder = require('../assets/images/user_placeholder.png');
+// Register native optimized local placeholder downloaded via asset build system.
 const GeneralPlaceholder = require('../assets/images/image_placeholder.png');
 
 export interface CustomImageProps extends Omit<ImageProps, 'source' | 'src' | 'alt'> {
@@ -26,11 +25,12 @@ export interface CustomImageProps extends Omit<ImageProps, 'source' | 'src' | 'a
   fallbackSource?: ImageSourcePropType;
   showLoader?: boolean;
   containerStyles?: StyleProp<ViewStyle>;
-  textStyle?: StyleProp<TextStyle>;
-  bgColor?: string
 }
 
-const AVATAR_COLORS = [
+/** Shown for every person without a photo; readable on both white and blue screens */
+const PROFILE_PLACEHOLDER = { background: '#E2E8F0', icon: '#475569' };
+
+const INITIALS_COLORS = [
   '#1E40AF', // Royal Blue
   '#0D9488', // Teal
   '#7C3AED', // Violet
@@ -42,21 +42,21 @@ const AVATAR_COLORS = [
   '#4F46E5', // Indigo
 ];
 
-const getAvatarBgColor = (name?: string | null): string => {
+const getInitialsBgColor = (name?: string | null): string => {
   if (!name) return '#1E40AF';
   let hash = 0;
   for (let i = 0; i < name.length; i++) {
     hash = name.charCodeAt(i) + ((hash << 5) - hash);
   }
-  const index = Math.abs(hash) % AVATAR_COLORS.length;
-  return AVATAR_COLORS[index];
+  const index = Math.abs(hash) % INITIALS_COLORS.length;
+  return INITIALS_COLORS[index];
 };
 
 const getInitials = (text?: string | null): string => {
   if (!text) return '';
   const clean = text.trim();
   if (!clean || clean.toLowerCase() === 'na' || clean.toLowerCase() === 'null') return '';
-  // Extract ASCII English words so avatars always display English text initials
+  // Extract ASCII English words so logos always display English text initials
   const englishParts = clean
     .split(/\s+/)
     .map((part) => part.replace(/[^A-Za-z0-9]/g, ''))
@@ -73,7 +73,8 @@ const getInitials = (text?: string | null): string => {
 /**
  * High-Fidelity Intelligent Image Handler providing instantaneous graceful fallback 
  * orchestration for null, corrupted, or broken networked media pipelines with smooth
- * Skeleton loading transitions and dynamic Name Initials rendering for profile pictures.
+ * Skeleton loading transitions. People (placeholderType "avatar") get one shared profile icon;
+ * other images, such as party logos, get their name initials.
  */
 export const SafeImage: React.FC<CustomImageProps> = ({
   uri,
@@ -86,8 +87,6 @@ export const SafeImage: React.FC<CustomImageProps> = ({
   showLoader = false,
   style,
   containerStyles,
-  textStyle,
-  bgColor,
   ...rest
 }) => {
   const activeUri = uri || src;
@@ -102,7 +101,7 @@ export const SafeImage: React.FC<CustomImageProps> = ({
   }, [activeUri]);
 
   // Resolve static asset backup
-  const resolvedFallback = fallbackSource || (placeholderType === 'avatar' ? UserPlaceholder : GeneralPlaceholder);
+  const resolvedFallback = fallbackSource || GeneralPlaceholder;
 
   // Core URI normalization logic (checks empty string and null explicitly)
   const sourceUri = isRemote ? { uri: activeUri!.trim() } : resolvedFallback;
@@ -114,13 +113,14 @@ export const SafeImage: React.FC<CustomImageProps> = ({
     ? inheritedRadius
     : (placeholderType === 'avatar' ? 9999 : 0);
 
-  // Profile avatar initials calculation (always prefer English text across name/fallbackText/alt)
-  const isAvatar = placeholderType === 'avatar' || Boolean(name);
-  const profileName = name || fallbackText || alt;
-  const initials = isAvatar
+  const isAvatar = placeholderType === 'avatar';
+
+  // Initials for logos (always prefer English text across name/fallbackText/alt)
+  const initialsName = name || fallbackText || alt;
+  const initials = name
     ? getInitials(name) || getInitials(fallbackText) || getInitials(alt)
     : '';
-  const avatarBgColor = getAvatarBgColor(profileName);
+  const initialsBgColor = getInitialsBgColor(initialsName);
 
   const dimension =
     typeof flatStyle?.width === 'number'
@@ -130,20 +130,32 @@ export const SafeImage: React.FC<CustomImageProps> = ({
         : 48;
   const fontSize = Math.max(12, Math.round(dimension * 0.38));
 
-  const showInitialsFallback = (!isRemote || error) && initials.length > 0;
+  const isMissing = !isRemote || error;
+  const showProfileFallback = isMissing && isAvatar && !fallbackSource;
+  const showInitialsFallback = isMissing && !isAvatar && initials.length > 0;
 
   return (
     <View style={[styles.container, style as any, containerStyles]}>
-      {showInitialsFallback ? (
+      {showProfileFallback ? (
         <View
           style={[
             StyleSheet.absoluteFill,
-            styles.initialsContainer,
-            { backgroundColor: bgColor || avatarBgColor, borderRadius: skeletonRadius },
+            styles.fallback,
+            { backgroundColor: PROFILE_PLACEHOLDER.background, borderRadius: skeletonRadius },
+          ]}
+        >
+          <User {...({ size: Math.round(dimension * 0.55), color: PROFILE_PLACEHOLDER.icon, fill: PROFILE_PLACEHOLDER.icon } as any)} />
+        </View>
+      ) : showInitialsFallback ? (
+        <View
+          style={[
+            StyleSheet.absoluteFill,
+            styles.fallback,
+            { backgroundColor: initialsBgColor, borderRadius: skeletonRadius },
           ]}
         >
           <Text
-            style={[styles.initialsText, { fontSize }, textStyle]}
+            style={[styles.initialsText, { fontSize }]}
             numberOfLines={1}
             adjustsFontSizeToFit
           >
@@ -182,7 +194,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: '#F3F4F6', // Standard soft fallback base
   },
-  initialsContainer: {
+  fallback: {
     justifyContent: 'center',
     alignItems: 'center',
   },

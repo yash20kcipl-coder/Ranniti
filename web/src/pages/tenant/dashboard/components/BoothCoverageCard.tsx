@@ -13,6 +13,7 @@ import {
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card } from '@/components/common/Card';
+import { formatRoleLabel } from '@/utils/roleLabel';
 import type { TenantDashboardPayload } from '@/redux/actions/tenantDashboard';
 
 interface BoothCoverageCardProps {
@@ -36,7 +37,7 @@ const ROLE_CONFIG: Record<
     iconBg: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400',
   },
   ac_leader: {
-    label: 'AC Leader',
+    label: 'Leader',
     icon: Award,
     gradient: 'from-blue-500 to-cyan-500',
     iconBg: 'bg-blue-500/10 text-blue-600 dark:text-blue-400',
@@ -84,7 +85,7 @@ export const BoothCoverageCard: React.FC<BoothCoverageCardProps> = ({ data, load
 
   const defaultRolesList = [
     { role: 'pc_leader', roleName: 'PC Leader', volunteerCount: 0, coveredBoothsCount: 0 },
-    { role: 'ac_leader', roleName: 'AC Leader', volunteerCount: 0, coveredBoothsCount: 0 },
+    { role: 'ac_leader', roleName: 'Leader', volunteerCount: 0, coveredBoothsCount: 0 },
     { role: 'sub_leader', roleName: 'Sub-Leader', volunteerCount: 0, coveredBoothsCount: 0 },
     { role: 'supporter', roleName: 'Volunteer', volunteerCount: 0, coveredBoothsCount: 0 },
   ];
@@ -255,7 +256,7 @@ export const BoothCoverageCard: React.FC<BoothCoverageCardProps> = ({ data, load
           <div className="space-y-2">
             {effectiveRoleCoverage.map((item) => {
               const cfg = ROLE_CONFIG[item.role] || {
-                label: item.roleName || item.role,
+                label: formatRoleLabel(item.role, item.roleName),
                 icon: Users,
                 gradient: 'from-slate-500 to-slate-600',
                 iconBg: 'bg-slate-500/10 text-slate-600 dark:text-slate-400',

@@ -60,7 +60,7 @@ export const TabSelectionInput: React.FC<TabSelectionInputComponentProps> = ({
                   styles.segmentLabel,
                   {
                     color: isActive ? activeColor : theme.colors.textSecondary,
-                    fontFamily: isActive ? FontFamily.medium : FontFamily.body,
+                    fontFamily: FontFamily.medium,
                     fontSize: rfValue(12.5),
                   }
                 ]}

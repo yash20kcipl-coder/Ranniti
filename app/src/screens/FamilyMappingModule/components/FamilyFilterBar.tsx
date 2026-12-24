@@ -144,13 +144,12 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.primary,
     },
     boothPillText: {
-      fontFamily: FontFamily.medium,
+      fontFamily: FontFamily.bodyBold,
       fontSize: rfValue(11),
       color: theme.colors.textSecondary || '#64748B',
       flexShrink: 1,
     },
     boothPillTextActive: {
-      fontFamily: FontFamily.bold,
       color: theme.colors.primary || '#1E40AF',
     },
     clearBtn: {

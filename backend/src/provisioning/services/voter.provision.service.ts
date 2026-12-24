@@ -209,10 +209,12 @@ export class VoterProvisionService {
     await this.dropSecondaryAndSearchIndexes(tenantPool);
 
     // Fetch valid column names in the tenant's voters table to prevent column mismatch errors
-    const targetColsRes = await tenantPool.query(
-      `SELECT column_name FROM information_schema.columns WHERE table_name = 'voters'`
-    );
+    const [targetColsRes, validWardsRes] = await Promise.all([
+      tenantPool.query(`SELECT column_name FROM information_schema.columns WHERE table_name = 'voters'`),
+      tenantPool.query(`SELECT id FROM wards`),
+    ]);
     const targetCols = new Set(targetColsRes.rows.map((r: any) => r.column_name));
+    const validWardIds = new Set<string>(validWardsRes.rows.map((w: any) => w.id));
 
     // Connect to master with relaxed statement timeout to prevent 15s timeout aborts on large ACs
     const masterClient = await dbPool.connect();
@@ -264,6 +266,7 @@ export class VoterProvisionService {
               for (const v of subChunk) {
                 const rowData: Record<string, any> = {
                   ...v,
+                  ward_id: v.ward_id && validWardIds.has(v.ward_id) ? v.ward_id : null,
                   family_influencer_id: null,
                   social_influencer_id: null,
                   external_social_influencer_id: null,

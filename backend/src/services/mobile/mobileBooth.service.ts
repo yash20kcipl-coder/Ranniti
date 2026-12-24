@@ -112,7 +112,7 @@ export class MobileBoothService {
 
     const whereClause = `WHERE ${conditions.join(' AND ')}`;
 
-    // Total Count
+    // Total Count & pre-aggregated booth list run in parallel (zero live scans of voters table)
     const countSql = `
       SELECT COUNT(*)::int AS total
       FROM booths b
@@ -121,11 +121,6 @@ export class MobileBoothService {
       ${whereClause}
     `;
 
-    const countRes = await executeTenantQuery(countSql, params);
-    const total = parseInt(countRes.rows[0]?.total || '0', 10);
-    const totalPages = Math.ceil(total / limitNum);
-
-    // List Query with voter metrics & gender breakdown
     const listParams = [...params];
     listParams.push(limitNum);
     const limitPlaceholder = `$${listParams.length}`;
@@ -133,57 +128,80 @@ export class MobileBoothService {
     const offsetPlaceholder = `$${listParams.length}`;
 
     const listSql = `
+      WITH page_booths AS (
+        SELECT
+          b.id,
+          b.booth_number,
+          b.name,
+          b.location_building,
+          COALESCE(b.total_voters, 0)::int AS total_voters,
+          COALESCE(b.male_count, 0)::int AS male_count,
+          COALESCE(b.female_count, 0)::int AS female_count,
+          COALESCE(b.other_count, 0)::int AS other_count,
+          b.ac_id,
+          a.name AS ac_name,
+          b.ward_id,
+          w.name AS ward_name,
+          w.ward_number
+        FROM booths b
+        LEFT JOIN assembly_constituencies a ON b.ac_id = a.id
+        LEFT JOIN wards w ON b.ward_id = w.id
+        ${whereClause}
+        ORDER BY b.booth_number ASC
+        LIMIT ${limitPlaceholder} OFFSET ${offsetPlaceholder}
+      ),
+      active_election AS (
+        SELECT id
+        FROM elections
+        WHERE is_active = true
+        ORDER BY is_default DESC, created_at DESC
+        LIMIT 1
+      ),
+      ebt_stats AS (
+        SELECT
+          ebt.booth_id,
+          ebt.voted_count::int AS voted_count
+        FROM election_booth_turnout ebt
+        JOIN active_election ae ON ae.id = ebt.election_id
+        JOIN page_booths pb ON pb.id = ebt.booth_id
+      ),
+      ves_stats AS (
+        SELECT
+          ves.booth_id,
+          COUNT(DISTINCT ves.voter_id)::int AS voted_count
+        FROM voter_election_statuses ves
+        JOIN page_booths pb ON pb.id = ves.booth_id
+        WHERE ves.has_voted = true
+          AND NOT EXISTS (SELECT 1 FROM ebt_stats es WHERE es.booth_id = ves.booth_id)
+        GROUP BY ves.booth_id
+      )
       SELECT
-        b.id,
-        b.booth_number AS "boothNumber",
-        b.name,
-        b.location_building AS "locationBuilding",
-        COALESCE(
-          NULLIF(b.total_voters, 0),
-          (SELECT COUNT(*)::int FROM voters v WHERE v.booth_id = b.id)
-        )::int AS "totalVoters",
-        COALESCE(
-          (
-            SELECT ebt.voted_count::int 
-            FROM election_booth_turnout ebt
-            JOIN elections e ON e.id = ebt.election_id AND e.is_active = true
-            WHERE ebt.booth_id = b.id
-            ORDER BY e.is_default DESC, e.created_at DESC
-            LIMIT 1
-          ),
-          (
-            SELECT COUNT(DISTINCT ves.voter_id)::int 
-            FROM voter_election_statuses ves 
-            WHERE ves.booth_id = b.id AND ves.has_voted = true
-          ),
-          0
-        )::int AS "votedCount",
-        COALESCE(
-          (SELECT COUNT(*)::int FROM voters v WHERE v.booth_id = b.id AND LOWER(v.gender) IN ('male', 'm')),
-          0
-        )::int AS "maleCount",
-        COALESCE(
-          (SELECT COUNT(*)::int FROM voters v WHERE v.booth_id = b.id AND LOWER(v.gender) IN ('female', 'f')),
-          0
-        )::int AS "femaleCount",
-        COALESCE(
-          (SELECT COUNT(*)::int FROM voters v WHERE v.booth_id = b.id AND LOWER(v.gender) NOT IN ('male', 'm', 'female', 'f') AND v.gender IS NOT NULL),
-          0
-        )::int AS "otherCount",
-        b.ac_id AS "acId",
-        a.name AS "acName",
-        b.ward_id AS "wardId",
-        w.name AS "wardName",
-        w.ward_number AS "wardNumber"
-      FROM booths b
-      LEFT JOIN assembly_constituencies a ON b.ac_id = a.id
-      LEFT JOIN wards w ON b.ward_id = w.id
-      ${whereClause}
-      ORDER BY b.booth_number ASC
-      LIMIT ${limitPlaceholder} OFFSET ${offsetPlaceholder}
+        pb.id,
+        pb.booth_number AS "boothNumber",
+        pb.name,
+        pb.location_building AS "locationBuilding",
+        pb.total_voters AS "totalVoters",
+        COALESCE(es.voted_count, ves.voted_count, 0)::int AS "votedCount",
+        pb.male_count AS "maleCount",
+        pb.female_count AS "femaleCount",
+        pb.other_count AS "otherCount",
+        pb.ac_id AS "acId",
+        pb.ac_name AS "acName",
+        pb.ward_id AS "wardId",
+        pb.ward_name AS "wardName",
+        pb.ward_number AS "wardNumber"
+      FROM page_booths pb
+      LEFT JOIN ebt_stats es ON es.booth_id = pb.id
+      LEFT JOIN ves_stats ves ON ves.booth_id = pb.id
+      ORDER BY pb.booth_number ASC
     `;
 
-    const listRes = await executeTenantQuery(listSql, listParams);
+    const [countRes, listRes] = await Promise.all([
+      executeTenantQuery(countSql, params),
+      executeTenantQuery(listSql, listParams),
+    ]);
+    const total = parseInt(countRes.rows[0]?.total || '0', 10);
+    const totalPages = Math.ceil(total / limitNum);
 
     const booths: MobileBoothItem[] = listRes.rows.map((row: any) => ({
       id: row.id,

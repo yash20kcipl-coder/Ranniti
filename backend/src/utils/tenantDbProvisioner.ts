@@ -191,6 +191,7 @@ export class TenantDbProvisioner {
       'add_migrated_to_to_voters.sql',
       'create_external_influencers_table.sql',
       'add_influencer_performance_indexes.sql',
+      'add_gender_counts_to_booths.sql',
     ];
 
     const candidateDirs = [

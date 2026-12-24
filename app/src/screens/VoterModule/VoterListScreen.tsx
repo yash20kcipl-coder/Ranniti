@@ -1,9 +1,6 @@
 import {
   MdFlatList,
-  SearchHeaderWithFilter,
-  Fab,
   PartySelectModal,
-  AppModal,
 } from '../../components';
 import {
   fetchVotersAction,
@@ -14,11 +11,11 @@ import {
   loadMoreSocietiesAction,
   setVoterViewModeAction,
   bulkAssignVoterTagsAction,
+  isVoterListStale,
+  isSocietyListStale,
 } from '../../store/actions/voters';
-import { getVoterTagOptions } from '../../constants/dropdownOptions';
-import { MaterialDesignIcons } from '../../components/MaterialDesignIcons';
-import { CheckSquare, Tag, X } from 'lucide-react-native';
 import toast from '../../utils/toast';
+import { listSize } from './listTokens';
 import { voterListStyles } from './styles';
 import { useLanguage } from '../../languages';
 import { RootState } from '../../store/store';
@@ -28,38 +25,24 @@ import { useAppTheme } from '../../hooks/useAppTheme';
 import VoterSkeleton from './components/VoterSkeleton';
 import { useSelector, useDispatch } from 'react-redux';
 import { TabView, Route } from 'react-native-tab-view';
-import { View, Text, TouchableOpacity, useWindowDimensions } from 'react-native';
+import { Tag, X } from 'lucide-react-native';
 import VoterFilterModal from './components/VoterFilterModal';
 import AppliedFiltersBar from './components/AppliedFiltersBar';
 import { hasVoterPermission } from '../../utils/permissionUtils';
 import VoterListEmptyState from './components/VoterListEmptyState';
 import SocietyCardSkeleton from './components/SocietyCardSkeleton';
-import VoterViewModeToggle from './components/VoterViewModeToggle';
+import VoterListHeader from './components/VoterListHeader';
 import { useDebouncedEffect } from '../../hooks/useDebouncedEffect';
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { WhatsAppTemplatePickerModal } from './components/WhatsAppTemplatePickerModal';
 import { BulkAssignTagsModal } from './components/BulkAssignTagsModal';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { View, Text, TouchableOpacity, useWindowDimensions } from 'react-native';
+import { WhatsAppTemplatePickerModal } from './components/WhatsAppTemplatePickerModal';
 import { fetchFilterMasterDataAction, fetchMasterPartiesAction } from '../../store/actions/master';
 
 export const VoterListScreen: React.FC<any> = ({ navigation, route }) => {
   const { t } = useLanguage();
   const dispatch = useDispatch<any>();
   const layout = useWindowDimensions();
-  const master = useSelector((state: RootState) => state.master);
-  const access = useSelector((state: RootState) => (state.auth as any)?.access);
-  const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
-  const [selectionMode, setSelectionMode] = useState(false);
-  const [selectedVoterIds, setSelectedVoterIds] = useState<string[]>([]);
-  const [isBulkTagModalOpen, setIsBulkTagModalOpen] = useState(false);
-  const [bulkSelectedTags, setBulkSelectedTags] = useState<string[]>(['booth_team']);
-  const [bulkTagMode, setBulkTagMode] = useState<'add' | 'remove' | 'replace'>('add');
-  const [isBulkTagSaving, setIsBulkTagSaving] = useState(false);
-  const canCreateVoter = hasVoterPermission(access, 'canCreateVoter');
-  const canEditParty = hasVoterPermission(access, 'canEditInclination');
-  const [templateModalVoter, setTemplateModalVoter] = useState<any>(null);
-  const [partyModalVoterId, setPartyModalVoterId] = useState<string | null>(null);
-  const { theme, styles } = useAppTheme<ReturnType<typeof voterListStyles>>(voterListStyles);
-  const [templateModalChannel, setTemplateModalChannel] = useState<'whatsapp' | 'sms'>('whatsapp');
   const {
     voters,
     societies,
@@ -72,6 +55,27 @@ export const VoterListScreen: React.FC<any> = ({ navigation, route }) => {
     societiesLoadingMore,
     societiesPagination,
   } = useSelector((state: RootState) => state.voters);
+  const votersStale = useSelector((state: RootState) => isVoterListStale(state.voters));
+  const societiesStale = useSelector((state: RootState) => isSocietyListStale(state.voters));
+  const master = useSelector((state: RootState) => state.master);
+  const access = useSelector((state: RootState) => (state.auth as any)?.access);
+  const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedVoterIds, setSelectedVoterIds] = useState<string[]>([]);
+  const [isBulkTagModalOpen, setIsBulkTagModalOpen] = useState(false);
+  const [isBulkTagSaving, setIsBulkTagSaving] = useState(false);
+  const canCreateVoter = hasVoterPermission(access, 'canCreateVoter');
+  const canEditParty = hasVoterPermission(access, 'canEditInclination');
+  const canEditVoter =
+    hasVoterPermission(access, 'canEditContact') ||
+    hasVoterPermission(access, 'canEditDemographics') ||
+    canEditParty;
+  const [templateModalVoter, setTemplateModalVoter] = useState<any>(null);
+  const [partyModalVoterId, setPartyModalVoterId] = useState<string | null>(null);
+  const [bulkSelectedTags, setBulkSelectedTags] = useState<string[]>(['booth_team']);
+  const [bulkTagMode, setBulkTagMode] = useState<'add' | 'remove' | 'replace'>('add');
+  const { theme, styles } = useAppTheme<ReturnType<typeof voterListStyles>>(voterListStyles);
+  const [templateModalChannel, setTemplateModalChannel] = useState<'whatsapp' | 'sms'>('whatsapp');
   const currentModalVoter = useMemo(() => voters.find((v) => v.id === partyModalVoterId), [voters, partyModalVoterId]);
 
   const [tabIndex, setTabIndex] = useState(viewMode === 'societies' ? 1 : 0);
@@ -94,6 +98,15 @@ export const VoterListScreen: React.FC<any> = ({ navigation, route }) => {
     }
     return options;
   }, [master.booths, t]);
+
+  const genderFilterOptions = useMemo(
+    () => [
+      { id: 'all', label: t('all') },
+      { id: 'Male', label: t('male') },
+      { id: 'Female', label: t('female') },
+    ],
+    [t]
+  );
 
   // Sync tabIndex when viewMode changes in Redux
   useEffect(() => {
@@ -119,11 +132,21 @@ export const VoterListScreen: React.FC<any> = ({ navigation, route }) => {
   }, [dispatch, route?.params?.boothId]);
 
   useDebouncedEffect(() => {
-    dispatch(fetchFilterMasterDataAction());
     if (!master.parties || master.parties.length === 0) {
       dispatch(fetchMasterPartiesAction());
     }
-  }, [dispatch, master.parties?.length], 200);
+  }, [dispatch], 200);
+
+  // Lazy-load filter master data (ACs + booths) only when actually needed
+  useEffect(() => {
+    const needsBooths =
+      isFilterModalOpen ||
+      tabIndex === 1 ||
+      Boolean(filters.boothNo && filters.boothNo !== 'All');
+    if (needsBooths && (!master.booths || master.booths.length === 0)) {
+      dispatch(fetchFilterMasterDataAction());
+    }
+  }, [dispatch, isFilterModalOpen, tabIndex, filters.boothNo, master.booths?.length]);
 
   // Preload societies on mount so the By Society tab badge shows the accurate count immediately
   useDebouncedEffect(() => {
@@ -132,19 +155,15 @@ export const VoterListScreen: React.FC<any> = ({ navigation, route }) => {
     }
   }, [dispatch], 200);
 
-  // Auto-fetch societies when switching to societies view if list is empty
-  useEffect(() => {
-    if (viewMode === 'societies' && (!societies || societies.length === 0)) {
-      dispatch(fetchSocietiesAction(1, false));
-    }
-  }, [dispatch, viewMode, societies?.length]);
-
   const handleRefresh = useCallback(() => {
     dispatch(fetchVotersAction(1, false));
     dispatch(fetchSocietiesAction(1, false));
-    dispatch(fetchFilterMasterDataAction());
-    dispatch(fetchMasterPartiesAction());
-  }, [dispatch]);
+    if (tabIndex === 1 || (filters.boothNo && filters.boothNo !== 'All')) {
+      dispatch(fetchFilterMasterDataAction());
+    } else {
+      dispatch(fetchMasterPartiesAction());
+    }
+  }, [dispatch, tabIndex, filters.boothNo]);
 
   const handleLoadMoreVoters = useCallback(() => {
     if (
@@ -172,9 +191,9 @@ export const VoterListScreen: React.FC<any> = ({ navigation, route }) => {
 
   const handleSelectSociety = useCallback(
     (societyName: string) => {
-      // Switch TabView to voters view and filter directly by selected society
-      handleIndexChange(0);
+      // Set the filter first, so switching to the voters view loads the list once
       dispatch(setVoterFiltersAction({ society: societyName }));
+      handleIndexChange(0);
     },
     [handleIndexChange, dispatch]
   );
@@ -293,11 +312,18 @@ export const VoterListScreen: React.FC<any> = ({ navigation, route }) => {
     }
   }, [bulkSelectedTags, bulkTagMode, dispatch, selectedVoterIds, t]);
 
+  const partyLogos = useMemo(
+    () => new Map(master.parties.map((party) => [String(party.id), party.symbolLogo])),
+    [master.parties]
+  );
+
   const renderVoterItem = useCallback(({ item }: { item: any }) => (
     <VoterCard
       t={t}
       voter={item}
+      canEdit={canEditVoter}
       canEditParty={canEditParty}
+      partyLogo={partyLogos.get(item.partyId)}
       onSelectParty={handleOpenPartyModal}
       onWhatsAppPress={handleOpenWhatsAppModal}
       onSmsPress={handleOpenSmsModal}
@@ -305,7 +331,7 @@ export const VoterListScreen: React.FC<any> = ({ navigation, route }) => {
       isSelected={selectedVoterIds.includes(item.id)}
       onToggleSelect={handleToggleSelectVoter}
     />
-  ), [canEditParty, handleOpenPartyModal, handleOpenWhatsAppModal, handleOpenSmsModal, handleToggleSelectVoter, selectedVoterIds, selectionMode, t]);
+  ), [canEditParty, canEditVoter, handleOpenPartyModal, handleOpenWhatsAppModal, handleOpenSmsModal, handleToggleSelectVoter, partyLogos, selectedVoterIds, selectionMode, t]);
 
   const renderSocietyItem = useCallback(({ item }: { item: any }) => (
     <SocietyCard
@@ -333,7 +359,7 @@ export const VoterListScreen: React.FC<any> = ({ navigation, route }) => {
               showsVerticalScrollIndicator={false}
               renderSkeleton={renderSocietySkeleton}
               keyExtractor={(item: any) => item.societyName}
-              contentContainerStyle={styles.listPadding}
+              contentContainerStyle={styles.listContent}
               ListEmptyComponent={
                 !societiesLoading ? (
                   <VoterListEmptyState
@@ -365,7 +391,7 @@ export const VoterListScreen: React.FC<any> = ({ navigation, route }) => {
               showsVerticalScrollIndicator={false}
               renderSkeleton={renderVoterSkeleton}
               keyExtractor={(item: any) => item.id}
-              contentContainerStyle={styles.listPadding}
+              contentContainerStyle={[styles.listContent, selectionMode && styles.listSelecting]}
               ListEmptyComponent={
                 !loading ? (
                   <VoterListEmptyState
@@ -391,7 +417,9 @@ export const VoterListScreen: React.FC<any> = ({ navigation, route }) => {
       renderSocietyItem,
       handleLoadMoreSocieties,
       renderSocietySkeleton,
-      styles.listPadding,
+      selectionMode,
+      styles.listContent,
+      styles.listSelecting,
       filters.search,
       hasActiveFilters,
       handleResetFilters,
@@ -405,60 +433,47 @@ export const VoterListScreen: React.FC<any> = ({ navigation, route }) => {
     ]
   );
 
-  const currentCount = tabIndex === 1 ? societies.length : voters.length;
-  const totalCount = tabIndex === 1
-    ? (societiesPagination?.total ?? societies.length)
-    : (pagination?.total ?? voters.length);
   const isLoading = tabIndex === 1 ? societiesLoading : loading;
+
+  const handleSearch = (text: string) => {
+    // Ignore repeat presses while the same search is still loading
+    if (isLoading && text === filters.search) return;
+    dispatch(setVoterFiltersAction({ search: text }));
+  };
 
   return (
     <View style={styles.container}>
-      {/* Search & Filter Header Container */}
-      <SearchHeaderWithFilter
-        showBackButton
-        value={filters.search}
-        totalCount={totalCount}
-        loadingCount={isLoading}
-        currentCount={currentCount}
-        isFiltered={hasActiveFilters}
-        activeFilterId={tabIndex === 1 ? (filters.boothNo || 'all') : (filters.gender || 'all')}
-        filterOptions={
-          tabIndex === 1
-            ? societyFilterOptions
-            : [
-              { id: 'all', label: t('all') },
-              { id: 'Male', label: t('male') },
-              { id: 'Female', label: t('female') },
-            ]
-        }
-        countIcon={tabIndex === 1 ? 'building' : 'user'}
-        onSelectFilterOption={(id: string) => {
-          if (tabIndex === 1) {
-            dispatch(setVoterFiltersAction({ boothNo: id === 'all' ? '' : id }));
-          } else {
-            dispatch(setVoterFiltersAction({ gender: id }));
-          }
-        }}
-        onFilterPress={tabIndex !== 1 ? () => setIsFilterModalOpen(true) : undefined}
-        placeholder={tabIndex === 1 ? (t('searchSocieties') || t('search')) : t('search')}
-        onChangeText={(text: string) => dispatch(setVoterFiltersAction({ search: text }))}
-        countLabel={tabIndex === 1 ? (t('societies') || 'Societies') : (t('votersCount') || 'Voters')}
-      />
-
-      {/* Segmented View Mode Toggle: [ 👤 All Voters | 🏢 By Society ] */}
-      <VoterViewModeToggle
+      <VoterListHeader
+        search={filters.search}
+        onSearch={handleSearch}
         viewMode={tabIndex === 1 ? 'societies' : 'voters'}
         onChangeViewMode={(mode) => handleIndexChange(mode === 'societies' ? 1 : 0)}
-        voterCount={pagination?.total ?? voters.length}
-        societyCount={societiesPagination?.total ?? societies.length}
-        t={t}
+        voterCount={loading || votersStale ? undefined : pagination.total}
+        societyCount={societiesLoading || societiesStale ? undefined : societiesPagination.total}
+        filterOptions={tabIndex === 1 ? societyFilterOptions : genderFilterOptions}
+        activeFilterId={
+          tabIndex === 1
+            ? (filters.boothNo && filters.boothNo !== 'All' ? filters.boothNo : 'all')
+            : (filters.gender || 'all')
+        }
+        onSelectFilterOption={(id) =>
+          dispatch(setVoterFiltersAction(tabIndex === 1 ? { boothNo: id === 'all' ? '' : id } : { gender: id }))
+        }
+        onFilterPress={tabIndex === 0 ? () => setIsFilterModalOpen(true) : undefined}
+        onAddPress={canCreateVoter ? () => navigation?.navigate('addeditvoter') : undefined}
+        selectionMode={selectionMode}
+        onToggleSelectionMode={
+          tabIndex === 0
+            ? () => (selectionMode ? handleExitSelectionMode() : setSelectionMode(true))
+            : undefined
+        }
       />
 
       {/* Dynamic Summary Bar & Applied Filter Chips */}
       <AppliedFiltersBar
         t={t}
         master={master}
-        filters={filters}
+        filters={tabIndex === 0 ? { ...filters, gender: 'all' } : filters}
         onClearAll={handleResetFilters}
         onRemoveFilter={handleRemoveFilter}
       />
@@ -474,133 +489,38 @@ export const VoterListScreen: React.FC<any> = ({ navigation, route }) => {
         initialLayout={{ width: layout.width }}
       />
 
-      {/* Reusable Common Floating Action Button (Only in voters view when not selecting) */}
-      {canCreateVoter && tabIndex === 0 && !selectionMode && (
-        <Fab
-          size={20}
-          icon="plus"
-          onPress={() => navigation?.navigate('addeditvoter')}
-        />
-      )}
-
-      {/* Floating Tag Selection Trigger (Bottom-Right) / Bottom Action Bar */}
-      {tabIndex === 0 && !selectionMode && (
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={() => setSelectionMode(true)}
-          style={{
-            position: 'absolute',
-            right: 18,
-            bottom: canCreateVoter ? 88 : 22,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 6,
-            paddingHorizontal: 14,
-            paddingVertical: 10,
-            borderRadius: 24,
-            backgroundColor: theme.colors.surface,
-            borderWidth: 1,
-            borderColor: theme.colors.border,
-            elevation: 4,
-            shadowColor: '#000',
-            shadowOffset: { width: 0, height: 2 },
-            shadowOpacity: 0.14,
-            shadowRadius: 6,
-          }}
-        >
-          <CheckSquare {...({ size: 16, color: theme.colors.primary } as any)} />
-          <Text style={{ fontSize: 12.5, fontWeight: '600', color: theme.colors.text }}>
-            {t('assignTags')}
-          </Text>
-        </TouchableOpacity>
-      )}
-
+      {/* Selection Action Bar */}
       {tabIndex === 0 && selectionMode && (
-        <View
-          style={{
-            position: 'absolute',
-            left: 14,
-            right: 14,
-            bottom: 18,
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            paddingHorizontal: 14,
-            paddingVertical: 10,
-            borderRadius: 16,
-            backgroundColor: theme.colors.surface,
-            borderWidth: 1,
-            borderColor: theme.colors.border,
-            elevation: 8,
-            shadowColor: '#000',
-            shadowOffset: { width: 0, height: 4 },
-            shadowOpacity: 0.18,
-            shadowRadius: 10,
-          }}
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <View
-              style={{
-                minWidth: 26,
-                height: 26,
-                paddingHorizontal: 8,
-                borderRadius: 13,
-                backgroundColor: theme.colors.primary,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Text style={{ fontSize: 12, fontWeight: '700', color: '#FFFFFF' }}>
-                {selectedVoterIds.length}
-              </Text>
-            </View>
-            <Text style={{ fontSize: 13, fontWeight: '600', color: theme.colors.text }}>
-              {t('votersCount')}
-            </Text>
-          </View>
-
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={() => {
-                if (selectedVoterIds.length === 0) return;
-                setBulkSelectedTags(['booth_team']);
-                setBulkTagMode('add');
-                setIsBulkTagModalOpen(true);
-              }}
-              disabled={selectedVoterIds.length === 0}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 6,
-                backgroundColor: selectedVoterIds.length > 0 ? theme.colors.primary : theme.colors.border,
-                paddingHorizontal: 14,
-                paddingVertical: 8,
-                borderRadius: 10,
-              }}
-            >
-              <Tag {...({ size: 15, color: '#FFFFFF' } as any)} />
-              <Text style={{ fontSize: 12.5, fontWeight: '600', color: '#FFFFFF' }}>
-                {t('assignTags')}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={handleExitSelectionMode}
-              style={{
-                width: 34,
-                height: 34,
-                borderRadius: 10,
-                backgroundColor: theme.colors.background,
-                borderWidth: 1,
-                borderColor: theme.colors.border,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <X {...({ size: 18, color: theme.colors.textSecondary } as any)} />
-            </TouchableOpacity>
-          </View>
+        <View style={styles.selectionBar}>
+          <Text style={styles.selectionCount} numberOfLines={1}>
+            {selectedVoterIds.length} {t('votersCount')}
+          </Text>
+          <TouchableOpacity
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            disabled={selectedVoterIds.length === 0}
+            onPress={() => {
+              setBulkSelectedTags(['booth_team']);
+              setBulkTagMode('add');
+              setIsBulkTagModalOpen(true);
+            }}
+            style={[
+              styles.selectionAssignBtn,
+              selectedVoterIds.length === 0 && styles.selectionAssignBtnDisabled,
+            ]}
+          >
+            <Tag {...({ size: listSize.icon, color: '#FFFFFF' } as any)} />
+            <Text style={styles.selectionAssignText}>{t('assignTags')}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel={t('cancel')}
+            onPress={handleExitSelectionMode}
+            style={styles.selectionCloseBtn}
+          >
+            <X {...({ size: listSize.icon, color: theme.colors.textSecondary } as any)} />
+          </TouchableOpacity>
         </View>
       )}
 

@@ -161,7 +161,7 @@ export const IS_DEAD_OPTIONS: DropdownOption[] = [
 ];
 
 export const getIsDeadOptions = (t?: (key: any) => string): DropdownOption[] => [
-  { id: '', label: t ? t('allVoters') || 'All Statuses' : 'All Statuses' },
+  { id: '', label: t ? t('allStatus') || 'All Statuses' : 'All Statuses' },
   { id: 'false', label: t ? t('living') || 'Living Only' : 'Living Only' },
   { id: 'true', label: t ? t('deceased') || 'Deceased Only' : 'Deceased Only' },
 ];
@@ -207,14 +207,14 @@ export const FORM_CASTE_CATEGORY_OPTIONS: DropdownOption[] = [
 export const VOLUNTEER_ROLE_OPTIONS: DropdownOption[] = [
   { id: '', label: 'All Roles' },
   { id: 'pc_leader', label: 'PC Leader' },
-  { id: 'ac_leader', label: 'AC Leader' },
+  { id: 'ac_leader', label: 'Leader' },
   { id: 'sub_leader', label: 'Sub-Leader' },
   { id: 'supporter', label: 'Volunteer' },
 ];
 
 export const FORM_VOLUNTEER_ROLE_OPTIONS: DropdownOption[] = [
   { id: 'pc_leader', label: 'PC Leader' },
-  { id: 'ac_leader', label: 'AC Leader' },
+  { id: 'ac_leader', label: 'Leader' },
   { id: 'sub_leader', label: 'Sub-Leader' },
   { id: 'supporter', label: 'Volunteer' },
 ];

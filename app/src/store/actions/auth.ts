@@ -5,7 +5,6 @@ import { SCREENS } from "../../navigation/constants";
 import Storage, { STORAGE_KEYS } from "../../utils/storage";
 import { LOG_IN, LOG_OUT, SET_AUTH_LOADING, SET_LINKED_PROFILES } from "../reducers/auth";
 import { navigateToDashboard, navigateToSwitchProfile, reset } from "../../navigation/navigationUtils";
-import { clearLocalVersions } from "../../utils/syncManager";
 import { bootstrapTenantSyncAction } from "./syncActions";
 import { persistor, RESET_ALL_TENANT_DATA } from "../store";
 
@@ -405,14 +404,16 @@ export const switchProfileAction = (
         throw new Error("Invalid switch-profile response");
       }
 
-      await clearLocalVersions();
       (globalThis as any).token = token;
-      await Storage.save(STORAGE_KEYS.TOKEN, token);
-      await Storage.save(STORAGE_KEYS.USER_DATA, user);
-      await Storage.save(STORAGE_KEYS.ROLE, user.role || "supporter");
+      const storageWrites: Promise<any>[] = [
+        Storage.save(STORAGE_KEYS.TOKEN, token),
+        Storage.save(STORAGE_KEYS.USER_DATA, user),
+        Storage.save(STORAGE_KEYS.ROLE, user.role || "supporter"),
+      ];
       if (access) {
-        await Storage.save("ACCESS_CONFIG", access);
+        storageWrites.push(Storage.save("ACCESS_CONFIG", access));
       }
+      await Promise.all(storageWrites);
 
       // Clear all cached tenant-scoped Redux slices (voters, booths, dashboard, master, contactSync, election, etc.)
       dispatch({ type: RESET_ALL_TENANT_DATA });
@@ -428,11 +429,15 @@ export const switchProfileAction = (
         },
       });
 
-      await dispatch(bootstrapTenantSyncAction());
-      await dispatch(fetchLinkedProfilesAction());
       toast.success(`Switched to ${user.name || "profile"}`);
       navigateToDashboard(user.role || "supporter");
       if (onSuccess) onSuccess(user);
+
+      // Hydrate master datasets and linked profiles in the background without blocking navigation
+      Promise.allSettled([
+        dispatch(bootstrapTenantSyncAction()),
+        dispatch(fetchLinkedProfilesAction()),
+      ]);
     } catch (error: any) {
       const errorMsg = error?.response?.data?.message || "Failed to switch campaign profile.";
       toast.error(errorMsg);

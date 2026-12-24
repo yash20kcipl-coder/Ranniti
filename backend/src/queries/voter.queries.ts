@@ -1237,7 +1237,7 @@ export class VoterQueries {
 
     const updatedVoter = await this.getVoterById(id, tenantDbName);
 
-    if (updatedVoter && data.boothId !== undefined) {
+    if (updatedVoter && (data.boothId !== undefined || data.gender !== undefined)) {
       await syncBoothTotalVoters([previousBoothId, updatedVoter.boothId], tenantDbName);
     } else if (updatedVoter && tenantDbName) {
       await invalidateTenantDashboardCache(tenantDbName);

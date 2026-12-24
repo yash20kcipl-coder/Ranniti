@@ -407,7 +407,7 @@ export const VolunteerFormModal: React.FC<VolunteerFormModalProps> = ({
                 isAcLeader
                   ? 'Reporting PC Leader'
                   : isSubLeader
-                    ? 'Reporting AC Leader'
+                    ? 'Reporting Leader'
                     : 'Reporting Sub-Leader'
               }
               required
@@ -416,8 +416,8 @@ export const VolunteerFormModal: React.FC<VolunteerFormModalProps> = ({
               clearable={false}
               placeholder={
                 filteredParentLeaders.length === 0
-                  ? `No ${isAcLeader ? 'PC Leader' : isSubLeader ? 'AC Leader' : 'Sub-Leader'} found`
-                  : `Select ${isAcLeader ? 'PC Leader' : isSubLeader ? 'AC Leader' : 'Sub-Leader'}`
+                  ? `No ${isAcLeader ? 'PC Leader' : isSubLeader ? 'Leader' : 'Sub-Leader'} found`
+                  : `Select ${isAcLeader ? 'PC Leader' : isSubLeader ? 'Leader' : 'Sub-Leader'}`
               }
               value={editingVolunteer?.parentLeaderId || ''}
               options={filteredParentLeaders.map((l) => ({

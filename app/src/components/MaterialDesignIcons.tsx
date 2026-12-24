@@ -110,11 +110,11 @@ export const MaterialDesignIcons: React.FC<IconProps> = ({ name, size = 24, colo
     return <X {...iconProps} />;
   }
 
-  // Chevrons & Arrows
-  if (iconName.includes('chevron-down') || iconName.includes('down')) {
+  // Chevrons & Arrows (whole words only: "group" contains "up", "download" contains "down")
+  if (/(^|-)down(-|$)/.test(iconName)) {
     return <ChevronDown {...iconProps} />;
   }
-  if (iconName.includes('chevron-up') || iconName.includes('up')) {
+  if (/(^|-)up(-|$)/.test(iconName)) {
     return <ChevronUp {...iconProps} />;
   }
   if (iconName.includes('chevron-left') || iconName.includes('back')) {

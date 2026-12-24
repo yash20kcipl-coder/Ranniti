@@ -64,9 +64,9 @@ async function runOnTargetDb(
 }
 
 /**
- * Recalculates and persists `booths.total_voters` (and `election_booth_turnout.total_voters`
- * in tenant DBs) from the live `voters` table for the specified booth IDs,
- * and invalidates booths and dashboard caches.
+ * Recalculates and persists `booths.total_voters`, `male_count`, `female_count`, `other_count`
+ * (and `election_booth_turnout.total_voters` in tenant DBs) from the live `voters` table for the
+ * specified booth IDs, and invalidates booths and dashboard caches.
  */
 export async function syncBoothTotalVoters(
   boothIds: Array<string | null | undefined>,
@@ -81,9 +81,17 @@ export async function syncBoothTotalVoters(
   const updateBoothsSql = `
     UPDATE booths b
     SET total_voters = COALESCE(sub.voter_count, 0),
+        male_count = COALESCE(sub.male_count, 0),
+        female_count = COALESCE(sub.female_count, 0),
+        other_count = COALESCE(sub.other_count, 0),
         updated_at = NOW()
     FROM (
-      SELECT u.id AS booth_id, COUNT(v.id)::int AS voter_count
+      SELECT
+        u.id AS booth_id,
+        COUNT(v.id)::int AS voter_count,
+        COUNT(*) FILTER (WHERE LOWER(v.gender) IN ('male', 'm'))::int AS male_count,
+        COUNT(*) FILTER (WHERE LOWER(v.gender) IN ('female', 'f'))::int AS female_count,
+        COUNT(*) FILTER (WHERE v.gender IS NOT NULL AND LOWER(v.gender) NOT IN ('male', 'm', 'female', 'f'))::int AS other_count
       FROM unnest($1::uuid[]) AS u(id)
       LEFT JOIN voters v ON v.booth_id = u.id
       GROUP BY u.id
@@ -115,8 +123,9 @@ export async function syncBoothTotalVoters(
 }
 
 /**
- * Recalculates and persists `booths.total_voters` (and `election_booth_turnout.total_voters`
- * in tenant DBs) from the live `voters` table for all booths belonging to the specified AC IDs.
+ * Recalculates and persists `booths.total_voters`, `male_count`, `female_count`, `other_count`
+ * (and `election_booth_turnout.total_voters` in tenant DBs) from the live `voters` table for all
+ * booths belonging to the specified AC IDs.
  */
 export async function syncBoothTotalVotersForAcs(
   acIds: string[],
@@ -131,9 +140,17 @@ export async function syncBoothTotalVotersForAcs(
   const updateBoothsSql = `
     UPDATE booths b
     SET total_voters = COALESCE(sub.voter_count, 0),
+        male_count = COALESCE(sub.male_count, 0),
+        female_count = COALESCE(sub.female_count, 0),
+        other_count = COALESCE(sub.other_count, 0),
         updated_at = NOW()
     FROM (
-      SELECT b2.id AS booth_id, COUNT(v.id)::int AS voter_count
+      SELECT
+        b2.id AS booth_id,
+        COUNT(v.id)::int AS voter_count,
+        COUNT(*) FILTER (WHERE LOWER(v.gender) IN ('male', 'm'))::int AS male_count,
+        COUNT(*) FILTER (WHERE LOWER(v.gender) IN ('female', 'f'))::int AS female_count,
+        COUNT(*) FILTER (WHERE v.gender IS NOT NULL AND LOWER(v.gender) NOT IN ('male', 'm', 'female', 'f'))::int AS other_count
       FROM booths b2
       LEFT JOIN voters v ON v.booth_id = b2.id
       WHERE b2.ac_id = ANY($1::uuid[])

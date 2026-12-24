@@ -453,7 +453,7 @@ export class TenantApiService {
     tenantDbName?: string | null
   ) {
     const isFiltered = !!params?.search;
-    const cacheKey = !isFiltered ? `ranniti:tenant:${tenantDbName || 'master'}:user:${userId}:booth_options_v5:${JSON.stringify(params || {})}` : null;
+    const cacheKey = !isFiltered ? `ranniti:tenant:${tenantDbName || 'master'}:user:${userId}:booth_options_v6:${JSON.stringify(params || {})}` : null;
 
     const fetchBoothOptions = async () => {
       const sqlParams: any[] = [];
@@ -509,7 +509,7 @@ export class TenantApiService {
       }
 
       const whereClause = `WHERE ${conditions.join(' AND ')}`;
-      const maxLimit = Math.min(Math.max(1, params?.limit || 500), 1000);
+      const maxLimit = Math.min(Math.max(1, params?.limit || 1000), 2000);
       sqlParams.push(maxLimit);
 
       const sql = `
@@ -517,11 +517,13 @@ export class TenantApiService {
           b.id, 
           b.booth_number AS "boothNumber", 
           b.name, 
+          b.location_building AS "locationBuilding",
           b.ac_id AS "acId",
           a.name AS "acName",
           pc.name AS "pcName",
           b.ward_id AS "wardId",
-          w.name AS "wardName"
+          w.name AS "wardName",
+          w.ward_number AS "wardNumber"
         FROM booths b
         LEFT JOIN assembly_constituencies a ON a.id = b.ac_id
         LEFT JOIN parliamentary_constituencies pc ON pc.id = a.pc_id
@@ -648,7 +650,7 @@ export class TenantApiService {
             b.booth_number AS "boothNumber", 
             b.name, 
             b.location_building AS "locationBuilding", 
-            (SELECT COUNT(*)::int FROM voters v WHERE v.booth_id = b.id) AS "totalVoters", 
+            COALESCE(b.total_voters, 0)::int AS "totalVoters", 
             b.created_at AS "createdAt", 
             b.updated_at AS "updatedAt"
           ${baseFrom}${whereClause}
@@ -678,7 +680,7 @@ export class TenantApiService {
           b.booth_number AS "boothNumber", 
           b.name, 
           b.location_building AS "locationBuilding", 
-          (SELECT COUNT(*)::int FROM voters v WHERE v.booth_id = b.id) AS "totalVoters", 
+          COALESCE(b.total_voters, 0)::int AS "totalVoters", 
           b.created_at AS "createdAt", 
           b.updated_at AS "updatedAt"
         ${baseFrom}${whereClause}

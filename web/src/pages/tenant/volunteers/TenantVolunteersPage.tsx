@@ -42,7 +42,7 @@ function getRoleBadge(role: string) {
     case 'ac_leader':
       return (
         <span className="px-2 py-0.5 rounded-md text-[9.5px] font-semibold bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-          AC Leader
+          Leader
         </span>
       );
     case 'sub_leader':
@@ -422,7 +422,7 @@ export const TenantVolunteersPage: React.FC = () => {
         title="Field Volunteers"
         onAddClick={handleOpenCreateModal}
         icon={<Users className="w-5 h-5 text-indigo-500" />}
-        subtitle="Manage PC/AC leaders, sub-leaders, and ground volunteers with booth territory assignments"
+        subtitle="Manage PC Leaders, Leaders, sub-leaders, and ground volunteers with booth territory assignments"
       />
 
       {/* Cadre & Booth Coverage Stats */}

@@ -10,7 +10,10 @@ Master table for polling booths under Wards and Assembly Constituencies. Every p
 | `booth_number` | `INTEGER` | No | *None* | Booth number within AC |
 | `name` | `VARCHAR(255)` | No | *None* | Polling booth name |
 | `location_building` | `TEXT` | Yes | `NULL` | Building/Location details |
-| `total_voters` | `INTEGER` | Yes | `0` | Registered voter count |
+| `total_voters` | `INTEGER` | Yes | `0` | Pre-aggregated registered voter count (synced via `boothCountSync.ts`) |
+| `male_count` | `INTEGER` | No | `0` | Pre-aggregated male voter count (synced via `boothCountSync.ts`) |
+| `female_count` | `INTEGER` | No | `0` | Pre-aggregated female voter count (synced via `boothCountSync.ts`) |
+| `other_count` | `INTEGER` | No | `0` | Pre-aggregated non-binary / other gender voter count (synced via `boothCountSync.ts`) |
 | `created_at` | `TIMESTAMPTZ` | No | `NOW()` | Creation timestamp |
 | `updated_at` | `TIMESTAMPTZ` | No | `NOW()` | Update timestamp |
 

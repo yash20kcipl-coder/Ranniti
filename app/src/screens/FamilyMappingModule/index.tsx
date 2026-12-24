@@ -106,7 +106,7 @@ export const FamilyMappingScreen: React.FC = () => {
         currentCount={totalFamilies || families.length}
         isFiltered={selectedBoothIds.length > 0}
         countLabel={t('familyMapping') || 'Family Mapping'}
-        placeholder={t('searchFamilyHead') || 'Search family head name or EPIC...'}
+        placeholder={t('search')}
       />
 
       <FlatList<FamilyGroup>

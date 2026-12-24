@@ -8,6 +8,7 @@ import { SafeImage } from '../../../components/SafeImage';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
 import { handleCall, handleWhatsApp, handleEmail } from '../../../utils/linkingUtils';
+import { formatRoleLabel } from '../../../utils/roleLabel';
 
 interface VolunteerDetailHeaderProps {
   member: TeamMember;
@@ -44,7 +45,7 @@ export const VolunteerDetailHeader: React.FC<VolunteerDetailHeaderProps> = ({
             <View style={[styles.roleBadge, { backgroundColor: theme.colors.primary + '15' }]}>
               <MaterialDesignIcons name="shield-account" size={12} color={theme.colors.primary} />
               <Text style={[styles.roleBadgeText, { color: theme.colors.primary }]}>
-                {member.roleName || member.role}
+                {formatRoleLabel(member.role, member.roleName, t('acLeader'))}
               </Text>
             </View>
 

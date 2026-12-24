@@ -1,28 +1,28 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, RefreshControl } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { useLanguage } from '../../languages';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { RootState } from '../../store/store';
 import { fetchVoterByIdAction, updateVoterPartyAction } from '../../store/actions/voters';
+import { fetchMasterPartiesAction } from '../../store/actions/master';
 import { VoterFamilyModal } from './components/VoterFamilyModal';
 import { SCREENS } from '../../navigation/constants';
 import { hasVoterPermission } from '../../utils/permissionUtils';
 import { MaterialDesignIcons } from '../../components/MaterialDesignIcons';
-import { AppHeader } from '../../components/AppHeader';
 import { PartySelectModal } from '../../components';
-import { FontFamily } from '../../utils/typography';
-import { rfValue } from '../../utils/responsive';
-import { getShadow } from '../../utils/shadow';
+import { detailText } from './detailTokens';
+import { VoterFormSection } from './voterForm';
+import { useDebouncedEffect } from '../../hooks/useDebouncedEffect';
 import { Voter } from '../../store/reducers/voters';
 
+import { VoterDetailTopBar } from './components/VoterDetailTopBar';
 import { VoterDetailHeader } from './components/VoterDetailHeader';
-import { VoterDemographicsSection } from './components/VoterDemographicsSection';
-import { VoterElectoralSection } from './components/VoterElectoralSection';
-import { VoterAffinitySection } from './components/VoterAffinitySection';
-import { VoterSectionTabBar } from './components/VoterSectionTabBar';
-
-type DetailTab = 'all' | 'demographics' | 'electoral' | 'political';
+import { VoterPollingSection } from './components/VoterPollingSection';
+import { VoterSupportSection } from './components/VoterSupportSection';
+import { VoterFamilySection } from './components/VoterFamilySection';
+import { VoterPersonalSection } from './components/VoterPersonalSection';
+import { VoterAreaSection } from './components/VoterAreaSection';
 
 export const VoterDetailScreen: React.FC<any> = ({ navigation, route }) => {
   const { t } = useLanguage();
@@ -35,13 +35,16 @@ export const VoterDetailScreen: React.FC<any> = ({ navigation, route }) => {
   );
 
   const [voter, setVoter] = useState<Voter>(storeVoter || initialVoter);
-  const [activeTab, setActiveTab] = useState<DetailTab>('all');
+  const [detailsLoaded, setDetailsLoaded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [partyModalVisible, setPartyModalVisible] = useState(false);
   const [familyModalVisible, setFamilyModalVisible] = useState(false);
 
   const access = useSelector((state: RootState) => (state.auth as any)?.access);
+  const canEditContact = hasVoterPermission(access, 'canEditContact');
+  const canEditDemographics = hasVoterPermission(access, 'canEditDemographics');
   const canEditInclination = hasVoterPermission(access, 'canEditInclination');
+  const parties = useSelector((state: RootState) => state.master.parties);
 
   // Sync with store updates (e.g. toggle voted, update party)
   useEffect(() => {
@@ -56,13 +59,19 @@ export const VoterDetailScreen: React.FC<any> = ({ navigation, route }) => {
       const freshVoter = await dispatch(fetchVoterByIdAction(initialVoter.id));
       if (freshVoter) {
         setVoter(freshVoter);
+        setDetailsLoaded(true);
       }
     }
   }, [dispatch, initialVoter?.id]);
 
-  useEffect(() => {
+  useDebouncedEffect(() => {
     loadFreshVoterDetails();
   }, [loadFreshVoterDetails]);
+
+  // The list usually loads the parties; this covers opening the page from elsewhere
+  useDebouncedEffect(() => {
+    if (parties.length === 0) dispatch(fetchMasterPartiesAction());
+  }, [dispatch, parties.length]);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -73,16 +82,11 @@ export const VoterDetailScreen: React.FC<any> = ({ navigation, route }) => {
   if (!voter) {
     return (
       <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-        <AppHeader
-          title={t('voterDetails')}
-          showBack={true}
-          onBack={() => navigation.goBack()}
-          variant="primary"
-        />
+        <VoterDetailTopBar title={t('voterDetails')} t={t} theme={theme} onBack={() => navigation.goBack()} />
         <View style={styles.emptyContainer}>
           <MaterialDesignIcons name="account-search-outline" size={48} color={theme.colors.textSecondary} />
           <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
-            {t('noVoterInfoAvailable') || 'No voter information available.'}
+            {t('noVoterInfoAvailable')}
           </Text>
         </View>
       </View>
@@ -96,71 +100,36 @@ export const VoterDetailScreen: React.FC<any> = ({ navigation, route }) => {
     englishName && hindiName && englishName !== hindiName
       ? `${englishName} (${hindiName})`
       : displayName;
-  const canEdit =
-    hasVoterPermission(access, 'canEditContact') ||
-    hasVoterPermission(access, 'canEditDemographics') ||
-    hasVoterPermission(access, 'canEditInclination');
+  const partyLogo = parties.find((item) => item.id === String(voter.partyId))?.symbolLogo;
+  const canEdit = canEditContact || canEditDemographics || canEditInclination;
 
-  const handleEditPress = () => {
-    navigation.navigate(SCREENS.ADD_EDIT_VOTER, { voter });
+  const openEdit = (section?: VoterFormSection) => {
+    navigation.navigate(SCREENS.ADD_EDIT_VOTER, { voter, section });
   };
-
-
 
   const handleSelectParty = (partyId: string | null, partyName: string) => {
     dispatch(updateVoterPartyAction(voter.id, partyId, partyName));
     const isDeselected = !partyId || partyId === 'null' || partyId === 'undefined';
+    const party = parties.find((item) => item.id === String(partyId));
     setVoter((prev) => ({
       ...prev,
       partyId: isDeselected ? '' : (partyId || ''),
       partyName: isDeselected ? '' : partyName,
       supportingParty: isDeselected ? (t('undecidedIndependent') || 'Undecided') : partyName,
-      partyAbbreviation: isDeselected ? '' : prev.partyAbbreviation,
-      partySymbol: isDeselected ? '' : prev.partySymbol,
-      partyColor: isDeselected ? '' : prev.partyColor,
+      partyAbbreviation: party?.abbreviation || '',
+      partySymbol: party?.symbolLogo || '',
+      partyColor: party?.color || '',
     }));
   };
 
-  const handleViewFamilyTree = () => {
-    setFamilyModalVisible(true);
-  };
-
-  const tabs: { key: DetailTab; label: string; icon: string }[] = [
-    { key: 'all', label: t('allDetails'), icon: 'format-list-bulleted' },
-    { key: 'demographics', label: t('demographicsTitle'), icon: 'account-details' },
-    { key: 'electoral', label: t('electoral'), icon: 'office-building' },
-    { key: 'political', label: t('political'), icon: 'handshake' },
-  ];
-
   return (
-    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      {/* AppHeader Component */}
-      <AppHeader
-        statusBar="hidden"
-        title={displayName || t('voterDetails')}
-        subtitle={voter.epicNo ? `${t('epicNumber')}: ${voter.epicNo}` : undefined}
-        showBack={true}
+    <View style={[styles.container, { backgroundColor: theme.colors.surface }]}>
+      <VoterDetailTopBar
+        title={t('voterDetails')}
+        t={t}
+        theme={theme}
         onBack={() => navigation.goBack()}
-        variant="primary"
-        rightElement={
-          canEdit ? (
-            <TouchableOpacity
-              style={styles.headerEditBtn}
-              onPress={handleEditPress}
-              activeOpacity={0.8}
-            >
-              <MaterialDesignIcons name="pencil" size={15} color="#FFFFFF" />
-              <Text style={styles.headerEditText}>{t('edit')}</Text>
-            </TouchableOpacity>
-          ) : undefined
-        }
-      />
-
-      {/* Segmented Category Filter Tabs */}
-      <VoterSectionTabBar
-        tabs={tabs}
-        activeTab={activeTab}
-        onTabPress={(tabKey) => setActiveTab(tabKey)}
+        onEdit={canEdit ? () => openEdit() : undefined}
       />
 
       <ScrollView
@@ -171,35 +140,38 @@ export const VoterDetailScreen: React.FC<any> = ({ navigation, route }) => {
             refreshing={refreshing}
             onRefresh={onRefresh}
             colors={[theme.colors.primary]}
-            tintColor={theme.colors.primary}
+            tintColor="#FFFFFF"
           />
         }
       >
-        {/* Profile Card Header is always visible for high-level context */}
-        <VoterDetailHeader voter={voter} t={t} theme={theme} />
-
-        {/* Dynamic Sections Based on Active Segment Tab */}
-        {(activeTab === 'all' || activeTab === 'demographics') && (
-          <VoterDemographicsSection voter={voter} t={t} theme={theme} />
-        )}
-
-        {(activeTab === 'all' || activeTab === 'electoral') && (
-          <VoterElectoralSection voter={voter} t={t} theme={theme} />
-        )}
-
-        {(activeTab === 'all' || activeTab === 'political') && (
-          <VoterAffinitySection
-            voter={voter}
-            t={t}
-            theme={theme}
-            canEditInclination={canEditInclination}
-            onEditParty={() => setPartyModalVisible(true)}
-            onViewFamilyTree={handleViewFamilyTree}
-          />
-        )}
+        <VoterDetailHeader
+          voter={voter}
+          t={t}
+          theme={theme}
+          onAddMobile={canEditContact ? () => openEdit('contact') : undefined}
+        />
+        <VoterPollingSection voter={voter} t={t} theme={theme} />
+        <VoterSupportSection
+          voter={voter}
+          partyLogo={partyLogo}
+          t={t}
+          theme={theme}
+          onChangeParty={canEditInclination ? () => setPartyModalVisible(true) : undefined}
+        />
+        <VoterFamilySection
+          voter={voter}
+          t={t}
+          theme={theme}
+          onViewFamily={() => setFamilyModalVisible(true)}
+        />
+        <VoterPersonalSection
+          voter={voter}
+          t={t}
+          theme={theme}
+          onAddDetails={detailsLoaded && canEditDemographics ? () => openEdit('personal') : undefined}
+        />
+        <VoterAreaSection voter={voter} t={t} theme={theme} />
       </ScrollView>
-
-
 
       {/* Reusable Common Supporting Party Modal Selector */}
       <PartySelectModal
@@ -227,24 +199,7 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  headerEditBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(255, 255, 255, 0.22)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.35)',
-  },
-  headerEditText: {
-    fontFamily: FontFamily.bodyBold,
-    fontSize: rfValue(12.5),
-    color: '#FFFFFF',
-  },
   scrollContent: {
-    padding: 16,
     paddingBottom: 24,
   },
   emptyContainer: {
@@ -254,10 +209,7 @@ const styles = StyleSheet.create({
     gap: 12,
     padding: 24,
   },
-  emptyText: {
-    fontFamily: FontFamily.medium,
-    fontSize: rfValue(14),
-  },
+  emptyText: detailText.body,
 });
 
 export default VoterDetailScreen;

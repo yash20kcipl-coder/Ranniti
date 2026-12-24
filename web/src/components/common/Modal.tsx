@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Loader2 } from 'lucide-react';
+import { Tooltip } from './Tooltip';
 
 export interface ModalProps {
   isOpen: boolean;
@@ -92,14 +93,17 @@ export const Modal: React.FC<ModalProps> = ({
             <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">{title}</h3>
             {subtitle && <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{subtitle}</p>}
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isLoading}
-            className="text-slate-400 hover:text-slate-700 dark:hover:text-white p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-          >
-            <X size={18} />
-          </button>
+          <Tooltip content="Close" placement="bottom">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isLoading}
+              aria-label="Close"
+              className="text-slate-400 hover:text-slate-700 dark:hover:text-white p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            >
+              <X size={18} />
+            </button>
+          </Tooltip>
         </div>
 
         {/* Modal Body & Footer */}

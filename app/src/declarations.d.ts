@@ -1,3 +1,5 @@
+declare const __DEV__: boolean;
+
 declare module '*.png' {
   const content: any;
   export default content;

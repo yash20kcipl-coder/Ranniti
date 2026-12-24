@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertTriangle, Info, CheckCircle2, Trash2, X, Loader2 } from 'lucide-react';
+import { Tooltip } from './Tooltip';
 
 export type ConfirmVariant = 'danger' | 'warning' | 'info' | 'success';
 
@@ -102,14 +103,19 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
       }}
     >
       <div className="relative w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden p-6 text-left space-y-6 animate-modalIn">
-        <button
-          type="button"
-          onClick={onClose}
-          disabled={actualIsLoading}
-          className="absolute top-4 right-4 text-slate-400 hover:text-slate-700 dark:hover:text-white p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-        >
-          <X size={18} />
-        </button>
+        <div className="absolute top-4 right-4">
+          <Tooltip content="Close" placement="bottom">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={actualIsLoading}
+              aria-label="Close"
+              className="text-slate-400 hover:text-slate-700 dark:hover:text-white p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            >
+              <X size={18} />
+            </button>
+          </Tooltip>
+        </div>
 
         <div className="flex items-start gap-4">
           <div className={`p-3 rounded-xl border ${styles.iconBg} flex-shrink-0`}>

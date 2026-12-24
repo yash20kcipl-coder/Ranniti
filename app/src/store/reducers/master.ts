@@ -6,7 +6,7 @@ export const SET_MASTER_BOOTHS = "SET_MASTER_BOOTHS";
 export const SET_MASTER_STATES = "SET_MASTER_STATES";
 export const SET_MASTER_PARTIES = "SET_MASTER_PARTIES";
 export const SET_MASTER_LOADING = "SET_MASTER_LOADING";
-export const SET_BOOTHS_LOADING = "SET_BOOTHS_LOADING";
+export const SET_MASTER_BOOTHS_LOADING = "SET_MASTER_BOOTHS_LOADING";
 export const SET_MASTER_RELIGIONS = "SET_MASTER_RELIGIONS";
 export const SET_MASTER_DISTRICTS = "SET_MASTER_DISTRICTS";
 export const SET_MASTER_TALUKAS = "SET_MASTER_TALUKAS";
@@ -53,8 +53,12 @@ export interface BoothMasterItem {
   id: string;
   name: string;
   boothNumber?: number;
+  locationBuilding?: string | null;
   acId?: string;
+  acName?: string;
   wardId?: string;
+  wardName?: string;
+  wardNumber?: number | null;
 }
 
 export interface PartyMasterItem {
@@ -154,7 +158,7 @@ const masterReducer = (state = initialState, action: any): MasterState => {
         ...state,
         loading: action.payload,
       };
-    case SET_BOOTHS_LOADING:
+    case SET_MASTER_BOOTHS_LOADING:
       return {
         ...state,
         boothsLoading: action.payload,

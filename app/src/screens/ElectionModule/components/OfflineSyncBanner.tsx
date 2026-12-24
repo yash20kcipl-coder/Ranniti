@@ -5,7 +5,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import { RootState, AppDispatch } from '../../../store/store';
 import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
-import { View, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
 import { syncOfflineVotesAction } from '../../../store/actions/mobileElection';
 
 interface OfflineSyncBannerProps {
@@ -46,11 +46,14 @@ export const OfflineSyncBanner: React.FC<OfflineSyncBannerProps> = ({ electionId
         disabled={syncing}
         activeOpacity={0.8}
       >
+        <Text style={[styles.offlineSyncBtnText, syncing && { opacity: 0 }]}>
+          {t('syncNow')}
+        </Text>
         {syncing ? (
-          <ActivityIndicator size="small" color="#FFFFFF" />
-        ) : (
-          <Text style={styles.offlineSyncBtnText}>{t('syncNow')}</Text>
-        )}
+          <View style={[StyleSheet.absoluteFill, { justifyContent: 'center', alignItems: 'center' }]} pointerEvents="none">
+            <ActivityIndicator size="small" color="#FFFFFF" />
+          </View>
+        ) : null}
       </TouchableOpacity>
     </View>
   );

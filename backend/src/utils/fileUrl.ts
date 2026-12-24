@@ -87,6 +87,7 @@ const DEFAULT_FILE_KEYS = [
   'attachments',
   'icon',
   'symbolLogo',
+  'partySymbol',
   'logo',
 ];
 

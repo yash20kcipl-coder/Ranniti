@@ -90,10 +90,7 @@ export const SearchWithFilters: React.FC<SearchWithFiltersProps> = ({
   // Animated style for the search input container
   const containerAnimatedStyle = useAnimatedStyle(() => {
     if (isHeader) {
-      const scale = withSpring(focusProgress.value ? 1.015 : 1.0, { damping: 15 });
-      return {
-        transform: [{ scale }],
-      };
+      return {};
     }
 
     const backgroundColor = interpolateColor(
@@ -106,14 +103,9 @@ export const SearchWithFilters: React.FC<SearchWithFiltersProps> = ({
       [0, 1],
       [theme.colors.border, theme.colors.primary]
     );
-    const scale = withSpring(focusProgress.value ? 1.015 : 1.0, { damping: 15 });
-    const borderWidth = withTiming(focusProgress.value ? 1.5 : 1.0, { duration: 250 });
-
     return {
       backgroundColor,
       borderColor,
-      borderWidth,
-      transform: [{ scale }],
     };
   });
 

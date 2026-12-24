@@ -83,7 +83,7 @@ export class MobileAccessService {
 
           return {
             roleKey: matchedRole.roleKey,
-            roleName: matchedRole.roleName,
+            roleName: matchedRole.roleKey === 'ac_leader' ? 'Leader' : matchedRole.roleName,
             mobileScreens: screens,
             voterPermissions: {
               canViewVoter: matchedRole.voterPermissions?.canViewVoter ?? matchedRole.voterPermissions?.can_view_voter ?? true,
@@ -137,7 +137,7 @@ export class MobileAccessService {
     if (role === 'ac_leader') {
       return {
         roleKey: 'ac_leader',
-        roleName: 'Assembly Constituency Leader',
+        roleName: 'Leader',
         mobileScreens: ensureDualKeyScreens([
           'dashboard',
           'assignedbooths',
@@ -239,7 +239,7 @@ export class MobileAccessService {
         if (filteredRoles.length > 0) {
           return filteredRoles.map((r) => ({
             roleKey: r.roleKey,
-            roleName: r.roleName,
+            roleName: r.roleKey === 'ac_leader' ? 'Leader' : r.roleName,
             mobileScreens: ensureDualKeyScreens(r.accessibleTabs?.mobileScreens || r.accessibleTabs?.mobile_screens || []),
             voterPermissions: {
               canViewVoter: r.voterPermissions?.canViewVoter ?? r.voterPermissions?.can_view_voter ?? true,

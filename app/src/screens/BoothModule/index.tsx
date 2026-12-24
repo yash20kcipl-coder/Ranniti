@@ -87,7 +87,7 @@ export const AssignedBoothsScreen: React.FC = () => {
         currentCount={booths.length}
         onChangeText={setSearchInput}
         countLabel={t('assignedBooths')}
-        placeholder={t('searchBoothsPlaceholder')}
+        placeholder={t('search')}
       />
 
       {/* Booth List using MdFlatList with Pagination */}

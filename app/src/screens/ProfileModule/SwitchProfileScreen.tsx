@@ -13,6 +13,7 @@ import {
 import { Check, Globe } from 'lucide-react-native';
 import { useSelector, useDispatch } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
+import { formatRoleLabel } from '../../utils/roleLabel';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RootState } from '../../store/store';
 import { useLanguage } from '../../languages';
@@ -39,28 +40,6 @@ const formatDisplayPhone = (raw?: string) => {
     return `${last10.slice(0, 5)} ${last10.slice(5)}`;
   }
   return raw;
-};
-
-const getInitials = (name?: string) => {
-  const parts = (name || 'C').trim().split(/\s+/);
-  if (parts.length >= 2) {
-    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-  }
-  return (parts[0] || 'C').slice(0, 2).toUpperCase();
-};
-
-const getAvatarTileColor = (role?: string, isActive?: boolean) => {
-  if (isActive) return '#9E0E9A';
-  switch (role) {
-    case 'pc_leader':
-      return '#6D28D9';
-    case 'ac_leader':
-      return '#2563EB';
-    case 'sub_leader':
-      return '#059669';
-    default:
-      return '#7C3AED';
-  }
 };
 
 const getRoleBadgeColors = (role?: string) => {
@@ -146,25 +125,15 @@ export const SwitchProfileScreen: React.FC = () => {
 
   const displayPhone = formatDisplayPhone(user?.mobile || activeProfile?.mobile || user?.email || '');
 
-  const renderAvatarTile = (item: LinkedProfileItem, isActive: boolean) => {
-    const avatarUrl = (item as any).avatar;
-    if (avatarUrl) {
-      return (
-        <SafeImage
-          name={item.name || item.organizationName}
-          src={avatarUrl}
-          containerStyles={styles.avatarTile}
-          placeholderType="avatar"
-          alt={item.name}
-        />
-      );
-    }
-    return (
-      <View style={[styles.avatarTile, { backgroundColor: getAvatarTileColor(item.role, isActive) }]}>
-        <Text style={styles.avatarInitials}>{getInitials(item.name || item.organizationName)}</Text>
-      </View>
-    );
-  };
+  const renderAvatarTile = (item: LinkedProfileItem) => (
+    <SafeImage
+      alt={item.name}
+      placeholderType="avatar"
+      src={(item as any).avatar}
+      name={item.name || item.organizationName}
+      containerStyles={styles.avatarTile}
+    />
+  );
 
   return (
     <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
@@ -279,7 +248,7 @@ export const SwitchProfileScreen: React.FC = () => {
                   </View>
 
                   <View style={styles.profileRow}>
-                    {renderAvatarTile(activeProfile, true)}
+                    {renderAvatarTile(activeProfile)}
                     <View style={styles.profileTextCol}>
                       <Text style={[styles.profileName, { color: theme.colors.text }]} numberOfLines={1}>
                         {activeProfile.name}
@@ -305,7 +274,7 @@ export const SwitchProfileScreen: React.FC = () => {
                             { color: getRoleBadgeColors(activeProfile.role).text },
                           ]}
                         >
-                          {activeProfile.roleName || activeProfile.role}
+                          {formatRoleLabel(activeProfile.role, activeProfile.roleName, t('acLeader'))}
                         </Text>
                       </View>
                     </View>
@@ -355,7 +324,7 @@ export const SwitchProfileScreen: React.FC = () => {
                           ]}
                         >
                           <View style={styles.otherCardLeft}>
-                            {renderAvatarTile(item, false)}
+                            {renderAvatarTile(item)}
                             <View style={styles.profileTextCol}>
                               <Text style={[styles.profileName, { color: theme.colors.text }]} numberOfLines={1}>
                                 {item.name}
@@ -373,7 +342,7 @@ export const SwitchProfileScreen: React.FC = () => {
                                 ]}
                               >
                                 <Text style={[styles.roleBadgeText, { color: roleColors.text }]}>
-                                  {item.roleName || item.role}
+                                  {formatRoleLabel(item.role, item.roleName, t('acLeader'))}
                                 </Text>
                               </View>
                             </View>
@@ -410,7 +379,7 @@ export const SwitchProfileScreen: React.FC = () => {
         title={t('confirmSwitchProfile')}
         message={
           pendingProfile
-            ? `${pendingProfile.organizationName} (${pendingProfile.roleName || pendingProfile.role})\n\n${t('switchProfileConfirmMsg')}`
+            ? `${pendingProfile.organizationName} (${formatRoleLabel(pendingProfile.role, pendingProfile.roleName, t('acLeader'))})\n\n${t('switchProfileConfirmMsg')}`
             : t('switchProfileConfirmMsg')
         }
         confirmText={t('switchAction')}
@@ -668,11 +637,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 14,
-  },
-  avatarInitials: {
-    color: '#FFFFFF',
-    fontSize: rfValue(18.5),
-    fontFamily: FontFamily.bold,
   },
   profileTextCol: {
     flex: 1,

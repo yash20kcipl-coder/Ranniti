@@ -81,7 +81,7 @@ const TopTab: React.FC<TopTabProps> = ({ index, setIndex, routes, renderScene })
                     styles.label,
                     {
                       color: textColor,
-                      fontFamily: focused ? FontFamily.black : FontFamily.bodyBold,
+                      fontFamily: FontFamily.bodyBold,
                     },
                   ]}
                 >

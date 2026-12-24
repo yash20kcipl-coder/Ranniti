@@ -6,7 +6,7 @@ import { Platform } from 'react-native';
  */
 export const APP_VERSION_CONFIG = {
   ios: '1.8',
-  android: '1.1.0',
+  android: '1.1.1',
   buildNumber: '11',
 };
 

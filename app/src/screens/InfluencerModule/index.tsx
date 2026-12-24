@@ -17,6 +17,7 @@ import { BoothMasterItem } from '../../store/reducers/master';
 import { SocialInfluencer } from '../../store/reducers/influencers';
 import { useDebouncedEffect } from '../../hooks/useDebouncedEffect';
 import { fetchInfluencersAction, deleteExternalInfluencerAction } from '../../store/actions/influencers';
+import { bulkAssignInfluencerAction } from '../../store/actions/voters';
 import { ConfirmModal } from '../../components/ConfirmModal';
 import toast from '../../utils/toast';
 import { fetchFilterMasterDataAction } from '../../store/actions/master';
@@ -46,7 +47,31 @@ export const InfluencerMappingScreen: React.FC = () => {
   const [assignTarget, setAssignTarget] = useState<SocialInfluencer | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<SocialInfluencer | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [unassignTarget, setUnassignTarget] = useState<{ voter: any; influencer: SocialInfluencer } | null>(null);
+  const [unassigning, setUnassigning] = useState(false);
   const [refreshTick, setRefreshTick] = useState(0);
+
+  const handleConfirmUnassign = async () => {
+    if (!unassignTarget) return;
+    try {
+      setUnassigning(true);
+      await dispatch(
+        bulkAssignInfluencerAction({
+          influencerId: null,
+          influencerType: 'social',
+          voterIds: [String(unassignTarget.voter.id)],
+        })
+      );
+      toast.success(t('voterUnassignedSuccess'));
+      setUnassignTarget(null);
+      setRefreshTick((prev) => prev + 1);
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || err?.message || t('voterUnassignFailed');
+      toast.error(msg);
+    } finally {
+      setUnassigning(false);
+    }
+  };
 
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
@@ -136,7 +161,7 @@ export const InfluencerMappingScreen: React.FC = () => {
         currentCount={totalCount || influencers.length}
         countLabel={t('socialInfluencers') || 'Social Influencers'}
         loadingCount={loading}
-        placeholder={t('search') || 'Search name or mobile...'}
+        placeholder={t('search')}
       />
 
       <FlatList
@@ -165,8 +190,10 @@ export const InfluencerMappingScreen: React.FC = () => {
         renderItem={({ item }: { item: SocialInfluencer }) => (
           <InfluencerCard
             item={item}
+            refreshTick={refreshTick}
             onAssignVoters={(target) => setAssignTarget(target)}
             onDeleteExternal={(target) => setDeleteTarget(target)}
+            onUnassignVoter={(voter, influencer) => setUnassignTarget({ voter, influencer })}
           />
         )}
         ListEmptyComponent={
@@ -228,8 +255,7 @@ export const InfluencerMappingScreen: React.FC = () => {
         visible={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
         defaultBoothId={selectedBoothIds.length === 1 ? selectedBoothIds[0] : undefined}
-        initialName={/^\d+$/.test(search.trim()) ? '' : search.trim()}
-        initialMobile={/^\d+$/.test(search.trim()) ? search.trim() : ''}
+        searchText={search}
         onCreated={() => setRefreshTick((prev) => prev + 1)}
       />
 
@@ -258,6 +284,18 @@ export const InfluencerMappingScreen: React.FC = () => {
         cancelText={t('cancel')}
         variant="danger"
         isLoading={deleting}
+      />
+
+      <ConfirmModal
+        visible={Boolean(unassignTarget)}
+        onDismiss={() => setUnassignTarget(null)}
+        onConfirm={handleConfirmUnassign}
+        title={t('unassignVoterTitle')}
+        message={t('unassignVoterMessage')}
+        confirmText={t('unlinkVoter')}
+        cancelText={t('cancel')}
+        variant="danger"
+        isLoading={unassigning}
       />
     </View>
   );

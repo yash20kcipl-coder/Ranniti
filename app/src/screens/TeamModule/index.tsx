@@ -38,7 +38,7 @@ export const AddTeamMemberScreen: React.FC<{ route?: any }> = ({ route }) => {
   const routes = useMemo<Route[]>(() => {
     const list: Route[] = [];
     if (userAccess?.canCreateRoles?.includes('ac_leader') || (auth as any).role === 'pc_leader') {
-      list.push({ key: 'ac_leader', title: t('acLeader') || 'AC Leader' });
+      list.push({ key: 'ac_leader', title: t('acLeader') || 'Leader' });
     }
     list.push({ key: 'sub_leader', title: t('subLeader') || 'Sub Leader' });
     list.push({ key: 'supporter', title: t('supporter') || 'Supporter' });

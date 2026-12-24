@@ -223,7 +223,7 @@ export class VolunteerAnalyticsService {
         if (!roleMap[rKey]) {
           roleMap[rKey] = {
             role: rKey,
-            roleName: row.roleName || rKey,
+            roleName: rKey === 'ac_leader' ? 'Leader' : (row.roleName || rKey),
             volunteerCount: 0,
             contactsSynced: 0,
             callsInitiated: 0,
@@ -254,7 +254,7 @@ export class VolunteerAnalyticsService {
           mobile: r.mobile,
           avatar: r.avatar,
           role: r.role,
-          roleName: r.roleName,
+          roleName: r.role === 'ac_leader' ? 'Leader' : r.roleName,
           voterId: r.voterId || null,
           epicNo: r.epicNo || null,
           hasMobileAccess: r.hasMobileAccess !== false,

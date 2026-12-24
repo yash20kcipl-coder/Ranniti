@@ -4,7 +4,6 @@ import {
   fetchMasterPcsAction,
   fetchMasterAcsAction,
   fetchMasterWardsAction,
-  fetchMasterBoothsAction,
   fetchMasterPartiesAction,
   fetchMasterReligionsAction,
   fetchMasterCastesAction,
@@ -31,73 +30,37 @@ export const checkAndSyncDatasetsAction = () => {
           return { syncedCount: 0, requiresSync: false };
         }
 
+        const datasetFetchers: Record<string, () => any> = {
+          states: fetchMasterStatesAction,
+          districts: fetchMasterDistrictsAction,
+          pcs: fetchMasterPcsAction,
+          acs: fetchMasterAcsAction,
+          wards: fetchMasterWardsAction,
+          parties: fetchMasterPartiesAction,
+          religions: fetchMasterReligionsAction,
+          castes: fetchMasterCastesAction,
+          talukas: fetchMasterTalukasAction,
+          villages: fetchMasterVillagesAction,
+          'profession-categories': fetchMasterProfessionCategoriesAction,
+          professionCategories: fetchMasterProfessionCategoriesAction,
+          professions: fetchMasterProfessionsAction,
+        };
+
         let syncedCount = 0;
 
-        // Dispatch thunks for stale datasets and update local storage atomically
-        for (const item of staleApis) {
-          let success = false;
+        // Dispatch thunks for all stale datasets in parallel and update local storage
+        await Promise.allSettled(
+          staleApis.map(async (item: any) => {
+            const fetcher = datasetFetchers[item.key];
+            if (!fetcher) return;
 
-          switch (item.key) {
-            case 'states':
-              await (fetchMasterStatesAction() as any)(dispatch);
-              success = true;
-              break;
-            case 'districts':
-              await (fetchMasterDistrictsAction() as any)(dispatch);
-              success = true;
-              break;
-            case 'pcs':
-              await (fetchMasterPcsAction() as any)(dispatch);
-              success = true;
-              break;
-            case 'acs':
-              await (fetchMasterAcsAction() as any)(dispatch);
-              success = true;
-              break;
-            case 'wards':
-              await (fetchMasterWardsAction() as any)(dispatch);
-              success = true;
-              break;
-            case 'booths':
-              await (fetchMasterBoothsAction() as any)(dispatch);
-              success = true;
-              break;
-            case 'parties':
-              await (fetchMasterPartiesAction() as any)(dispatch);
-              success = true;
-              break;
-            case 'religions':
-              await (fetchMasterReligionsAction() as any)(dispatch);
-              success = true;
-              break;
-            case 'castes':
-              await (fetchMasterCastesAction() as any)(dispatch);
-              success = true;
-              break;
-            case 'talukas':
-              await (fetchMasterTalukasAction() as any)(dispatch);
-              success = true;
-              break;
-            case 'villages':
-              await (fetchMasterVillagesAction() as any)(dispatch);
-              success = true;
-              break;
-            case 'profession-categories':
-            case 'professionCategories':
-              await (fetchMasterProfessionCategoriesAction() as any)(dispatch);
-              success = true;
-              break;
-            case 'professions':
-              await (fetchMasterProfessionsAction() as any)(dispatch);
-              success = true;
-              break;
-          }
-
-          if (success && item.serverVersion) {
-            await saveLocalVersion(item.key, item.serverVersion);
+            await (fetcher() as any)(dispatch);
+            if (item.serverVersion) {
+              await saveLocalVersion(item.key, item.serverVersion);
+            }
             syncedCount++;
-          }
-        }
+          })
+        );
 
         return { syncedCount, requiresSync: true };
       } catch (e) {

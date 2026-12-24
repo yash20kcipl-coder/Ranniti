@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useDispatch } from 'react-redux';
 import { useLanguage } from '../../../languages';
 import { Theme } from '../../../constants/theme';
@@ -10,7 +10,7 @@ import { SafeImage } from '../../../components/SafeImage';
 import { SocialInfluencer } from '../../../store/reducers/influencers';
 import { View, Text, StyleSheet, TouchableOpacity, LayoutAnimation, Platform, UIManager, ActivityIndicator } from 'react-native';
 import { fetchInfluencedVotersAction } from '../../../store/actions/influencers';
-import { Globe, Users, UserPlus, Trash2, Star, Home, Briefcase, MapPin, Phone, MessageCircle, ChevronDown, ChevronUp, Info } from 'lucide-react-native';
+import { Globe, Users, UserPlus, UserMinus, Trash2, Star, Home, Briefcase, MapPin, Phone, MessageCircle, ChevronDown, ChevronUp, Info } from 'lucide-react-native';
 import { openPhoneDialer, openWhatsAppChat } from '../../../utils/linkingUtils';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -21,9 +21,17 @@ interface InfluencerCardProps {
   item: SocialInfluencer;
   onDeleteExternal?: (item: SocialInfluencer) => void;
   onAssignVoters?: (item: SocialInfluencer) => void;
+  onUnassignVoter?: (voter: any, influencer: SocialInfluencer) => void;
+  refreshTick?: number;
 }
 
-  export const InfluencerCard: React.FC<InfluencerCardProps> = ({ item, onDeleteExternal, onAssignVoters }) => {
+  export const InfluencerCard: React.FC<InfluencerCardProps> = ({
+    item,
+    onDeleteExternal,
+    onAssignVoters,
+    onUnassignVoter,
+    refreshTick = 0,
+  }) => {
     const { t } = useLanguage();
     const dispatch = useDispatch<any>();
     const [isExpanded, setIsExpanded] = useState(false);
@@ -33,6 +41,18 @@ interface InfluencerCardProps {
 
     const voters = loadedVoters ?? item.influencedVoters ?? [];
     const totalInfluenced = item.influencedVotersCount || voters.length;
+
+    useEffect(() => {
+      if (refreshTick > 0 && isExpanded) {
+        setLoadingVoters(true);
+        dispatch(fetchInfluencedVotersAction(item.id))
+          .then((fetched: any[]) => setLoadedVoters(fetched || []))
+          .catch(() => {})
+          .finally(() => setLoadingVoters(false));
+      } else if (refreshTick > 0) {
+        setLoadedVoters(null);
+      }
+    }, [refreshTick]);
 
     const handleToggleExpand = async () => {
       const nextExpanded = !isExpanded;
@@ -297,6 +317,16 @@ interface InfluencerCardProps {
                         <Phone {...({ size: 13, color: '#2563EB' } as any)} />
                       </TouchableOpacity>
                     )}
+                    {Boolean(onUnassignVoter) && (
+                      <TouchableOpacity
+                        style={styles.voterUnassignBtn}
+                        onPress={() => onUnassignVoter?.(voter, item)}
+                        activeOpacity={0.75}
+                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                      >
+                        <UserMinus {...({ size: 13, color: '#DC2626' } as any)} />
+                      </TouchableOpacity>
+                    )}
                   </View>
                 </View>
               ))
@@ -520,6 +550,14 @@ interface InfluencerCardProps {
         height: 28,
         borderRadius: 14,
         backgroundColor: '#EFF6FF',
+        alignItems: 'center',
+        justifyContent: 'center',
+      },
+      voterUnassignBtn: {
+        width: 28,
+        height: 28,
+        borderRadius: 14,
+        backgroundColor: '#FEF2F2',
         alignItems: 'center',
         justifyContent: 'center',
       },

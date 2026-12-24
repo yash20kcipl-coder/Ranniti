@@ -301,14 +301,17 @@ export const ContactSyncScreen: React.FC = () => {
               disabled={syncing}
               activeOpacity={0.8}
             >
-              {syncing ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
+              <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 6 }, syncing && { opacity: 0 }]}>
                 <RefreshCw {...({ size: 14, color: '#FFFFFF' } as any)} />
-              )}
-              <Text style={styles.syncBtnText}>
-                {syncing ? t('loading') : t('syncContactsBtn')}
-              </Text>
+                <Text style={styles.syncBtnText}>
+                  {t('syncContactsBtn')}
+                </Text>
+              </View>
+              {syncing ? (
+                <View style={[StyleSheet.absoluteFill, { justifyContent: 'center', alignItems: 'center' }]} pointerEvents="none">
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                </View>
+              ) : null}
             </TouchableOpacity>
           </View>
 

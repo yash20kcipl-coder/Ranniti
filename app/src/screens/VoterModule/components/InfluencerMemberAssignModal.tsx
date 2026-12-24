@@ -120,7 +120,7 @@ export const InfluencerMemberAssignModal: React.FC<InfluencerMemberAssignModalPr
         setTotalCount((prev) => res?.pagination?.total ?? (isLoadMore ? prev : list.length));
         setTotalPages(res?.pagination?.totalPages ?? 1);
       } catch (err: any) {
-        toast.error(err?.message || 'Failed to load candidates');
+        toast.error(err?.response?.data?.message || t('membersLoadFailed'));
       } finally {
         if (isLoadMore) {
           setLoadingMore(false);
@@ -181,20 +181,22 @@ export const InfluencerMemberAssignModal: React.FC<InfluencerMemberAssignModalPr
 
     setSubmitting(true);
     try {
-      await dispatch(
+      const result = await dispatch(
         bulkAssignInfluencerAction({
           influencerId: influencer.id,
           influencerType: type,
           voterIds: selectedVoterIds,
         })
       );
-      toast.success(
-        `${t('membersLinkedSuccess') || 'Successfully linked'} ${selectedVoterIds.length} ${t('votersCount') || 'voters'}!`
-      );
+      if (!result?.updatedCount) {
+        toast.error(t('influencerLinkFailed'));
+        return;
+      }
+      toast.success(`${result.updatedCount} ${t('membersLinkedSuccess')}`);
       if (onSuccess) onSuccess();
       onClose();
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to link voters');
+      toast.error(err?.response?.data?.message || t('influencerLinkFailed'));
     } finally {
       setSubmitting(false);
     }
@@ -240,6 +242,7 @@ export const InfluencerMemberAssignModal: React.FC<InfluencerMemberAssignModalPr
             <SafeImage
               uri={influencer.avatar || undefined}
               name={influencer.name}
+              placeholderType="avatar"
               style={styles.influencerAvatar}
             />
             <View style={styles.influencerDetails}>
@@ -247,8 +250,8 @@ export const InfluencerMemberAssignModal: React.FC<InfluencerMemberAssignModalPr
                 {influencer.name}
               </Text>
               <Text style={[styles.influencerMeta, { color: theme.colors.textSecondary }]} numberOfLines={1}>
-                {influencer.boothName || `Booth #${influencer.boothId || '—'}`}
-                {influencer.houseNo ? ` • H.No: ${influencer.houseNo}` : ''}
+                {influencer.boothName}
+                {influencer.houseNo ? ` • ${t('houseNo')}: ${influencer.houseNo}` : ''}
               </Text>
             </View>
             <View style={[styles.memberCountBadge, { backgroundColor: theme.colors.primary }]}>
@@ -264,7 +267,7 @@ export const InfluencerMemberAssignModal: React.FC<InfluencerMemberAssignModalPr
           <MaterialDesignIcons name="magnify" size={18} color={theme.colors.textSecondary} />
           <TextInput
             style={[styles.searchInput, { color: theme.colors.text }]}
-            placeholder={t('searchPlaceholder') || 'Search by name, EPIC, or house number...'}
+            placeholder={t('search')}
             placeholderTextColor={theme.colors.textSecondary + '99'}
             value={search}
             onChangeText={(val) => {
@@ -396,6 +399,7 @@ export const InfluencerMemberAssignModal: React.FC<InfluencerMemberAssignModalPr
               renderItem={({ item }: { item: any }) => {
                 const voterId = String(item.id);
                 const isSelected = selectedVoterIds.includes(voterId);
+                const linkedInfluencerId = type === 'family' ? item.familyInfluencerId : item.socialInfluencerId;
                 const fullName =
                   [item.engFirstName, item.engMiddleName, item.engSurname].filter(Boolean).join(' ') ||
                   item.engName ||
@@ -424,6 +428,7 @@ export const InfluencerMemberAssignModal: React.FC<InfluencerMemberAssignModalPr
                     <SafeImage
                       uri={item.avatar || undefined}
                       name={fullName}
+                      placeholderType="avatar"
                       style={styles.candidateAvatar}
                     />
 
@@ -444,18 +449,18 @@ export const InfluencerMemberAssignModal: React.FC<InfluencerMemberAssignModalPr
                         )}
                         {Boolean(item.houseNo) && (
                           <Text style={[styles.candidateMetaText, { color: theme.colors.textSecondary }]}>
-                            • H.No: {item.houseNo}
+                            • {t('houseNo')}: {item.houseNo}
                           </Text>
                         )}
                         {Boolean(item.age) && (
                           <Text style={[styles.candidateMetaText, { color: theme.colors.textSecondary }]}>
-                            • Age {item.age}
+                            • {item.age} {t('years')}
                           </Text>
                         )}
                       </View>
                     </View>
 
-                    {Boolean(item.familyInfluencerId && String(item.familyInfluencerId) !== String(influencer?.id)) && (
+                    {Boolean(linkedInfluencerId) && (
                       <View style={styles.otherInfluencerBadge}>
                         <Text style={styles.otherInfluencerBadgeText}>
                           {t('linked') || 'Linked'}
@@ -490,15 +495,16 @@ export const InfluencerMemberAssignModal: React.FC<InfluencerMemberAssignModalPr
             onPress={handleSubmit}
             disabled={selectedVoterIds.length === 0 || submitting}
           >
-            {submitting ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
-            ) : (
-              <>
-                <MaterialDesignIcons name="link-variant" size={16} color="#FFFFFF" />
-                <Text style={styles.submitBtnText}>
-                  {t('linkSelectedMembers') || 'Link Selected'} ({selectedVoterIds.length})
-                </Text>
-              </>
+            <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 6 }, submitting && { opacity: 0 }]}>
+              <MaterialDesignIcons name="link-variant" size={16} color="#FFFFFF" />
+              <Text style={styles.submitBtnText}>
+                {t('linkSelectedMembers') || 'Link Selected'} ({selectedVoterIds.length})
+              </Text>
+            </View>
+            {submitting && (
+              <View style={[StyleSheet.absoluteFill, { justifyContent: 'center', alignItems: 'center' }]} pointerEvents="none">
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              </View>
             )}
           </TouchableOpacity>
         </View>

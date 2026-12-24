@@ -9,7 +9,7 @@ import {
   SET_MASTER_DISTRICTS,
   SET_MASTER_PCS,
   SET_MASTER_LOADING,
-  SET_BOOTHS_LOADING,
+  SET_MASTER_BOOTHS_LOADING,
   SET_MASTER_TALUKAS,
   SET_MASTER_VILLAGES,
   SET_MASTER_PROFESSION_CATEGORIES,
@@ -141,9 +141,9 @@ export const fetchMasterWardsAction = (acId?: string) => {
 
 export const fetchMasterBoothsAction = (acId?: string, wardId?: string) => {
   return async (dispatch: Dispatch) => {
-    dispatch({ type: SET_BOOTHS_LOADING, payload: true });
+    dispatch({ type: SET_MASTER_BOOTHS_LOADING, payload: true });
     try {
-      const params: any = {};
+      const params: any = { limit: 1000 };
       if (acId) params.acId = acId;
       if (wardId) params.wardId = wardId;
       const res = await apiClient.get('/mobile/masters/booths/options', { params });
@@ -151,12 +151,17 @@ export const fetchMasterBoothsAction = (acId?: string, wardId?: string) => {
       const list = Array.isArray(raw) ? raw : [];
       const booths: BoothMasterItem[] = list.map((b: any) => {
         const rawWardId = b.wardId ?? b.ward_id ?? b.ward?.id;
+        const rawWardNum = b.wardNumber ?? b.ward_number;
         return {
           id: String(b.id),
           name: b.name || `Booth #${b.boothNumber ?? b.booth_number}`,
           boothNumber: b.boothNumber ?? b.booth_number,
+          locationBuilding: b.locationBuilding ?? b.location_building ?? null,
           acId: b.acId ?? b.ac_id ? String(b.acId ?? b.ac_id) : undefined,
+          acName: b.acName ?? b.ac_name ?? undefined,
           wardId: rawWardId !== undefined && rawWardId !== null ? String(rawWardId) : undefined,
+          wardName: b.wardName ?? b.ward_name ?? undefined,
+          wardNumber: rawWardNum !== undefined && rawWardNum !== null ? Number(rawWardNum) : null,
         };
       });
       dispatch({ type: SET_MASTER_BOOTHS, payload: booths });
@@ -164,6 +169,7 @@ export const fetchMasterBoothsAction = (acId?: string, wardId?: string) => {
     } catch (e) {
       console.error('Failed to fetch booth options:', e);
       dispatch({ type: SET_MASTER_BOOTHS, payload: [] });
+      dispatch({ type: SET_MASTER_BOOTHS_LOADING, payload: false });
       return [];
     }
   };

@@ -104,17 +104,15 @@ export class VolunteerAuthQueries {
     const queryParams = last10 ? [cleanIdentifier, last10] : [cleanIdentifier];
 
     if (tenantDbName && tenantDbName.trim()) {
-      try {
-        const res = await TenantPoolManager.query(tenantDbName.trim(), sql, queryParams);
-        if (res.rows[0]) {
-          const user = res.rows[0];
-          user.tenantDbName = tenantDbName.trim();
-          user.assignedBoothIds = await this.getVolunteerAssignedBoothIds(user.id, user.tenantDbName);
-          return user;
-        }
-      } catch {
-        // Fallback
+      const res = await TenantPoolManager.query(tenantDbName.trim(), sql, queryParams);
+      if (res.rows[0]) {
+        const user = res.rows[0];
+        user.tenantDbName = tenantDbName.trim();
+        user.assignedBoothIds = await this.getVolunteerAssignedBoothIds(user.id, user.tenantDbName);
+        return user;
       }
+      // Scoped to a specific tenant DB: do not fall through to other tenants
+      return null;
     }
 
     const tenantRes = await masterQuery(

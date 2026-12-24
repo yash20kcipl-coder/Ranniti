@@ -1,8 +1,6 @@
 import React from 'react';
 import { useLanguage } from '../../../languages';
-import { getShadow } from '../../../utils/shadow';
-import { rfValue } from '../../../utils/responsive';
-import { FontFamily } from '../../../utils/typography';
+import { listSize, listText } from '../listTokens';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
@@ -120,7 +118,7 @@ export const VoterListEmptyState: React.FC<VoterListEmptyStateProps> = ({
               onPress={onClearFilters}
               activeOpacity={0.8}
             >
-              <MaterialDesignIcons name="filter-off-outline" size={18} color="#FFFFFF" />
+              <MaterialDesignIcons name="filter-off-outline" size={listSize.icon} color="#FFFFFF" />
               <Text style={styles.primaryButtonText}>
                 {translate('clearAllFilters')}
               </Text>
@@ -140,7 +138,7 @@ export const VoterListEmptyState: React.FC<VoterListEmptyStateProps> = ({
               >
                 <MaterialDesignIcons
                   name="tune-vertical"
-                  size={16}
+                  size={listSize.icon}
                   color={theme.colors.text || '#1E293B'}
                 />
                 <Text
@@ -163,7 +161,7 @@ export const VoterListEmptyState: React.FC<VoterListEmptyStateProps> = ({
             onPress={onRefresh || onClearFilters}
             activeOpacity={0.8}
           >
-            <MaterialDesignIcons name="refresh" size={18} color="#FFFFFF" />
+            <MaterialDesignIcons name="refresh" size={listSize.icon} color="#FFFFFF" />
             <Text style={styles.primaryButtonText}>
               {translate('refreshDirectory')}
             </Text>
@@ -195,7 +193,6 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
-    // ...getShadow(2, '#000000', 0.05),
   },
   innerCircle: {
     width: 76,
@@ -203,7 +200,6 @@ const styles = StyleSheet.create({
     borderRadius: 38,
     alignItems: 'center',
     justifyContent: 'center',
-    // ...getShadow(1, '#000000', 0.04),
   },
   floatingBadge: {
     position: 'absolute',
@@ -218,52 +214,43 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   title: {
-    fontFamily: FontFamily.bold,
-    fontSize: rfValue(17),
-    lineHeight: rfValue(22),
-    textAlign: 'center',
+    ...listText.name,
     marginBottom: 8,
+    textAlign: 'center',
   },
   description: {
-    fontFamily: FontFamily.body,
-    fontSize: rfValue(13),
-    lineHeight: rfValue(18),
-    textAlign: 'center',
+    ...listText.body,
     maxWidth: 320,
     marginBottom: 24,
+    textAlign: 'center',
   },
   actionsContainer: {
+    gap: 12,
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 12,
-    flexWrap: 'wrap',
   },
   primaryButton: {
+    gap: 8,
+    paddingHorizontal: 16,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 20,
-    paddingVertical: 11,
-    borderRadius: 24,
-    ...getShadow(2, '#000000', 0.1),
+    height: listSize.control,
+    borderRadius: listSize.radius,
   },
   primaryButtonText: {
-    fontFamily: FontFamily.bold,
-    fontSize: rfValue(13),
+    ...listText.bodyStrong,
     color: '#FFFFFF',
   },
   secondaryButton: {
+    gap: 8,
+    borderWidth: 1,
+    paddingHorizontal: 16,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 24,
-    borderWidth: 1,
+    height: listSize.control,
+    borderRadius: listSize.radius,
   },
-  secondaryButtonText: {
-    fontFamily: FontFamily.medium,
-    fontSize: rfValue(12.5),
-  },
+  secondaryButtonText: listText.bodyStrong,
 });

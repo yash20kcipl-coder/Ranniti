@@ -94,14 +94,9 @@ export const SearchBar: React.FC<SearchBarProps> = ({
       [0, 1],
       [theme.colors.border, theme.colors.primary]
     );
-    const scale = withSpring(focusProgress.value ? 1.015 : 1.0, { damping: 15 });
-    const borderWidth = withTiming(focusProgress.value ? 1.5 : 1.0, { duration: 250 });
-
     return {
       backgroundColor,
       borderColor,
-      borderWidth,
-      transform: [{ scale }],
     };
   });
 

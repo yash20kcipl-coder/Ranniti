@@ -54,7 +54,7 @@ const FilterPills: React.FC<FilterPillsProps> = ({ options, activeId, onSelect, 
                   styles.label,
                   {
                     color: isActive ? '#FFFFFF' : theme.colors.textSecondary,
-                    fontFamily: isActive ? FontFamily.bodyBold : FontFamily.body,
+                    fontFamily: FontFamily.bodyBold,
                   },
                 ]}
               >

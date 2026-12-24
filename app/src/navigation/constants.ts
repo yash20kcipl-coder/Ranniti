@@ -33,11 +33,10 @@ export const DRAWER_MENU = [
     onPress: () => navigatToVoters()
   },
   { name: SCREENS.FAMILY_MAPPING, icon: 'family', label: 'Family Mapping', labelKey: 'familyMappingTitle', category: 'CAMPAIGN MODULES', categoryKey: 'drawerCampaignModules' },
-  { name: SCREENS.INFLUENCER_MAPPING, icon: 'sparkle', label: 'Social Influencers', labelKey: 'influencerTitle', category: 'CAMPAIGN MODULES', categoryKey: 'drawerCampaignModules', badge: 'VIP' },
+  { name: SCREENS.INFLUENCER_MAPPING, icon: 'sparkle', label: 'Social Influencers', labelKey: 'influencerTitle', category: 'CAMPAIGN MODULES', categoryKey: 'drawerCampaignModules', },
   { name: SCREENS.CONTACT_SYNC, icon: 'phone', label: 'Contact Sync Voters', labelKey: 'contactSyncTitle', category: 'CAMPAIGN MODULES', categoryKey: 'drawerCampaignModules' },
   { name: SCREENS.TEAM_MANAGEMENT, icon: 'shield', label: 'Team Management', labelKey: 'teamManagementTitle', category: 'ADMINISTRATION', categoryKey: 'drawerAdministration' },
   { name: SCREENS.PROFILE, icon: 'user', label: 'My Profile', labelKey: 'profileTitle', category: 'ADMINISTRATION', categoryKey: 'drawerAdministration' },
-  { name: SCREENS.SWITCH_PROFILE, icon: 'account-switch-outline', label: 'Switch Profile', labelKey: 'switchProfile', category: 'ADMINISTRATION', categoryKey: 'drawerAdministration' },
 ] as const;
 
 export type ScreenName = typeof SCREENS[keyof typeof SCREENS];

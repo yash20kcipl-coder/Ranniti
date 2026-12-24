@@ -74,9 +74,9 @@ async function cleanAllVoters() {
     await masterPool.query('TRUNCATE TABLE voters CASCADE');
     logger.info(`[Master DB] ✅ Successfully truncated all voters in Master DB.`);
 
-    // Reset booth total_voters in Master DB
-    await masterPool.query('UPDATE booths SET total_voters = 0, updated_at = NOW()');
-    logger.info(`[Master DB] ✅ Reset total_voters to 0 on all master booths.`);
+    // Reset booth voter & gender counts in Master DB
+    await masterPool.query('UPDATE booths SET total_voters = 0, male_count = 0, female_count = 0, other_count = 0, updated_at = NOW()');
+    logger.info(`[Master DB] ✅ Reset voter & gender counts to 0 on all master booths.`);
 
     // Reset voter count metrics on tenants table
     await masterPool.query(`

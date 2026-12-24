@@ -227,6 +227,8 @@ export class MasterVoterSyncQueueService {
 
     let tenantPool: any = null;
     let masterClient: any = null;
+    let indexesDropped = false;
+    let indexesRebuilt = false;
 
     try {
       tenantPool = TenantPoolManager.getPool(tenantDbName);
@@ -236,17 +238,49 @@ export class MasterVoterSyncQueueService {
       if (!testConn) throw new Error(`Could not connect to tenant database '${tenantDbName}'`);
 
       // 1. Temporarily drop secondary & GIN search indexes on tenant DB
+      indexesDropped = true;
       await VoterProvisionService.dropSecondaryAndSearchIndexes(tenantPool);
 
       // 2. Stream & upsert voters from Master DB to Tenant DB
       masterClient = await dbPool.connect();
       await masterClient.query('SET statement_timeout = 300000'); // 5 minutes timeout
 
-      // Inspect target columns on tenant DB voters table
-      const colRes = await tenantPool.query(
-        `SELECT column_name FROM information_schema.columns WHERE table_name = 'voters'`
-      );
+      // Inspect target columns and valid FK IDs on tenant DB to prevent FK violations during sync
+      const [
+        colRes,
+        validStatesRes,
+        validDistrictsRes,
+        validPcsRes,
+        validWardsRes,
+        validVillagesRes,
+        validBoothsRes,
+        validReligionsRes,
+        validCastesRes,
+        validPartiesRes,
+      ] = await Promise.all([
+        tenantPool.query(`SELECT column_name FROM information_schema.columns WHERE table_name = 'voters'`),
+        tenantPool.query(`SELECT id FROM states`),
+        tenantPool.query(`SELECT id FROM districts`),
+        tenantPool.query(`SELECT id FROM parliamentary_constituencies`),
+        tenantPool.query(`SELECT id FROM wards`),
+        tenantPool.query(`SELECT id FROM villages`),
+        tenantPool.query(`SELECT id FROM booths`),
+        tenantPool.query(`SELECT id FROM religions`),
+        tenantPool.query(`SELECT id FROM castes`),
+        tenantPool.query(`SELECT id FROM parties`),
+      ]);
       const targetCols = new Set<string>((colRes.rows || []).map((r: any) => r.column_name));
+      const toIdSet = (res: any) => new Set<string>((res.rows || []).map((r: any) => r.id));
+      const validStateIds = toIdSet(validStatesRes);
+      const validDistrictIds = toIdSet(validDistrictsRes);
+      const validPcIds = toIdSet(validPcsRes);
+      const validWardIds = toIdSet(validWardsRes);
+      const validVillageIds = toIdSet(validVillagesRes);
+      const validBoothIds = toIdSet(validBoothsRes);
+      const validReligionIds = toIdSet(validReligionsRes);
+      const validCasteIds = toIdSet(validCastesRes);
+      const validPartyIds = toIdSet(validPartiesRes);
+      const safeFk = (val: any, valid: Set<string>) => (val && valid.has(val) ? val : null);
 
       const CHUNK_SIZE = 2500;
       let lastId: string | null = null;
@@ -295,7 +329,21 @@ export class MasterVoterSyncQueueService {
 
             for (const v of subChunk) {
               // Null self-referential FKs during Pass 1; Pass 2 resolves them safely by epic_no
-              const rowData: Record<string, any> = { ...v, family_influencer_id: null, social_influencer_id: null };
+              // Also null nullable FKs whose UUID does not exist in this tenant DB to prevent FK abort
+              const rowData: Record<string, any> = {
+                ...v,
+                state_id: safeFk(v.state_id, validStateIds),
+                district_id: safeFk(v.district_id, validDistrictIds),
+                pc_id: safeFk(v.pc_id, validPcIds),
+                ward_id: safeFk(v.ward_id, validWardIds),
+                village_id: safeFk(v.village_id, validVillageIds),
+                booth_id: safeFk(v.booth_id, validBoothIds),
+                religion_id: safeFk(v.religion_id, validReligionIds),
+                caste_id: safeFk(v.caste_id, validCasteIds),
+                party_id: safeFk(v.party_id, validPartyIds),
+                family_influencer_id: null,
+                social_influencer_id: null,
+              };
               const rowPlaceholders: string[] = [];
               for (const col of columns) {
                 values.push(rowData[col] ?? null);
@@ -337,8 +385,12 @@ export class MasterVoterSyncQueueService {
       await VoterProvisionService.restoreInfluencerLinks(masterClient, tenantPool, [acId]);
 
       // 3. Rebuild secondary and GIN search indexes with high maintenance memory
+      // Pass progress callback so active tenant status is never overwritten to 'provisioning'
       logger.info(`[MasterVoterSyncQueue] Rebuilding indexes on '${tenantDbName}' for ${totalSyncedSoFar} voters...`);
-      await VoterProvisionService.buildSearchIndexes(tenantPool, tenantId, 95);
+      await VoterProvisionService.buildSearchIndexes(tenantPool, tenantId, 95, (_p, _t, pct, step) => {
+        logger.debug(`[MasterVoterSyncQueue] [${tenantDbName}] ${pct}% - ${step}`);
+      });
+      indexesRebuilt = true;
 
       // 4. Recalculate booths.total_voters for the synced AC in the tenant DB & invalidate caches
       await syncBoothTotalVotersForAcs([acId], tenantDbName, tenantPool);
@@ -361,7 +413,16 @@ export class MasterVoterSyncQueueService {
       logger.error(`[MasterVoterSyncQueue] ❌ Job ${jobId} failed:`, err.message);
       await this.handleJobFailure(job, err);
     } finally {
+      if (tenantPool && indexesDropped && !indexesRebuilt) {
+        logger.warn(`[MasterVoterSyncQueue] Sync aborted after dropping indexes on '${tenantDbName}'. Rebuilding indexes to keep app fast...`);
+        await VoterProvisionService.buildSearchIndexes(tenantPool, tenantId, 95, (_p, _t, pct, step) => {
+          logger.debug(`[MasterVoterSyncQueue] [${tenantDbName}] Recovery ${pct}% - ${step}`);
+        }).catch((rebuildErr: any) => {
+          logger.error(`[MasterVoterSyncQueue] Failed to rebuild indexes on '${tenantDbName}' during recovery:`, rebuildErr.message);
+        });
+      }
       if (masterClient) {
+        await masterClient.query('RESET statement_timeout').catch(() => { });
         masterClient.release();
       }
     }

@@ -2,6 +2,7 @@ import { Modal } from '../Modal';
 import { SafeImage } from '../SafeImage';
 import { customDrawerStyles } from './styles';
 import { useLanguage } from '../../languages';
+import { formatRoleLabel } from '../../utils/roleLabel';
 import { getAppVersion } from '../../utils/version';
 import React, { useState, useContext, useEffect } from 'react';
 import { useAppTheme } from '../../hooks/useAppTheme';
@@ -29,7 +30,7 @@ const CustomDrawer = (props: DrawerContentComponentProps) => {
   const dispatch = useDispatch();
   const { mode, setMode } = useContext(ThemeContext);
   const isDarkMode = mode === 'dark';
-  const { user, access, linkedProfiles } = useSelector((state: any) => state.auth);
+  const { user, access } = useSelector((state: any) => state.auth);
   const [logoutModalVisible, setLogoutModalVisible] = useState(false);
   const { theme, styles } = useAppTheme<ReturnType<typeof customDrawerStyles>>(customDrawerStyles);
 
@@ -74,13 +75,9 @@ const CustomDrawer = (props: DrawerContentComponentProps) => {
   };
 
   // Group drawer menu items by category, filtered by user's role and tab access permissions
-  const hasMultipleProfiles = Array.isArray(linkedProfiles) && linkedProfiles.length > 1;
   const menuCategories = React.useMemo(() => {
     const categories: { [key: string]: any[] } = {};
     DRAWER_MENU.forEach((item: any) => {
-      if (item.name === SCREENS.SWITCH_PROFILE && !hasMultipleProfiles) {
-        return;
-      }
       if (!hasScreenAccess(access, item.name)) {
         return;
       }
@@ -91,7 +88,7 @@ const CustomDrawer = (props: DrawerContentComponentProps) => {
       categories[cat].push(item);
     });
     return categories;
-  }, [access, hasMultipleProfiles]);
+  }, [access]);
 
   return (
     <View style={styles.container}>
@@ -114,6 +111,11 @@ const CustomDrawer = (props: DrawerContentComponentProps) => {
               style={styles.avatar}
               placeholderType="avatar"
               alt={user?.name || 'User'}
+              containerStyles={[
+                !isDarkMode
+                  ? { borderColor: 'rgba(255,255,255,0.40)', backgroundColor: 'rgba(255,255,255,0.14)' }
+                  : { borderColor: 'rgba(255,255,255,0.40)', backgroundColor: 'rgba(255,255,255,0.14)' },
+              ]}
             />
             <View style={styles.statusDot} />
           </View>
@@ -123,7 +125,7 @@ const CustomDrawer = (props: DrawerContentComponentProps) => {
             </Text>
             <View style={styles.rolePill}>
               <Text style={styles.userRole} numberOfLines={1}>
-                {user?.roleName || t('pcLeader') || 'LEADER'}
+                {formatRoleLabel(user?.role, user?.roleName, t('acLeader')) || t('pcLeader') || 'LEADER'}
               </Text>
             </View>
           </View>

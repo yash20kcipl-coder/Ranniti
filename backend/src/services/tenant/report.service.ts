@@ -670,7 +670,7 @@ export class TenantReportService {
 
     const ROLE_LABELS: Record<string, string> = {
       pc_leader: 'PC Leader',
-      ac_leader: 'AC Leader',
+      ac_leader: 'Leader',
       sub_leader: 'Sub-Leader',
       supporter: 'Volunteer',
     };
@@ -799,7 +799,7 @@ export class TenantReportService {
     const analytics = await volunteerAnalyticsService.getVolunteerAnalytics(tenantDbName, filters);
     const ROLE_LABELS: Record<string, string> = {
       pc_leader: 'PC Leader',
-      ac_leader: 'AC Leader',
+      ac_leader: 'Leader',
       sub_leader: 'Sub-Leader',
       supporter: 'Volunteer',
     };

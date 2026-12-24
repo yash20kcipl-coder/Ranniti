@@ -1,5 +1,6 @@
 import React from 'react';
 import { Edit2, Trash2, Eye, type LucideIcon } from 'lucide-react';
+import { Tooltip } from './Tooltip';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -76,22 +77,24 @@ export const TableActionButton: React.FC<TableActionButtonProps> = ({
   const resolvedIconSize = iconSize ?? (compact ? 13 : 14);
 
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      title={resolvedTitle}
-      className={[
-        compact ? 'w-7 h-7' : 'w-8 h-8',
-        'rounded-md flex items-center justify-center',
-        'transition-all duration-150 cursor-pointer flex-shrink-0 active:scale-95',
-        'disabled:opacity-40 disabled:cursor-not-allowed',
-        variantClass,
-        className,
-      ].join(' ')}
-    >
-      {Icon && <Icon size={resolvedIconSize} />}
-    </button>
+    <Tooltip content={resolvedTitle}>
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={disabled}
+        aria-label={resolvedTitle || undefined}
+        className={[
+          compact ? 'w-7 h-7' : 'w-8 h-8',
+          'rounded-md flex items-center justify-center',
+          'transition-all duration-150 cursor-pointer flex-shrink-0 active:scale-95',
+          'disabled:opacity-40 disabled:cursor-not-allowed',
+          variantClass,
+          className,
+        ].join(' ')}
+      >
+        {Icon && <Icon size={resolvedIconSize} />}
+      </button>
+    </Tooltip>
   );
 };
 

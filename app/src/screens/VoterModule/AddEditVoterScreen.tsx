@@ -1,10 +1,4 @@
-import {
-  View,
-  StyleSheet,
-  TouchableOpacity,
-  Text,
-  ActivityIndicator,
-} from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import {
   fetchMasterStatesAction,
   fetchMasterDistrictsAction,
@@ -27,26 +21,62 @@ import toast from '../../utils/toast';
 import { RootState } from '../../store/store';
 import { ScrollView } from '../../components';
 import { useLanguage } from '../../languages';
+import { TranslationKeys } from '../../languages/en';
 import { Button } from '../../components/Button';
-import { rfValue } from '../../utils/responsive';
-import { FontFamily } from '../../utils/typography';
 import { useAppTheme } from '../../hooks/useAppTheme';
-import { AppHeader } from '../../components/AppHeader';
 import { useSelector, useDispatch } from 'react-redux';
-import { DropdownOption } from '../../components/AppDropdown';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppDropdown, DropdownOption } from '../../components/AppDropdown';
 import { hasVoterPermission } from '../../utils/permissionUtils';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { VoterSectionTabBar } from './components/VoterSectionTabBar';
-import { MaterialDesignIcons } from '../../components/MaterialDesignIcons';
-import { addVoterAction, updateVoterAction, fetchVoterByIdAction } from '../../store/actions/voters';
 
+import { VoterTagsField } from './components/VoterTagsField';
+import { VoterEditHeader } from './components/VoterEditHeader';
+import { VoterDetailTopBar } from './components/VoterDetailTopBar';
+import { VoterFormAccordion } from './components/VoterFormAccordion';
+import { InfluencerType, VoterInfluencerChoice } from './components/VoterInfluencerChoice';
+import { VoterFamilyFormSection } from './components/VoterFamilyFormSection';
+import { VoterAddressFormSection } from './components/VoterAddressFormSection';
+import { VoterContactFormSection } from './components/VoterContactFormSection';
 import { VoterGeographyFormSection } from './components/VoterGeographyFormSection';
-import { VoterInfluencerFormSection } from './components/VoterInfluencerFormSection';
 import { InfluencerMemberAssignModal } from './components/InfluencerMemberAssignModal';
 import { VoterDemographicsFormSection } from './components/VoterDemographicsFormSection';
 import { VoterIdentificationFormSection } from './components/VoterIdentificationFormSection';
+import {
+  addVoterAction,
+  updateVoterAction,
+  fetchVoterByIdAction,
+  bulkAssignInfluencerAction,
+} from '../../store/actions/voters';
+import {
+  SECTION_FIELDS,
+  VoterFormSection,
+  buildVoterChanges,
+  buildVoterPayload,
+  isVoterFieldEditable,
+  mergeLoadedForm,
+} from './voterForm';
 
-type FormSectionTab = 'all' | 'identification' | 'electoral' | 'political' | 'demographics';
+const SECTIONS: Record<VoterFormSection, { label: TranslationKeys; icon: string }> = {
+  party: { label: 'supportsWhichParty', icon: 'flag-variant-outline' },
+  influencer: { label: 'localInfluencer', icon: 'account-star-outline' },
+  contact: { label: 'contactPoints', icon: 'phone-outline' },
+  family: { label: 'familyAndHome', icon: 'home-outline' },
+  personal: { label: 'voterPersonalDetails', icon: 'account-details-outline' },
+  status: { label: 'voterStatus', icon: 'format-list-bulleted' },
+  voting: { label: 'votingDetails', icon: 'card-account-details-outline' },
+  more: { label: 'addMoreDetails', icon: 'plus' },
+};
+
+// Editing starts with what volunteers update most, adding starts with the required details
+const EDIT_ORDER: VoterFormSection[] = [
+  'party', 'influencer', 'contact', 'family', 'personal', 'status', 'voting', 'more',
+];
+const ADD_ORDER: VoterFormSection[] = [
+  'voting', 'personal', 'contact', 'family', 'party', 'influencer', 'status', 'more',
+];
+
+const EXTERNAL_EPIC = 'EXTERNAL';
 
 const calculateAge = (dobString?: string | null): number | null => {
   if (!dobString) return null;
@@ -67,20 +97,14 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
   const { t } = useLanguage();
   const { theme } = useAppTheme();
   const dispatch = useDispatch<any>();
+  const { bottom } = useSafeAreaInsets();
   const scrollViewRef = useRef<any>(null);
   const existingVoter = route?.params?.voter;
   const isEditing = Boolean(existingVoter);
-  const [activeTab, setActiveTab] = useState<FormSectionTab>('all');
   const user = useSelector((state: RootState) => (state.auth as any)?.user);
   const access = useSelector((state: RootState) => (state.auth as any)?.access);
 
-  // Volunteer permission checks
-  const canEditInclination = hasVoterPermission(access, 'canEditInclination');
   const canCreateVoter = !isEditing && hasVoterPermission(access, 'canCreateVoter');
-  const canEditContact = !isEditing || hasVoterPermission(access, 'canEditContact');
-  const canManageFamily = !isEditing || hasVoterPermission(access, 'canManageFamily');
-  const canEditVoterStatus = !isEditing || hasVoterPermission(access, 'canEditVoterStatus');
-  const canEditDemographics = !isEditing || hasVoterPermission(access, 'canEditDemographics');
 
   // Master data from Redux store
   const { states, districts, pcs, acs, booths, parties, religions, castes, talukas, villages, professionCategories, professions } = useSelector((state: RootState) => state.master);
@@ -115,7 +139,6 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
         ? calculateAge(existingVoter.dob.split('T')[0])?.toString() || ''
         : ''),
     mobileNo: existingVoter?.mobileNo || existingVoter?.mobile || '',
-    mobile: existingVoter?.mobileNo || existingVoter?.mobile || '',
     email: existingVoter?.email || '',
     aadhaarNo: existingVoter?.aadhaarNo || '',
     panNo: existingVoter?.panNo || '',
@@ -126,7 +149,6 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
     casteId: existingVoter?.casteId ? String(existingVoter.casteId) : '',
     casteName: existingVoter?.casteName || '',
     subcasteName: existingVoter?.subcasteName || '',
-    voterType: existingVoter?.voterType || existingVoter?.supportingParty || 'Voter',
     status: String(existingVoter?.status || 'ACTIVE').toUpperCase(),
     isDead: Boolean(existingVoter?.isDead),
     bloodGroup: existingVoter?.bloodGroup || '',
@@ -144,6 +166,9 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
     migratedTo: existingVoter?.migratedTo || '',
   });
 
+  // Form values as saved on the server, used to send only what changed
+  const savedFormRef = useRef<any>(formData);
+
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [sameAddress, setSameAddress] = useState<boolean>(
     Boolean(
@@ -153,25 +178,46 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
   );
   const [submitting, setSubmitting] = useState(false);
   const [loadingInfluencers, setLoadingInfluencers] = useState(false);
+  const [searchingInfluencers, setSearchingInfluencers] = useState(false);
   const [familyInfluencers, setFamilyInfluencers] = useState<any[]>([]);
   const [socialInfluencers, setSocialInfluencers] = useState<any[]>([]);
   const [voterMeta, setVoterMeta] = useState<any>(existingVoter || null);
   const [assignModalOpen, setAssignModalOpen] = useState(false);
-  const [assignModalType, setAssignModalType] = useState<'family' | 'social'>('family');
+  const [assignModalType, setAssignModalType] = useState<InfluencerType>('family');
 
-  // Helper to determine if a field is locked in Edit mode:
-  // If editing and the field was already populated from the database (existingVoter or voterMeta), it is disabled.
-  const isFieldLocked = (fieldKey: string): boolean => {
-    if (!isEditing) return false;
-    let initialVal = existingVoter?.[fieldKey] ?? voterMeta?.[fieldKey];
-    if ((initialVal === undefined || initialVal === null || String(initialVal).trim() === '') && fieldKey === 'mobileNo') {
-      initialVal = existingVoter?.mobile ?? voterMeta?.mobile;
+  const fieldAccess = {
+    isEditing,
+    savedVoter: voterMeta,
+    hasPermission: (permission: Parameters<typeof hasVoterPermission>[1]) => hasVoterPermission(access, permission),
+  };
+  const canEditField = (key: string) => isVoterFieldEditable(key, fieldAccess);
+
+  // A section with nothing to edit is left out
+  const sections = (isEditing ? EDIT_ORDER : ADD_ORDER).filter((key) => SECTION_FIELDS[key].some(canEditField));
+  const [openSection, setOpenSection] = useState<VoterFormSection | null>(() =>
+    sections.includes(route?.params?.section) ? route.params.section : sections[0] ?? null
+  );
+  const sectionTops = useRef<Partial<Record<VoterFormSection, number>>>({});
+  const sectionToReveal = useRef<VoterFormSection | null>(null);
+
+  const scrollToSection = (key: VoterFormSection) =>
+    scrollViewRef.current?.scrollTo?.({ y: sectionTops.current[key] ?? 0, animated: true });
+
+  // Opening a section closes the one above it, so its place is only known after the new layout
+  const showSection = (key: VoterFormSection) => {
+    if (openSection === key) {
+      scrollToSection(key);
+      return;
     }
-    if ((initialVal === undefined || initialVal === null || String(initialVal).trim() === '') && fieldKey === 'mobile') {
-      initialVal = existingVoter?.mobileNo ?? voterMeta?.mobileNo;
-    }
-    if (initialVal === undefined || initialVal === null) return false;
-    return String(initialVal).trim() !== '';
+    sectionToReveal.current = key;
+    setOpenSection(key);
+  };
+
+  const handleSectionLayout = (key: VoterFormSection, top: number) => {
+    sectionTops.current[key] = top;
+    if (sectionToReveal.current !== key) return;
+    sectionToReveal.current = null;
+    scrollToSection(key);
   };
 
   // 1. Initial Master Data Hydration on Screen Mount
@@ -209,32 +255,36 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
               }
             }
 
-            setFormData((prev: any) => ({
-              ...prev,
+            const saved = savedFormRef.current;
+            const loaded = {
+              ...saved,
               ...freshVoter,
-              boothId: loadedBoothId || prev.boothId,
-              stateId: resolvedStateId || prev.stateId,
-              districtId: resolvedDistrictId || prev.districtId,
-              pcId: resolvedPcId || prev.pcId,
-              acId: resolvedAcId || prev.acId,
+              status: String(freshVoter.status || saved.status).toUpperCase(),
+              boothId: loadedBoothId || saved.boothId,
+              stateId: resolvedStateId || saved.stateId,
+              districtId: resolvedDistrictId || saved.districtId,
+              pcId: resolvedPcId || saved.pcId,
+              acId: resolvedAcId || saved.acId,
               partyId: freshVoter.partyId ? String(freshVoter.partyId) : '',
               religionId: freshVoter.religionId ? String(freshVoter.religionId) : '',
               casteId: freshVoter.casteId ? String(freshVoter.casteId) : '',
               familyInfluencerId: freshVoter.familyInfluencerId ? String(freshVoter.familyInfluencerId) : '',
               socialInfluencerId: freshVoter.socialInfluencerId ? String(freshVoter.socialInfluencerId) : '',
               socialInfluencerScope: freshVoter.socialInfluencerScope || null,
-              tags: Array.isArray(freshVoter.tags) ? freshVoter.tags : prev.tags,
-              migratedTo: freshVoter.migratedTo || prev.migratedTo,
-              guardianName: freshVoter.guardianName || freshVoter.relativeName || prev.guardianName,
-              relativeName: freshVoter.relativeName || freshVoter.guardianName || prev.relativeName,
-              relation: freshVoter.relation || prev.relation,
-              dob: typeof freshVoter.dob === 'string' ? freshVoter.dob.split('T')[0] : prev.dob,
+              tags: Array.isArray(freshVoter.tags) ? freshVoter.tags : saved.tags,
+              migratedTo: freshVoter.migratedTo || saved.migratedTo,
+              guardianName: freshVoter.guardianName || freshVoter.relativeName || saved.guardianName,
+              relativeName: freshVoter.relativeName || freshVoter.guardianName || saved.relativeName,
+              relation: freshVoter.relation || saved.relation,
+              dob: typeof freshVoter.dob === 'string' ? freshVoter.dob.split('T')[0] : saved.dob,
               age: freshVoter.age
                 ? String(freshVoter.age)
                 : (typeof freshVoter.dob === 'string'
-                  ? calculateAge(freshVoter.dob.split('T')[0])?.toString() || prev.age
-                  : prev.age),
-            }));
+                  ? calculateAge(freshVoter.dob.split('T')[0])?.toString() || saved.age
+                  : saved.age),
+            };
+            savedFormRef.current = loaded;
+            setFormData((prev: any) => mergeLoadedForm(prev, saved, loaded));
             if (freshVoter.fullAddress && freshVoter.fullAddress === freshVoter.voterAddress) {
               setSameAddress(true);
             }
@@ -299,6 +349,36 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
       dispatch(fetchMasterBoothsAction(formData.acId));
     }
   }, [dispatch, formData.acId]);
+
+  const boothIdRef = useRef(formData.boothId);
+  boothIdRef.current = formData.boothId;
+  const influencerSearchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(influencerSearchTimer.current), []);
+
+  // The first load returns at most 50 influencers, so typing also searches the server
+  const handleSearchInfluencers = (type: InfluencerType, text: string) => {
+    clearTimeout(influencerSearchTimer.current);
+    const search = text.trim();
+    const boothId = formData.boothId;
+    const isSearch = search.length >= 2;
+    setSearchingInfluencers(isSearch);
+    if (!isSearch) return;
+    const timer = setTimeout(async () => {
+      const found: any[] = await dispatch(
+        fetchMasterInfluencerOptionsAction({ boothId, excludeId: existingVoter?.id, type, search })
+      );
+      // A newer search is still running
+      if (influencerSearchTimer.current === timer) setSearchingInfluencers(false);
+      if (boothIdRef.current !== boothId) return;
+      const setList = type === 'family' ? setFamilyInfluencers : setSocialInfluencers;
+      setList((prev) => {
+        const known = new Set(prev.map((item) => String(item.id)));
+        const added = found.filter((item) => !known.has(String(item.id)));
+        return added.length > 0 ? [...prev, ...added] : prev;
+      });
+    }, 300);
+    influencerSearchTimer.current = timer;
+  };
 
   // 4. Fetch Influencer Options when boothId changes
   useEffect(() => {
@@ -421,15 +501,15 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
       .filter((b) => !formData.acId || !b.acId || String(b.acId) === String(formData.acId))
       .map((b) => ({
         id: String(b.id),
-        label: `Booth #${b.boothNumber ?? b.id} - ${b.name}`,
+        label: `${t('booth')} ${b.boothNumber ?? b.id} - ${b.name}`,
       }));
 
     if (formData.boothId && !list.some((o) => String(o.id) === String(formData.boothId))) {
       const bName = existingVoter?.boothName || voterMeta?.boothName;
       const bNum = existingVoter?.boothNumber ?? voterMeta?.boothNumber;
       const fallbackLabel = bName
-        ? (bNum !== undefined && bNum !== null ? `Booth #${bNum} - ${bName}` : bName)
-        : (bNum !== undefined && bNum !== null ? `Booth #${bNum}` : `Booth #${formData.boothId}`);
+        ? (bNum !== undefined && bNum !== null ? `${t('booth')} ${bNum} - ${bName}` : bName)
+        : (bNum !== undefined && bNum !== null ? `${t('booth')} ${bNum}` : `${t('booth')} ${formData.boothId}`);
       list.unshift({
         id: String(formData.boothId),
         label: fallbackLabel,
@@ -437,16 +517,17 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
     }
 
     return list;
-  }, [booths, formData.acId, formData.boothId, existingVoter, voterMeta]);
+  }, [booths, formData.acId, formData.boothId, existingVoter, voterMeta, t]);
 
   const partyOptions: DropdownOption[] = useMemo(() => {
     const list: DropdownOption[] = [
-      { id: '', label: t('undecidedIndependent') || 'Undecided' },
+      { id: '', label: t('partyNotDecided') },
     ];
     (parties || []).forEach((p) => {
       list.push({
         id: String(p.id),
-        label: `${p.abbreviation ? `${p.abbreviation} - ` : ''}${p.name}`,
+        label: p.abbreviation && p.abbreviation !== p.name ? `${p.abbreviation} - ${p.name}` : p.name,
+        image: p.symbolLogo,
       });
     });
     if (formData.partyId && !list.some((o) => String(o.id) === String(formData.partyId))) {
@@ -539,7 +620,7 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
       return {
         id: String(c.id),
         name: c.name,
-        sublabel: parentCaste ? `Caste: ${parentCaste.name}` : undefined,
+        sublabel: parentCaste ? `${t('caste')}: ${parentCaste.name}` : undefined,
         category: parentCaste?.name,
         raw: {
           ...c,
@@ -548,7 +629,7 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
         },
       };
     });
-  }, [castes]);
+  }, [castes, t]);
 
   const handleSearchVillages = React.useCallback(async (query: string) => {
     return (dispatch as any)(searchMasterVillagesAction(query, 20));
@@ -618,446 +699,258 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
     }));
   }, [talukas, districts]);
 
-  const familyInfluencerOptions: DropdownOption[] = useMemo(() => {
-    const list = (familyInfluencers || []).map((inf: any) => {
-      const name =
-        [inf.engFirstName, inf.engMiddleName, inf.engSurname].filter(Boolean).join(' ') ||
-        inf.engName ||
-        inf.name ||
-        inf.epicNo;
-      return {
-        id: String(inf.id),
-        label: `${name} (${inf.epicNo})${inf.houseNo ? ` - H.No: ${inf.houseNo}` : ''}`,
-      };
-    });
-    if (
-      formData.familyInfluencerId &&
-      !list.some((item) => String(item.id) === String(formData.familyInfluencerId))
-    ) {
-      const fallbackName =
-        voterMeta?.familyInfluencerName || `Family Head #${formData.familyInfluencerId}`;
-      list.unshift({
-        id: String(formData.familyInfluencerId),
-        label: fallbackName,
-      });
-    }
-    return list;
-  }, [familyInfluencers, formData.familyInfluencerId, voterMeta?.familyInfluencerName]);
-
-  const socialInfluencerOptions: DropdownOption[] = useMemo(() => {
-    const list = (socialInfluencers || []).map((inf: any) => {
-      const name =
-        [inf.engFirstName, inf.engMiddleName, inf.engSurname].filter(Boolean).join(' ') ||
-        inf.engName ||
-        inf.name ||
-        inf.epicNo;
-      return {
-        id: String(inf.id),
-        label: `${name} (${inf.epicNo})${inf.houseNo ? ` - H.No: ${inf.houseNo}` : ''}`,
-      };
-    });
-    if (
-      formData.socialInfluencerId &&
-      !list.some((item) => String(item.id) === String(formData.socialInfluencerId))
-    ) {
-      const fallbackName =
-        voterMeta?.socialInfluencerName || `Social Leader #${formData.socialInfluencerId}`;
-      list.unshift({
-        id: String(formData.socialInfluencerId),
-        label: fallbackName,
-      });
-    }
-    return list;
-  }, [socialInfluencers, formData.socialInfluencerId, voterMeta?.socialInfluencerName]);
-
-  // Section Error Indicators for Quick Section Navigation
-  const sectionErrors = useMemo(
-    () => ({
-      identification: Boolean(errors.epicNo || errors.engFirstName),
-      electoral: Boolean(errors.boothId),
-      political: false,
-      demographics: Boolean(errors.mobileNo || errors.email),
-    }),
-    [errors]
-  );
-
-  const tabs: { key: FormSectionTab; label: string; icon: string; hasError?: boolean }[] = useMemo(
-    () => [
-      { key: 'all', label: t('allSections') || 'All Sections', icon: 'format-list-bulleted' },
-      {
-        key: 'identification',
-        label: t('identificationTitle') || 'Identity & Status',
-        icon: 'card-account-details-outline',
-        hasError: sectionErrors.identification,
-      },
-      {
-        key: 'electoral',
-        label: t('electoral') || 'Electoral Geography',
-        icon: 'map-marker-radius-outline',
-        hasError: sectionErrors.electoral,
-      },
-      {
-        key: 'political',
-        label: t('political') || 'Party & Influencer',
-        icon: 'account-group-outline',
-        hasError: sectionErrors.political,
-      },
-      {
-        key: 'demographics',
-        label: t('demographicsTitle') || 'Contact & Demographics',
-        icon: 'account-details-outline',
-        hasError: sectionErrors.demographics,
-      },
-    ],
-    [t, sectionErrors]
-  );
-
-  const sectionSequence: FormSectionTab[] = ['identification', 'electoral', 'political', 'demographics'];
-  const currentSectionIndex = sectionSequence.indexOf(activeTab);
-
-  const handleNextSection = () => {
-    if (currentSectionIndex >= 0 && currentSectionIndex < sectionSequence.length - 1) {
-      const nextTab = sectionSequence[currentSectionIndex + 1];
-      setActiveTab(nextTab);
-      scrollViewRef.current?.scrollTo?.({ y: 0, animated: true });
-    }
-  };
-
-  const handlePrevSection = () => {
-    if (currentSectionIndex > 0) {
-      const prevTab = sectionSequence[currentSectionIndex - 1];
-      setActiveTab(prevTab);
-      scrollViewRef.current?.scrollTo?.({ y: 0, animated: true });
-    }
-  };
-
-  // Validation Logic strictly identical to Web
+  // Only editable fields are checked, because the user cannot correct the others here
   const validateForm = (): boolean => {
     const newErrors: Record<string, string> = {};
 
-    if (!formData.epicNo || !formData.epicNo.trim()) {
-      newErrors.epicNo = t('epicRequired') || 'EPIC Voter ID is required';
+    if (canEditField('epicNo') && !formData.epicNo?.trim()) newErrors.epicNo = t('epicRequired');
+    if (canEditField('engFirstName') && !formData.engFirstName?.trim()) {
+      newErrors.engFirstName = t('firstNameRequired');
     }
-    if (!formData.engFirstName || !formData.engFirstName.trim()) {
-      newErrors.engFirstName = t('firstNameRequired') || 'First Name (English) is required';
+    if (canEditField('boothId') && !formData.boothId) newErrors.boothId = t('boothRequired');
+    if (
+      canEditField('mobileNo') &&
+      formData.mobileNo &&
+      !/^[0-9]{10}$/.test(formData.mobileNo.replace(/[\s-]/g, ''))
+    ) {
+      newErrors.mobileNo = t('invalidMobile');
     }
-    if (!formData.boothId) {
-      newErrors.boothId = t('boothRequired') || 'Polling Booth is required';
-    }
-    if (formData.mobileNo && !/^[0-9]{10}$/.test(formData.mobileNo.replace(/[\s-]/g, ''))) {
-      newErrors.mobileNo = t('invalidMobile') || 'Please enter a valid 10-digit mobile number';
-    }
-    if (formData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
-      newErrors.email = t('invalidEmail') || 'Please enter a valid email address';
+    if (canEditField('email') && formData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
+      newErrors.email = t('invalidEmail');
     }
 
     setErrors(newErrors);
+    if (Object.keys(newErrors).length === 0) return true;
 
-    if (Object.keys(newErrors).length > 0) {
-      // Auto-switch to the section containing the first error
-      if (newErrors.epicNo || newErrors.engFirstName) {
-        if (activeTab !== 'all') setActiveTab('identification');
-      } else if (newErrors.boothId) {
-        if (activeTab !== 'all') setActiveTab('electoral');
-      } else if (newErrors.mobileNo || newErrors.email) {
-        if (activeTab !== 'all') setActiveTab('demographics');
-      }
-      scrollViewRef.current?.scrollTo?.({ y: 0, animated: true });
-      return false;
-    }
-    return true;
+    // Open the section with the first error, so the marked field is on screen
+    const firstError = sections.find((key) => SECTION_FIELDS[key].some((field) => newErrors[field]));
+    if (firstError) showSection(firstError);
+    return false;
   };
 
   // Submit Handler
   const handleSave = async () => {
     if (!isEditing && !canCreateVoter && access?.role === 'volunteer') {
-      toast.error(t('volunteerRegisterNotAllowed') || 'Your volunteer role is not allowed to register new voters.');
+      toast.error(t('volunteerRegisterNotAllowed'));
       return;
     }
 
     if (!validateForm()) {
-      toast.error(t('fixValidationErrors') || 'Please fix validation errors before saving');
+      toast.error(t('fixValidationErrors'));
       return;
     }
 
     setSubmitting(true);
-
-    const payload = {
-      ...(isEditing ? { id: existingVoter.id } : {}),
-      epicNo: formData.epicNo.toUpperCase().trim(),
-      engFirstName: formData.engFirstName.trim(),
-      engMiddleName: formData.engMiddleName?.trim() || null,
-      engSurname: formData.engSurname?.trim() || null,
-      firstName: formData.firstName?.trim() || null,
-      middleName: formData.middleName?.trim() || null,
-      surname: formData.surname?.trim() || null,
-      guardianName: formData.guardianName?.trim() || formData.relativeName?.trim() || null,
-      relativeName: formData.relativeName?.trim() || formData.guardianName?.trim() || null,
-      relation: formData.relation || null,
-      gender: formData.gender,
-      dob: formData.dob || null,
-      age: formData.age ? Number(formData.age) : null,
-      bloodGroup: formData.bloodGroup?.trim() || null,
-      status: formData.status,
-      isDead: Boolean(formData.isDead),
-      voterType: formData.voterType,
-      avatar: formData.avatar || null,
-
-      // Geography
-      stateId: formData.stateId || null,
-      districtId: formData.districtId || null,
-      pcId: formData.pcId || null,
-      acId: formData.acId || null,
-      boothId: formData.boothId || null,
-      serialNo: formData.serialNo ? Number(formData.serialNo) : null,
-      sectionNo: formData.sectionNo ? Number(formData.sectionNo) : null,
-      houseNo: formData.houseNo?.trim() || null,
-      village: formData.village?.trim() || null,
-      taluka: formData.taluka?.trim() || null,
-      fullAddress: formData.fullAddress?.trim() || null,
-      voterAddress: formData.voterAddress?.trim() || null,
-
-      // Party & Influencers
-      partyId: formData.partyId || null,
-      isFamilyInfluencer: Boolean(formData.isFamilyInfluencer),
-      socialInfluencerScope: formData.socialInfluencerScope || null,
-      familyInfluencerId: formData.isFamilyInfluencer ? null : (formData.familyInfluencerId || null),
-      socialInfluencerId: formData.socialInfluencerId || null,
-      tags: Array.isArray(formData.tags) ? formData.tags : [],
-      migratedTo:
-        String(formData.status || '').toUpperCase() === 'SHIFTED'
-          ? formData.migratedTo?.trim() || null
-          : null,
-
-      // Contact & Demographics
-      mobileNo: formData.mobileNo?.trim() || null,
-      email: formData.email?.trim() || null,
-      aadhaarNo: formData.aadhaarNo?.trim() || null,
-      panNo: formData.panNo?.trim() || null,
-      religionId: formData.religionId || null,
-      religionName: formData.religionName?.trim() || null,
-      casteId: formData.casteId || null,
-      casteName: formData.casteName?.trim() || null,
-      subcasteName: formData.subcasteName?.trim() || null,
-      professionType: formData.professionType?.trim() || null,
-      profession: formData.profession?.trim() || null,
-    };
-
     try {
-      if (isEditing) {
-        await dispatch(
-          updateVoterAction(payload, () => {
-            navigation.goBack();
+      const { socialInfluencerId, ...voterFields } = isEditing
+        ? buildVoterChanges(formData, savedFormRef.current, fieldAccess)
+        : buildVoterPayload(formData);
+
+      // The voter save only accepts leaders who are voters. A leader from outside the
+      // voter list is linked through the influencer endpoint.
+      const usesExternalLeader =
+        socialInfluencerId !== undefined &&
+        (voterMeta?.socialInfluencerEpic === EXTERNAL_EPIC ||
+          socialInfluencers.some((item) => item.isExternal && String(item.id) === String(socialInfluencerId)));
+      const linkLeader = (voterId: string) =>
+        dispatch(
+          bulkAssignInfluencerAction({
+            influencerId: socialInfluencerId,
+            influencerType: 'social',
+            voterIds: [voterId],
           })
-        );
-      } else {
-        await dispatch(
-          addVoterAction(payload, () => {
-            navigation.goBack();
-          })
-        );
+        ).catch((error: any) => {
+          toast.error(error?.response?.data?.message || t('influencerLinkFailed'));
+          throw error;
+        });
+
+      if (!usesExternalLeader && socialInfluencerId !== undefined) {
+        voterFields.socialInfluencerId = socialInfluencerId;
       }
-    } catch (e) {
-      console.error('Error saving voter:', e);
+
+      if (isEditing) {
+        if (usesExternalLeader) await linkLeader(existingVoter.id);
+        if (Object.keys(voterFields).length > 0) {
+          await dispatch(updateVoterAction({ id: existingVoter.id, ...voterFields }, t));
+        } else if (usesExternalLeader) {
+          await dispatch(fetchVoterByIdAction(existingVoter.id));
+          toast.success(t('voterSaved'));
+        }
+      } else {
+        const created = await dispatch(addVoterAction(voterFields, t));
+        // The voter exists by now, so a failed link must not leave the form open to add it twice
+        if (usesExternalLeader && created?.id) await linkLeader(created.id).catch(() => {});
+      }
+      navigation.goBack();
+    } catch (error) {
+      console.error('Error saving voter:', error);
     } finally {
       setSubmitting(false);
     }
   };
 
-  return (
-    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      <AppHeader
-        showBack={true}
-        variant="primary"
-        statusBar="hidden"
-        onBack={() => navigation.goBack()}
-        title={isEditing ? t('editVoterDetails') || 'Edit Voter Details' : t('registerNewVoter') || 'Register New Voter'}
-        rightElement={
-          <TouchableOpacity
-            style={styles.headerSaveButton}
-            onPress={handleSave}
-            disabled={submitting}
-            activeOpacity={0.8}
-          >
-            {submitting ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
-            ) : (
-              <>
-                <MaterialDesignIcons name="check" size={16} color="#FFFFFF" />
-                <Text style={styles.headerSaveText}>{t('save') || 'Save'}</Text>
-              </>
-            )}
-          </TouchableOpacity>
-        }
-      />
+  const updateForm = (values: Record<string, any>) => setFormData((prev: any) => ({ ...prev, ...values }));
 
-      {/* Quick Section Navigator Bar */}
-      <VoterSectionTabBar
-        tabs={tabs}
-        activeTab={activeTab}
-        onTabPress={(tabKey) => {
-          setActiveTab(tabKey);
-          scrollViewRef.current?.scrollTo?.({ y: 0, animated: false });
-        }}
+  const renderInfluencerChoice = (type: InfluencerType) => (
+    <VoterInfluencerChoice
+      t={t}
+      type={type}
+      theme={theme}
+      formData={formData}
+      setFormData={setFormData}
+      loading={loadingInfluencers}
+      searching={searchingInfluencers}
+      onInfluencerCreated={(person) => setSocialInfluencers((prev) => [{ ...person, isExternal: true }, ...prev])}
+      onSearch={handleSearchInfluencers}
+      voter={isEditing ? voterMeta : undefined}
+      people={type === 'family' ? familyInfluencers : socialInfluencers}
+      onAddMembers={(memberType) => {
+        setAssignModalType(memberType);
+        setAssignModalOpen(true);
+      }}
+    />
+  );
+
+  const renderSection = (section: VoterFormSection) => {
+    // The same field group can be split over two sections, each shows only its own fields
+    const showsField = (key: string) => SECTION_FIELDS[section].includes(key) && canEditField(key);
+    const fieldProps = { t, theme, errors, formData, setFormData, canEditField: showsField };
+
+    const addressFields = (
+      <VoterAddressFormSection
+        {...fieldProps}
+        rawVillages={villages}
+        rawTalukas={talukas}
+        sameAddress={sameAddress}
+        setSameAddress={setSameAddress}
+        talukaSuggestions={talukaSuggestions}
+        villageSuggestions={villageSuggestions}
+        onSearchVillages={handleSearchVillages}
+        onSearchTalukas={handleSearchTalukas}
+        onSelectVillage={handleSelectVillage}
+        onSelectTaluka={handleSelectTaluka}
+      />
+    );
+    const demographicFields = (
+      <VoterDemographicsFormSection
+        {...fieldProps}
+        rawCastes={castes}
+        rawReligions={religions}
+        casteOptions={casteOptions}
+        religionOptions={religionOptions}
+        subcasteSuggestions={subcasteSuggestions}
+        professionCategories={professionCategories}
+        professions={professions}
+        onSearchProfessions={handleSearchProfessions}
+      />
+    );
+
+    switch (section) {
+      case 'party':
+        return (
+          <AppDropdown
+            value={formData.partyId}
+            options={partyOptions}
+            placeholder={t('partyNotDecided')}
+            onSelect={(value) => updateForm({ partyId: value })}
+          />
+        );
+      case 'influencer':
+        return renderInfluencerChoice('social');
+      case 'contact':
+        return <VoterContactFormSection {...fieldProps} />;
+      case 'family':
+        return (
+          <>
+            <VoterFamilyFormSection {...fieldProps} />
+            {showsField('familyInfluencerId') && renderInfluencerChoice('family')}
+            {addressFields}
+          </>
+        );
+      case 'personal':
+        return (
+          <>
+            <VoterIdentificationFormSection {...fieldProps} calculateAge={calculateAge} />
+            {demographicFields}
+          </>
+        );
+      case 'status':
+      case 'voting':
+        return (
+          <VoterGeographyFormSection
+            {...fieldProps}
+            rawAcs={acs}
+            rawPcs={pcs}
+            rawDistricts={districts}
+            rawBooths={booths}
+            pcOptions={pcOptions}
+            acOptions={acOptions}
+            stateOptions={stateOptions}
+            boothOptions={boothOptions}
+            districtOptions={districtOptions}
+          />
+        );
+      case 'more':
+        return (
+          <>
+            <VoterContactFormSection {...fieldProps} />
+            {addressFields}
+            {demographicFields}
+            <VoterTagsField t={t} theme={theme} tags={formData.tags} onChange={(tags) => updateForm({ tags })} />
+          </>
+        );
+    }
+  };
+
+  return (
+    <View style={[styles.container, { backgroundColor: theme.colors.surface }]}>
+      <VoterDetailTopBar
+        t={t}
+        theme={theme}
+        onBack={() => navigation.goBack()}
+        title={isEditing ? t('editVoterDetails') : t('registerNewVoter')}
       />
 
       <ScrollView
         isKeyboardAware
         ref={scrollViewRef}
+        useThemeBackground={false}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        {/* Section 1: Identification & Profile Status */}
-        {(activeTab === 'all' || activeTab === 'identification') && (
-          <VoterIdentificationFormSection
-            t={t}
-            theme={theme}
-            errors={errors}
-            formData={formData}
-            setFormData={setFormData}
-            isFieldLocked={isFieldLocked}
-            canEditVoterStatus={canEditVoterStatus}
-            canEditInclination={canEditInclination}
-            canEditDemographics={canEditDemographics}
-          />
-        )}
+        <VoterEditHeader
+          t={t}
+          theme={theme}
+          photo={formData.avatar}
+          voter={isEditing ? voterMeta : undefined}
+          onChangePhoto={canEditField('avatar') ? (avatar) => updateForm({ avatar }) : undefined}
+        />
 
-        {/* Section 2: Electoral Geography & Addresses */}
-        {(activeTab === 'all' || activeTab === 'electoral') && (
-          <VoterGeographyFormSection
-            t={t}
-            rawAcs={acs}
-            rawPcs={pcs}
-            rawDistricts={districts}
-            rawBooths={booths}
-            rawVillages={villages}
-            rawTalukas={talukas}
+        {sections.map((key) => (
+          <VoterFormAccordion
+            key={key}
             theme={theme}
-            errors={errors}
-            formData={formData}
-            pcOptions={pcOptions}
-            acOptions={acOptions}
-            setFormData={setFormData}
-            sameAddress={sameAddress}
-            stateOptions={stateOptions}
-            boothOptions={boothOptions}
-            isFieldLocked={isFieldLocked}
-            setSameAddress={setSameAddress}
-            canEditContact={canEditContact}
-            districtOptions={districtOptions}
-            talukaSuggestions={talukaSuggestions}
-            villageSuggestions={villageSuggestions}
-            onSearchVillages={handleSearchVillages}
-            onSearchTalukas={handleSearchTalukas}
-            onSelectVillage={handleSelectVillage}
-            onSelectTaluka={handleSelectTaluka}
-          />
-        )}
-
-        {/* Section 3: Party Affiliation & Influencer Networks */}
-        {(activeTab === 'all' || activeTab === 'political') && (
-          <VoterInfluencerFormSection
-            t={t}
-            theme={theme}
-            formData={formData}
-            voterMeta={voterMeta}
-            isEditMode={isEditing}
-            setFormData={setFormData}
-            partyOptions={partyOptions}
-            canManageFamily={canManageFamily}
-            canEditInclination={canEditInclination}
-            loadingInfluencers={loadingInfluencers}
-            familyInfluencerOptions={familyInfluencerOptions}
-            socialInfluencerOptions={socialInfluencerOptions}
-            onOpenAssignModal={(type) => {
-              setAssignModalType(type);
-              setAssignModalOpen(true);
-            }}
-          />
-        )}
-
-        {/* Section 4: Contact & Demographics */}
-        {(activeTab === 'all' || activeTab === 'demographics') && (
-          <VoterDemographicsFormSection
-            t={t}
-            theme={theme}
-            errors={errors}
-            rawCastes={castes}
-            formData={formData}
-            rawReligions={religions}
-            setFormData={setFormData}
-            casteOptions={casteOptions}
-            isFieldLocked={isFieldLocked}
-            canEditContact={canEditContact}
-            religionOptions={religionOptions}
-            canEditDemographics={canEditDemographics}
-            subcasteSuggestions={subcasteSuggestions}
-            professionCategories={professionCategories}
-            professions={professions}
-            onSearchProfessions={handleSearchProfessions}
-          />
-        )}
-
-        {/* Bottom Actions */}
-        {activeTab === 'all' ? (
-          <View style={styles.bottomActions}>
-            <Button
-              title={t('cancel') || 'Cancel'}
-              variant="outline"
-              onPress={() => navigation.goBack()}
-              style={styles.cancelBtn}
-              disabled={submitting}
-            />
-            <Button
-              title={
-                submitting
-                  ? t('saving') || 'Saving...'
-                  : isEditing
-                    ? t('updateProfile') || 'Update Profile'
-                    : t('saveVoter') || 'Save Voter'
-              }
-              variant="primary"
-              onPress={handleSave}
-              loading={submitting}
-              style={styles.submitBtn}
-            />
-          </View>
-        ) : (
-          <View style={styles.bottomActions}>
-            <Button
-              title={
-                currentSectionIndex === 0
-                  ? t('allSections') || 'All Sections'
-                  : t('previousSection') || 'Previous Section'
-              }
-              variant="outline"
-              onPress={currentSectionIndex === 0 ? () => setActiveTab('all') : handlePrevSection}
-              style={styles.cancelBtn}
-              disabled={submitting}
-            />
-            <Button
-              title={
-                currentSectionIndex < sectionSequence.length - 1
-                  ? t('nextSection') || 'Next Section'
-                  : submitting
-                    ? t('saving') || 'Saving...'
-                    : isEditing
-                      ? t('updateProfile') || 'Update Profile'
-                      : t('saveVoter') || 'Save Voter'
-              }
-              variant="primary"
-              onPress={
-                currentSectionIndex < sectionSequence.length - 1
-                  ? handleNextSection
-                  : handleSave
-              }
-              loading={submitting && currentSectionIndex === sectionSequence.length - 1}
-              style={styles.submitBtn}
-            />
-          </View>
-        )}
+            icon={SECTIONS[key].icon}
+            title={t(SECTIONS[key].label)}
+            isOpen={openSection === key}
+            hasError={SECTION_FIELDS[key].some((field) => errors[field])}
+            onToggle={() => (openSection === key ? setOpenSection(null) : showSection(key))}
+            onLayout={({ nativeEvent }) => handleSectionLayout(key, nativeEvent.layout.y)}
+          >
+            {renderSection(key)}
+          </VoterFormAccordion>
+        ))}
       </ScrollView>
+
+      <View style={[styles.saveBar, { borderTopColor: theme.colors.border, paddingBottom: bottom + 12 }]}>
+        <Button
+          variant="primary"
+          onPress={handleSave}
+          loading={submitting}
+          title={isEditing ? t('save') : t('saveVoter')}
+        />
+      </View>
 
       {/* Dedicated Influencer Member Assignment Modal */}
       {isEditing && voterMeta && assignModalOpen && (
@@ -1071,8 +964,7 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
               [voterMeta.engFirstName, voterMeta.engMiddleName, voterMeta.engSurname].filter(Boolean).join(' ') ||
               voterMeta.engName ||
               voterMeta.name ||
-              voterMeta.epicNo ||
-              'Influencer',
+              voterMeta.epicNo,
             epicNo: voterMeta.epicNo,
             boothId: voterMeta.boothId || formData.boothId,
             boothName: voterMeta.boothName,
@@ -1088,6 +980,13 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
               dispatch(fetchVoterByIdAction(existingVoter.id)).then((data: any) => {
                 if (data) {
                   setVoterMeta(data);
+                  // Linking members also marks this voter as head or influencer on the server
+                  savedFormRef.current = {
+                    ...savedFormRef.current,
+                    isFamilyInfluencer: data.isFamilyInfluencer,
+                    familyInfluencerId: data.familyInfluencerId || '',
+                    socialInfluencerScope: data.socialInfluencerScope,
+                  };
                 }
               });
             }
@@ -1102,35 +1001,13 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  headerSaveButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(255, 255, 255, 0.22)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
-  headerSaveText: {
-    color: '#FFFFFF',
-    fontSize: rfValue(12),
-    fontFamily: FontFamily.bodyBold,
-  },
   scrollContent: {
-    padding: 16,
-    paddingBottom: 48,
+    paddingBottom: 24,
   },
-  bottomActions: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 8,
-    marginBottom: 24,
-  },
-  cancelBtn: {
-    flex: 1,
-  },
-  submitBtn: {
-    flex: 2,
+  saveBar: {
+    paddingTop: 12,
+    borderTopWidth: 1,
+    paddingHorizontal: 16,
   },
 });
 

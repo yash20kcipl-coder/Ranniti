@@ -89,7 +89,10 @@ export class MobileDashboardService {
     } else if (assignedBoothsCount === 0 && assignedPcId) {
       try {
         const pcBoothRes = await executeTenantQuery(
-          `SELECT COUNT(*)::int AS count FROM booths WHERE pc_id = $1`,
+          `SELECT COUNT(*)::int AS count
+           FROM booths b
+           JOIN assembly_constituencies a ON b.ac_id = a.id
+           WHERE a.pc_id = $1`,
           [assignedPcId]
         );
         assignedBoothsCount = pcBoothRes.rows[0]?.count || 0;

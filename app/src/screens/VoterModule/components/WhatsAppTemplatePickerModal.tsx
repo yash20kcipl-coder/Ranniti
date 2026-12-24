@@ -23,7 +23,7 @@ import { Voter } from '../../../store/reducers/voters';
 import { FontFamily } from '../../../utils/typography';
 import { Skeleton } from '../../../components/Skeleton';
 import { useAppTheme } from '../../../hooks/useAppTheme';
-import React, { useEffect, useState, useMemo, useCallback } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
 import { logVolunteerInteractionAction } from '../../../store/actions/voters';
 import { openWhatsAppChat, openSmsComposer } from '../../../utils/linkingUtils';
@@ -37,8 +37,6 @@ export interface WhatsAppTemplatePickerModalProps {
 }
 
 export type MessageChannel = 'whatsapp' | 'sms';
-export type TemplateLanguage = 'hi' | 'en';
-export type TemplateLanguageFilter = 'ALL' | TemplateLanguage;
 export type TemplateCategory = 'UTILITY' | 'MARKETING' | 'AUTHENTICATION' | string;
 
 export interface ElectionContext {
@@ -220,15 +218,7 @@ export const WhatsAppTemplatePickerModal: React.FC<WhatsAppTemplatePickerModalPr
 
   const [loading, setLoading] = useState<boolean>(false);
   const [data, setData] = useState<MobileWhatsAppTemplatesData | null>(null);
-  const [selectedLang, setSelectedLang] = useState<TemplateLanguageFilter>('ALL');
-  const [activeChannel, setActiveChannel] = useState<MessageChannel>(initialChannel);
-
-  // Sync activeChannel when modal opens with initialChannel
-  useEffect(() => {
-    if (visible && initialChannel) {
-      setActiveChannel(initialChannel);
-    }
-  }, [visible, initialChannel]);
+  const activeChannel: MessageChannel = initialChannel;
 
   // Load templates whenever modal opens
   useEffect(() => {
@@ -247,12 +237,6 @@ export const WhatsAppTemplatePickerModal: React.FC<WhatsAppTemplatePickerModalPr
   }, [visible, dispatch]);
 
   const templates: MobileWhatsAppTemplate[] = data?.templates || [];
-
-  // Filter templates by language
-  const filteredTemplates = useMemo<MobileWhatsAppTemplate[]>(() => {
-    if (selectedLang === 'ALL') return templates;
-    return templates.filter((tmpl) => tmpl.language === selectedLang);
-  }, [templates, selectedLang]);
 
   const handleSendTemplate = useCallback(
     (template: MobileWhatsAppTemplate, channel: MessageChannel = 'whatsapp') => {
@@ -307,13 +291,6 @@ export const WhatsAppTemplatePickerModal: React.FC<WhatsAppTemplatePickerModalPr
     },
     [voter, data, dispatch, t, onClose, onSuccess]
   );
-
-  const voterDisplayName = voter
-    ? (voter.englishName || voter.name) +
-      (voter.hindiName && voter.hindiName !== (voter.englishName || voter.name)
-        ? ` (${voter.hindiName})`
-        : '')
-    : '';
 
   const renderTemplateItem: ListRenderItem<MobileWhatsAppTemplate> = ({ item }) => {
     if (!voter) return null;
@@ -582,199 +559,13 @@ export const WhatsAppTemplatePickerModal: React.FC<WhatsAppTemplatePickerModalPr
         { backgroundColor: theme.colors.background },
       ]}
     >
-      {/* Header */}
-      <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <View
-            style={[
-              styles.channelIconContainer,
-              {
-                backgroundColor: activeChannel === 'whatsapp' ? '#16A34A18' : '#7E22CE18',
-              },
-            ]}
-          >
-            <MaterialDesignIcons
-              name={activeChannel === 'whatsapp' ? 'whatsapp' : 'message-text-outline'}
-              size={22}
-              color={activeChannel === 'whatsapp' ? '#16A34A' : '#7E22CE'}
-            />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.headerTitle, { color: theme.colors.text }]}>
-              {activeChannel === 'whatsapp' ? t('selectWhatsAppTemplate') : t('selectSmsTemplate')}
-            </Text>
-            {voter ? (
-              <Text
-                style={[styles.headerSubtitle, { color: theme.colors.textSecondary }]}
-                numberOfLines={1}
-              >
-                {voterDisplayName}
-              </Text>
-            ) : null}
-          </View>
-        </View>
-
-        <TouchableOpacity
-          onPress={onClose}
-          style={[styles.closeBtn, { backgroundColor: theme.colors.border + '50' }]}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <MaterialDesignIcons name="close" size={18} color={theme.colors.textSecondary} />
-        </TouchableOpacity>
-      </View>
-
-      {/* Voter Context Details Bar */}
-      {voter && (
-        <View
-          style={[
-            styles.voterDetailsPills,
-            { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
-          ]}
-        >
-          <View style={styles.pillItem}>
-            <Text style={[styles.pillLabel, { color: theme.colors.textSecondary }]}>{t('familyEpic')}</Text>
-            <Text style={[styles.pillValue, { color: theme.colors.text }]}>
-              {voter.epicNo || '-'}
-            </Text>
-          </View>
-          <View style={styles.pillItem}>
-            <Text style={[styles.pillLabel, { color: theme.colors.textSecondary }]}>{t('booth')}</Text>
-            <Text style={[styles.pillValue, { color: theme.colors.text }]}>
-              #{voter.boothNo || '-'}
-            </Text>
-          </View>
-          <View style={styles.pillItem}>
-            <Text style={[styles.pillLabel, { color: theme.colors.textSecondary }]}>{t('serialNo')}</Text>
-            <Text
-              style={[
-                styles.pillValue,
-                { color: activeChannel === 'whatsapp' ? '#16A34A' : '#7E22CE' },
-              ]}
-            >
-              #{voter.serialNo || '-'}
-            </Text>
-          </View>
-          {data?.election?.electionDate && (
-            <View style={styles.pillItem}>
-              <Text style={[styles.pillLabel, { color: theme.colors.textSecondary }]}>{t('pollDate')}</Text>
-              <Text style={[styles.pillValue, { color: theme.colors.text }]}>
-                {data.election.electionDate}
-              </Text>
-            </View>
-          )}
-        </View>
-      )}
-
-      {/* Channel Switcher Tabs: WhatsApp vs SMS */}
-      <View style={styles.channelRow}>
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={() => setActiveChannel('whatsapp')}
-          style={[
-            styles.channelTab,
-            activeChannel === 'whatsapp'
-              ? { backgroundColor: '#16A34A', borderColor: '#16A34A' }
-              : { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
-          ]}
-        >
-          <MaterialDesignIcons
-            name="whatsapp"
-            size={16}
-            color={activeChannel === 'whatsapp' ? '#FFFFFF' : '#16A34A'}
-          />
-          <Text
-            style={[
-              styles.channelTabText,
-              {
-                color: activeChannel === 'whatsapp' ? '#FFFFFF' : theme.colors.textSecondary,
-                fontFamily: activeChannel === 'whatsapp' ? FontFamily.bodyBold : FontFamily.medium,
-              },
-            ]}
-          >
-            {t('whatsApp')}
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={() => setActiveChannel('sms')}
-          style={[
-            styles.channelTab,
-            activeChannel === 'sms'
-              ? { backgroundColor: '#7E22CE', borderColor: '#7E22CE' }
-              : { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
-          ]}
-        >
-          <MaterialDesignIcons
-            name="message-text-outline"
-            size={16}
-            color={activeChannel === 'sms' ? '#FFFFFF' : '#7E22CE'}
-          />
-          <Text
-            style={[
-              styles.channelTabText,
-              {
-                color: activeChannel === 'sms' ? '#FFFFFF' : theme.colors.textSecondary,
-                fontFamily: activeChannel === 'sms' ? FontFamily.bodyBold : FontFamily.medium,
-              },
-            ]}
-          >
-            {t('sms')}
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Language Filter Tabs */}
-      <View style={styles.filterRow}>
-        {(['ALL', 'hi', 'en'] as const).map((langKey) => {
-          const isActive = selectedLang === langKey;
-          const label =
-            langKey === 'ALL'
-              ? t('allLanguages')
-              : langKey === 'hi'
-                ? 'हिन्दी'
-                : 'English';
-
-          return (
-            <TouchableOpacity
-              key={langKey}
-              activeOpacity={0.7}
-              onPress={() => setSelectedLang(langKey)}
-              style={[
-                styles.filterTab,
-                {
-                  backgroundColor: isActive
-                    ? activeChannel === 'whatsapp' ? '#16A34A' : '#7E22CE'
-                    : theme.colors.surface,
-                  borderColor: isActive
-                    ? activeChannel === 'whatsapp' ? '#16A34A' : '#7E22CE'
-                    : theme.colors.border,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.filterTabText,
-                  {
-                    color: isActive ? '#FFFFFF' : theme.colors.textSecondary,
-                    fontFamily: isActive ? FontFamily.bodyBold : FontFamily.medium,
-                  },
-                ]}
-              >
-                {label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-
       {/* Content: Skeleton Loader or List */}
       {loading ? (
         <View style={styles.loadingContainer}>
           <Skeleton width="100%" height={120} borderRadius={16} />
           <Skeleton width="100%" height={120} borderRadius={16} />
         </View>
-      ) : filteredTemplates.length === 0 ? (
+      ) : templates.length === 0 ? (
         <View style={styles.emptyContainer}>
           <MaterialDesignIcons name="message-alert-outline" size={36} color={theme.colors.textSecondary} />
           <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
@@ -783,7 +574,7 @@ export const WhatsAppTemplatePickerModal: React.FC<WhatsAppTemplatePickerModalPr
         </View>
       ) : (
         <FlatList
-          data={filteredTemplates}
+          data={templates}
           keyExtractor={(item) => item.id}
           renderItem={renderTemplateItem}
           contentContainerStyle={styles.listContent}
@@ -801,121 +592,13 @@ const templateModalStyles = (_theme: Theme) =>
       borderTopLeftRadius: 24,
       borderTopRightRadius: 24,
       maxHeight: '88%',
+      paddingTop: 16,
       paddingBottom: 24,
       paddingHorizontal: 16,
       position: 'absolute',
       bottom: 0,
       left: 0,
       right: 0,
-    },
-    dragHandleRow: {
-      paddingBottom: 6,
-      alignItems: 'center',
-    },
-    dragHandle: {
-      width: 40,
-      height: 4,
-      borderRadius: 2,
-    },
-    header: {
-      paddingBottom: 10,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-    },
-    headerLeft: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 10,
-      flex: 1,
-    },
-    channelIconContainer: {
-      width: 40,
-      height: 40,
-      borderRadius: 12,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    waIconContainer: {
-      width: 40,
-      height: 40,
-      borderRadius: 12,
-      backgroundColor: '#16A34A18',
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    headerTitle: {
-      fontFamily: FontFamily.bold,
-      fontSize: rfValue(15),
-    },
-    headerSubtitle: {
-      fontFamily: FontFamily.body,
-      fontSize: rfValue(11),
-      marginTop: 2,
-    },
-    closeBtn: {
-      width: 32,
-      height: 32,
-      borderRadius: 16,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    voterDetailsPills: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-around',
-      borderWidth: 1,
-      borderRadius: 12,
-      paddingVertical: 8,
-      paddingHorizontal: 8,
-      marginVertical: 8,
-    },
-    pillItem: {
-      alignItems: 'center',
-      gap: 1,
-    },
-    pillLabel: {
-      fontSize: rfValue(9.5),
-      fontFamily: FontFamily.body,
-    },
-    pillValue: {
-      fontSize: rfValue(11.5),
-      fontFamily: FontFamily.bodyBold,
-    },
-    channelRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      marginBottom: 10,
-      marginTop: 2,
-    },
-    channelTab: {
-      flex: 1,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 6,
-      paddingVertical: 9,
-      borderRadius: 12,
-      borderWidth: 1,
-    },
-    channelTabText: {
-      fontSize: rfValue(12.5),
-    },
-    filterRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      marginBottom: 12,
-    },
-    filterTab: {
-      paddingHorizontal: 14,
-      paddingVertical: 6,
-      borderRadius: 20,
-      borderWidth: 1,
-    },
-    filterTabText: {
-      fontSize: rfValue(11),
     },
     listContent: {
       paddingBottom: 20,

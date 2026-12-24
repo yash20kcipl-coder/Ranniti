@@ -14,15 +14,19 @@ import { getShadow } from '../../../utils/shadow';
 import { rfValue } from '../../../utils/responsive';
 import { FontFamily } from '../../../utils/typography';
 import { BoothItem } from '../../../store/reducers/booths';
+import { BoothMasterItem } from '../../../store/reducers/master';
 import { AppModal } from '../../../components/AppModal';
 import { ScrollView } from '../../../components/ScrollView';
 import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
 
+type BoothFilterOption = BoothItem | BoothMasterItem;
+
 interface DashboardBoothFilterProps {
-  booths: BoothItem[];
+  booths: BoothFilterOption[];
   totalBooths?: number;
   selectedBoothId: string;
   onSelectBooth: (boothId: string) => void;
+  onOpen?: () => void;
   loading?: boolean;
   embedded?: boolean;
   variant?: 'card' | 'embedded' | 'header' | 'hero-text' | 'light-pill';
@@ -33,6 +37,7 @@ export const DashboardBoothFilter: React.FC<DashboardBoothFilterProps> = ({
   totalBooths,
   selectedBoothId,
   onSelectBooth,
+  onOpen,
   loading = false,
   embedded = false,
   variant = embedded ? 'embedded' : 'card',
@@ -72,6 +77,7 @@ export const DashboardBoothFilter: React.FC<DashboardBoothFilterProps> = ({
   const handleOpen = () => {
     setQuery('');
     setModalVisible(true);
+    onOpen?.();
   };
 
   const handleSelect = (boothId: string) => {
@@ -263,7 +269,7 @@ export const DashboardBoothFilter: React.FC<DashboardBoothFilterProps> = ({
               <TextInput
                 value={query}
                 onChangeText={setQuery}
-                placeholder={t('searchBoothsPlaceholder')}
+                placeholder={t('search')}
                 placeholderTextColor={theme.colors.textSecondary}
                 style={[styles.searchInput, { color: theme.colors.text }]}
                 autoCapitalize="none"
@@ -429,6 +435,10 @@ export const DashboardBoothFilter: React.FC<DashboardBoothFilterProps> = ({
                   </TouchableOpacity>
                 );
               })
+            ) : loading ? (
+              <View style={styles.emptyBox}>
+                <ActivityIndicator size="small" color={primaryCol} />
+              </View>
             ) : (
               <View style={styles.emptyBox}>
                 <MaterialDesignIcons

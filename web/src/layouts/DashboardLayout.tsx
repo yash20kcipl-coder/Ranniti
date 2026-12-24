@@ -138,9 +138,8 @@ export const DashboardLayout: React.FC = () => {
         <main
           id="main-content"
           tabIndex={-1}
-          className={`flex-1 min-h-0 outline-none bg-[var(--page-bg,#f4f6f9)] ${
-            isFullWidthMapPage ? 'p-0 overflow-hidden' : 'overflow-y-auto p-4 sm:p-6'
-          }`}
+          className={`flex-1 min-h-0 outline-none bg-[var(--page-bg,#f4f6f9)] ${isFullWidthMapPage ? 'p-0 overflow-hidden' : 'overflow-y-auto p-4 sm:p-6'
+            }`}
         >
           <div
             key={location.pathname}

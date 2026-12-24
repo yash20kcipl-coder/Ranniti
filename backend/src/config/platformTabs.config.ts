@@ -66,7 +66,7 @@ export const PLATFORM_AVAILABLE_VOLUNTEER_PERMISSIONS: AvailableVolunteerPermiss
     { key: 'canExportData', label: 'Export Voter Lists' },
   ],
   subordinateRoles: [
-    { key: 'ac_leader', label: 'AC Leader' },
+    { key: 'ac_leader', label: 'Leader' },
     { key: 'sub_leader', label: 'Sub-Leader' },
     { key: 'supporter', label: 'Volunteer' },
   ],

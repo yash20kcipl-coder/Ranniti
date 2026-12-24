@@ -10,6 +10,8 @@ import { useLanguage } from '../../../languages';
 import { Modal } from '../../../components/Modal';
 import { rfValue } from '../../../utils/responsive';
 import { FontFamily } from '../../../utils/typography';
+import { SafeImage } from '../../../components/SafeImage';
+import { TranslationKeys } from '../../../languages/en';
 import { Skeleton } from '../../../components/Skeleton';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import React, { useEffect, useState, useCallback } from 'react';
@@ -36,11 +38,11 @@ interface VoterFamilyModalProps {
   onClose: () => void;
 }
 
-const GENDER_ICON: Record<string, string> = {
-  male: 'human-male',
-  female: 'human-female',
-  M: 'human-male',
-  F: 'human-female',
+const GENDER_LABELS: Record<string, TranslationKeys> = {
+  male: 'voterMale',
+  female: 'voterFemale',
+  M: 'voterMale',
+  F: 'voterFemale',
 };
 
 function MemberSkeleton({ theme }: { theme: any }) {
@@ -97,7 +99,7 @@ export const VoterFamilyModal: React.FC<VoterFamilyModalProps> = ({
     const nativeName = item.name || '';
     const displayName = engName || nativeName || '—';
     const hasNativeSub = Boolean(nativeName && engName && nativeName !== engName);
-    const genderIcon = GENDER_ICON[item.gender || ''] || 'account';
+    const genderKey = GENDER_LABELS[item.gender || ''];
     const isHead = item.isFamilyInfluencer;
     const roleLabel = isHead ? t('familyHead') : t('familyMember');
 
@@ -113,22 +115,7 @@ export const VoterFamilyModal: React.FC<VoterFamilyModalProps> = ({
       >
         {/* Left: Avatar + Info */}
         <View style={styles.memberLeft}>
-          <View
-            style={[
-              styles.avatarCircle,
-              {
-                backgroundColor: isHead
-                  ? theme.colors.primary + '20'
-                  : theme.colors.textSecondary + '18',
-              },
-            ]}
-          >
-            <MaterialDesignIcons
-              name={genderIcon}
-              size={22}
-              color={isHead ? theme.colors.primary : theme.colors.textSecondary}
-            />
-          </View>
+          <SafeImage name={displayName} placeholderType="avatar" containerStyles={styles.avatarCircle} />
           <View style={styles.memberInfo}>
             <View style={styles.memberNameRow}>
               <Text
@@ -155,6 +142,7 @@ export const VoterFamilyModal: React.FC<VoterFamilyModalProps> = ({
             )}
             <Text style={[styles.memberMeta, { color: theme.colors.textSecondary }]}>
               {roleLabel}
+              {genderKey ? `  ·  ${t(genderKey)}` : ''}
               {item.age ? `  ·  ${item.age} ${t('familyYearsOld')}` : ''}
             </Text>
             {item.epicNo ? (
@@ -362,8 +350,6 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   memberInfo: {
     flex: 1,

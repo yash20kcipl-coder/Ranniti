@@ -27,6 +27,7 @@ import { useLanguage } from '../../languages';
 import { Theme } from '../../constants/theme';
 import { Modal } from '../../components/Modal';
 import { getShadow } from '../../utils/shadow';
+import { formatRoleLabel } from '../../utils/roleLabel';
 import { rfValue } from '../../utils/responsive';
 import { FontFamily } from '../../utils/typography';
 import { SafeView } from '../../components/SafeView';
@@ -51,8 +52,8 @@ const VALID_PARENT_ROLES: Record<string, string[]> = {
 
 const ROLE_HIERARCHY_HINT: Record<string, string> = {
   pc_leader: 'PC Leader has no parent — reports directly to Campaign Admin.',
-  ac_leader: 'AC Leader must report to a PC Leader.',
-  sub_leader: 'Sub-Leader must report to an AC Leader.',
+  ac_leader: 'Leader must report to a PC Leader.',
+  sub_leader: 'Sub-Leader must report to a Leader.',
   supporter: 'Supporter must report to a Sub-Leader.',
 };
 
@@ -203,7 +204,7 @@ export const OnboardTeamMemberScreen: React.FC = () => {
       id: auth.user.id,
       name: `${auth.user.name || 'You'} (${t('you') || 'You'})`,
       role: auth.user.role,
-      roleName: auth.user.roleName || (auth.user.role === 'pc_leader' ? 'PC Leader' : auth.user.role),
+      roleName: formatRoleLabel(auth.user.role, auth.user.roleName, t('acLeader')) || (auth.user.role === 'pc_leader' ? 'PC Leader' : auth.user.role),
       mobile: auth.user.mobile,
       assignedAcId: auth.user.assignedAcId,
       assignedAcName: auth.user.assignedAcName,
@@ -443,7 +444,7 @@ export const OnboardTeamMemberScreen: React.FC = () => {
                         isSelected && { color: '#FFFFFF' },
                       ]}
                     >
-                      {role.roleName}
+                      {formatRoleLabel(role.roleKey, role.roleName, t('acLeader'))}
                     </Text>
                     {isSelected && (
                       <MaterialDesignIcons name="check-circle" size={16} color="#FFFFFF" />
@@ -477,7 +478,7 @@ export const OnboardTeamMemberScreen: React.FC = () => {
                     {selectedRole === 'ac_leader'
                       ? 'No PC Leader found. Please onboard a PC Leader first.'
                       : selectedRole === 'sub_leader'
-                        ? 'No AC Leader found. Please onboard an AC Leader first.'
+                        ? 'No Leader found. Please onboard a Leader first.'
                         : 'No Sub-Leader found. Please onboard a Sub-Leader first.'}
                   </Text>
                 </View>
@@ -495,7 +496,7 @@ export const OnboardTeamMemberScreen: React.FC = () => {
                   <Text style={styles.leaderCardLabel}>{t('reportsTo') || 'Reports To'}</Text>
                   <Text style={styles.leaderCardValue} numberOfLines={1}>
                     {selectedParentLeader
-                      ? `${selectedParentLeader.name} (${selectedParentLeader.roleName || selectedParentLeader.role})`
+                      ? `${selectedParentLeader.name} (${formatRoleLabel(selectedParentLeader.role, selectedParentLeader.roleName, t('acLeader'))})`
                       : (t('selectReportingLeader') || 'Select Reporting Leader')}
                   </Text>
                 </View>
@@ -571,11 +572,14 @@ export const OnboardTeamMemberScreen: React.FC = () => {
                   onPress={handleLookupVoterByEpic}
                   activeOpacity={0.8}
                 >
+                  <Text style={[styles.verifyBtnText, voterLookupLoading && { opacity: 0 }]}>
+                    {t('verifyVoterId')}
+                  </Text>
                   {voterLookupLoading ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
-                  ) : (
-                    <Text style={styles.verifyBtnText}>{t('verifyVoterId')}</Text>
-                  )}
+                    <View style={[StyleSheet.absoluteFill, { justifyContent: 'center', alignItems: 'center' }]} pointerEvents="none">
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    </View>
+                  ) : null}
                 </TouchableOpacity>
               </View>
               {Boolean(linkedVoterId) && (
@@ -766,14 +770,15 @@ export const OnboardTeamMemberScreen: React.FC = () => {
             disabled={isSubmitting}
             activeOpacity={0.85}
           >
-            {isSubmitting ? (
-              <ActivityIndicator color="#FFFFFF" size="small" />
-            ) : (
-              <View style={styles.submitBtnContent}>
-                <MaterialDesignIcons name={isEditing ? "check" : "account-plus"} size={18} color="#FFFFFF" />
-                <Text style={styles.submitButtonText}>
-                  {isEditing ? (t('saveChanges') || 'Save Changes') : (t('onboardTeamMember') || 'Onboard Team Member')}
-                </Text>
+            <View style={[styles.submitBtnContent, isSubmitting && { opacity: 0 }]}>
+              <MaterialDesignIcons name={isEditing ? "check" : "account-plus"} size={18} color="#FFFFFF" />
+              <Text style={styles.submitButtonText}>
+                {isEditing ? (t('saveChanges') || 'Save Changes') : (t('onboardTeamMember') || 'Onboard Team Member')}
+              </Text>
+            </View>
+            {isSubmitting && (
+              <View style={[StyleSheet.absoluteFill, { justifyContent: 'center', alignItems: 'center' }]} pointerEvents="none">
+                <ActivityIndicator color="#FFFFFF" size="small" />
               </View>
             )}
           </TouchableOpacity>
@@ -813,7 +818,7 @@ export const OnboardTeamMemberScreen: React.FC = () => {
           <MaterialDesignIcons name="search" size={18} color={theme.colors.textSecondary} />
           <TextInput
             style={styles.parentSearchInput}
-            placeholder={t('searchLeaderPlaceholder')}
+            placeholder={t('search')}
             placeholderTextColor={theme.colors.textSecondary}
             value={parentSearch}
             onChangeText={setParentSearch}
@@ -842,14 +847,15 @@ export const OnboardTeamMemberScreen: React.FC = () => {
                 }}
                 activeOpacity={0.7}
               >
-                <View style={styles.parentItemAvatar}>
-                  <Text style={styles.parentItemAvatarText}>
-                    {(item.name?.match(/[A-Za-z]/)?.[0] || item.name?.charAt(0) || 'L').toUpperCase()}
-                  </Text>
-                </View>
+                <SafeImage
+                  name={item.name}
+                  placeholderType="avatar"
+                  uri={(item as any).avatar}
+                  containerStyles={styles.parentItemAvatar}
+                />
                 <View style={styles.parentItemTextCol}>
                   <Text style={styles.parentItemName}>{item.name}</Text>
-                  <Text style={styles.parentItemRole}>{item.roleName || item.role} • {item.mobile || '—'}</Text>
+                  <Text style={styles.parentItemRole}>{formatRoleLabel(item.role, item.roleName, t('acLeader'))} • {item.mobile || '—'}</Text>
                 </View>
                 {isSelected && (
                   <MaterialDesignIcons name="check-circle" size={20} color={theme.colors.primary} />
@@ -887,7 +893,7 @@ export const OnboardTeamMemberScreen: React.FC = () => {
           <MaterialDesignIcons name="search" size={18} color={theme.colors.textSecondary} />
           <TextInput
             style={styles.parentSearchInput}
-            placeholder={t('searchAcPlaceholder') || 'Search assembly constituency...'}
+            placeholder={t('search')}
             placeholderTextColor={theme.colors.textSecondary}
             value={acSearch}
             onChangeText={setAcSearch}
@@ -1303,11 +1309,6 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    parentItemAvatarText: {
-      fontFamily: FontFamily.bold,
-      fontSize: rfValue(14),
-      color: theme.colors.primary,
-    },
     parentItemTextCol: {
       flex: 1,
       gap: 2,
@@ -1389,12 +1390,11 @@ const createStyles = (theme: Theme) =>
       backgroundColor: `${theme.colors.primary}20`,
     },
     statusChipText: {
-      fontFamily: FontFamily.medium,
+      fontFamily: FontFamily.bodyBold,
       fontSize: rfValue(11.5),
       color: theme.colors.textSecondary || '#64748B',
     },
     statusChipTextActive: {
-      fontFamily: FontFamily.bold,
       color: theme.colors.primary || '#1E40AF',
     },
     voterLinkBox: {

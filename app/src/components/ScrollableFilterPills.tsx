@@ -109,11 +109,10 @@ const getStyles = (theme: any) =>
     },
     label: {
       fontSize: rfValue(12),
-      fontFamily: FontFamily.medium,
+      fontFamily: FontFamily.bodyBold,
     },
     labelActive: {
       color: theme.colors.primary || '#1E40AF',
-      fontFamily: FontFamily.bold,
     },
     labelInactive: {
       color: 'rgba(255, 255, 255, 0.9)',

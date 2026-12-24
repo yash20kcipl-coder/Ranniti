@@ -333,7 +333,7 @@ export class TenantDashboardService {
         FROM (
           VALUES 
             ('pc_leader', 'PC Leader', 1),
-            ('ac_leader', 'AC Leader', 2),
+            ('ac_leader', 'Leader', 2),
             ('sub_leader', 'Sub-Leader', 3),
             ('supporter', 'Volunteer', 4)
         ) AS r(role_key, role_name, sort_order)

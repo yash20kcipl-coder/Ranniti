@@ -5,6 +5,7 @@ import { rfValue } from '../../../utils/responsive';
 import { FontFamily } from '../../../utils/typography';
 import { getShadow } from '../../../utils/shadow';
 import { SafeImage } from '../../../components/SafeImage';
+import { formatRoleLabel } from '../../../utils/roleLabel';
 import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
 import toast from '../../../utils/toast';
 
@@ -23,7 +24,9 @@ export const ProfileHeaderCard: React.FC<ProfileHeaderCardProps> = ({
   onRefresh,
   refreshing = false,
 }) => {
-  const roleName = user?.roleName || (user?.role ? t(user.role === 'pc_leader' ? 'pcLeader' : user.role === 'ac_leader' ? 'acLeader' : user.role === 'sub_leader' ? 'subLeader' : 'supporter') : t('supporter'));
+  const roleName =
+    formatRoleLabel(user?.role, user?.roleName, t('acLeader')) ||
+    (user?.role ? t(user.role === 'pc_leader' ? 'pcLeader' : user.role === 'ac_leader' ? 'acLeader' : user.role === 'sub_leader' ? 'subLeader' : 'supporter') : t('supporter'));
 
   const getRoleColor = () => {
     switch (user?.role) {

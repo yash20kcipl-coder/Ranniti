@@ -1,7 +1,6 @@
 import React from 'react';
 import { useLanguage } from '../../../languages';
-import { rfValue } from '../../../utils/responsive';
-import { FontFamily } from '../../../utils/typography';
+import { listSize, listText } from '../listTokens';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import { MasterState } from '../../../store/reducers/master';
 import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
@@ -40,16 +39,6 @@ export const AppliedFiltersBar: React.FC<AppliedFiltersBarProps> = ({
   // Resolve human-readable labels from IDs using master data
   const filterChips = React.useMemo(() => {
     const list: AppliedFilterItem[] = [];
-
-    // 1. Search Query
-    if (filters.search && filters.search.trim()) {
-      list.push({
-        key: 'search',
-        label: t?.('search') || 'Search',
-        valueText: `"${filters.search.trim()}"`,
-        icon: 'magnify',
-      });
-    }
 
     // 2. Assembly Constituency (AC)
     if (filters.acId && filters.acId !== 'All') {
@@ -189,9 +178,8 @@ export const AppliedFiltersBar: React.FC<AppliedFiltersBarProps> = ({
             {chip.icon && (
               <MaterialDesignIcons
                 name={chip.icon as any}
-                size={12}
+                size={listSize.smallIcon}
                 color={theme.colors.primary}
-                style={{ marginRight: 3 }}
               />
             )}
             <Text style={[styles.chipLabelText, { color: theme.colors.textSecondary || '#64748B' }]}>
@@ -209,7 +197,7 @@ export const AppliedFiltersBar: React.FC<AppliedFiltersBarProps> = ({
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               activeOpacity={0.7}
             >
-              <MaterialDesignIcons name="close" size={13} color={theme.colors.primary} />
+              <MaterialDesignIcons name="close" size={listSize.smallIcon} color={theme.colors.primary} />
             </TouchableOpacity>
           </View>
         ))}
@@ -220,7 +208,7 @@ export const AppliedFiltersBar: React.FC<AppliedFiltersBarProps> = ({
           onPress={onClearAll}
           activeOpacity={0.7}
         >
-          <MaterialDesignIcons name="close-circle-outline" size={13} color="#EF4444" />
+          <MaterialDesignIcons name="close-circle-outline" size={listSize.smallIcon} color="#DC2626" />
           <Text style={styles.clearAllChipText}>{t('clearAll') || 'Clear All'}</Text>
         </TouchableOpacity>
       </ScrollView>
@@ -233,51 +221,43 @@ export default AppliedFiltersBar;
 const styles = StyleSheet.create({
   container: {
     borderBottomWidth: 1,
-    paddingVertical: 7,
+    paddingVertical: 8,
   },
   chipsScrollContainer: {
-    paddingHorizontal: 14,
-    gap: 6,
+    gap: 8,
     alignItems: 'center',
+    paddingHorizontal: 16,
   },
   filterChip: {
+    gap: 4,
+    height: 32,
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingLeft: 8,
-    paddingRight: 6,
-    paddingVertical: 3.5,
-    borderRadius: 14,
-    borderWidth: 1,
-    gap: 3,
   },
-  chipLabelText: {
-    fontFamily: FontFamily.medium,
-    fontSize: rfValue(10.5),
-  },
+  chipLabelText: listText.caption,
   chipValueText: {
-    fontFamily: FontFamily.bold,
-    fontSize: rfValue(11),
+    ...listText.captionStrong,
     maxWidth: 160,
   },
   chipRemoveButton: {
-    marginLeft: 3,
-    padding: 1,
-    borderRadius: 8,
+    marginLeft: 4,
   },
   clearAllChip: {
+    gap: 4,
+    height: 32,
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 14,
-    backgroundColor: '#FEF2F2',
-    borderWidth: 1,
     borderColor: '#FECACA',
+    backgroundColor: '#FEF2F2',
   },
   clearAllChipText: {
-    fontFamily: FontFamily.bold,
-    fontSize: rfValue(10.5),
-    color: '#EF4444',
+    ...listText.captionStrong,
+    color: '#DC2626',
   },
 });

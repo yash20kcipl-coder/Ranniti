@@ -2,6 +2,7 @@ import React from 'react';
 import {
   TouchableOpacity,
   Text,
+  View,
   StyleSheet,
   ActivityIndicator,
   ViewStyle,
@@ -48,14 +49,15 @@ export const Button: React.FC<CustomButtonProps> = ({
       disabled={disabled || loading}
       style={[styles.button, style]}
     >
+      <View style={[styles.content, loading && styles.hiddenContent]}>
+        {icon ? icon : null}
+        <Text style={[styles.text, textStyle]}>{title}</Text>
+      </View>
       {loading ? (
+      <View style={styles.loaderOverlay} pointerEvents="none">
         <ActivityIndicator color={indicatorColor} />
-      ) : (
-        <>
-          {icon ? icon : null}
-          <Text style={[styles.text, textStyle]}>{title}</Text>
-        </>
-      )}
+      </View>
+      ) : null}
     </TouchableOpacity>
   );
 };
@@ -81,6 +83,24 @@ const getStyles = (theme: Theme, variant: string, disabled: boolean) => StyleShe
     borderWidth: variant === 'outline' ? 1 : 0,
     borderColor: variant === 'outline' ? theme.colors.border : theme.colors.primary,
     paddingHorizontal: theme.space.lg,
+  },
+  content: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  hiddenContent: {
+    opacity: 0,
+  },
+  loaderOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   text: {
     fontFamily: FontFamily.medium,

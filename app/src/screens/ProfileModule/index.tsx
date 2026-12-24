@@ -10,6 +10,7 @@ import { logoutAction, fetchProfileAndRoleAccessAction, fetchLinkedProfilesActio
 import { ConfirmModal } from '../../components/ConfirmModal';
 import { AppHeader } from '../../components/AppHeader';
 import { SafeView } from '../../components/SafeView';
+import { formatRoleLabel } from '../../utils/roleLabel';
 
 import { ProfileHeaderCard } from './components/ProfileHeaderCard';
 import { ProfileContactSection } from './components/ProfileContactSection';
@@ -93,7 +94,7 @@ export const ProfileScreen: React.FC = () => {
       {/* Universal Screen Header (with Back/Menu & Language Switch) */}
       <AppHeader
         title={t('profileTitle') || 'My Profile'}
-        subtitle={user?.roleName || user?.role || t('profileSubtitle')}
+        subtitle={formatRoleLabel(user?.role, user?.roleName, t('acLeader')) || t('profileSubtitle')}
         showMenu={!canGoBack}
         showBack={canGoBack}
         showLanguageToggle={true}
@@ -174,7 +175,7 @@ export const ProfileScreen: React.FC = () => {
         title={t('confirmSwitchProfile')}
         message={
           pendingSwitchProfile
-            ? `${pendingSwitchProfile.organizationName} (${pendingSwitchProfile.roleName || pendingSwitchProfile.role})\n\n${t('switchProfileConfirmMsg')}`
+            ? `${pendingSwitchProfile.organizationName} (${formatRoleLabel(pendingSwitchProfile.role, pendingSwitchProfile.roleName, t('acLeader'))})\n\n${t('switchProfileConfirmMsg')}`
             : t('switchProfileConfirmMsg')
         }
         confirmText={t('switchAction')}

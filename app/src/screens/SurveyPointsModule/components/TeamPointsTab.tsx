@@ -14,7 +14,7 @@ interface TeamPointsTabProps {
 
 const ROLE_LABELS: Record<string, string> = {
   pc_leader: 'PC Leader',
-  ac_leader: 'AC Leader',
+  ac_leader: 'Leader',
   sub_leader: 'Sub-Leader',
   supporter: 'Volunteer',
 };

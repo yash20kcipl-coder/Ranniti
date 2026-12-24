@@ -13,6 +13,7 @@ import { FontFamily } from '../../../utils/typography';
 import { useSelector, useDispatch } from 'react-redux';
 import { AppModal } from '../../../components/AppModal';
 import { useAppTheme } from '../../../hooks/useAppTheme';
+import { formatRoleLabel } from '../../../utils/roleLabel';
 import { fetchMasterBoothsAction } from '../../../store/actions/master';
 import { AppDropdown, DropdownOption } from '../../../components/AppDropdown';
 import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
@@ -248,7 +249,7 @@ export const VoterFilterModal: React.FC<VoterFilterModalProps> = ({
             <MaterialDesignIcons name="shield-account-outline" size={18} color={theme.colors.primary} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.roleTitle}>{user?.roleName || userRole.toUpperCase()}</Text>
+            <Text style={styles.roleTitle}>{formatRoleLabel(user?.role, user?.roleName, t('acLeader')) || userRole.toUpperCase()}</Text>
             <Text style={styles.roleSubtitle} numberOfLines={1}>
               {user?.assignedArea || user?.assignedAc || user?.assignedBooth || 'Constituency Scope'}
             </Text>
@@ -308,7 +309,7 @@ export const VoterFilterModal: React.FC<VoterFilterModalProps> = ({
                 }
               }}
               searchable
-              searchPlaceholder={t('searchBoothNameOrNo') || 'Search AC name or number...'}
+              searchPlaceholder={t('search')}
               clearable
               onClear={() => handleSelectAc('')}
             />
@@ -328,7 +329,7 @@ export const VoterFilterModal: React.FC<VoterFilterModalProps> = ({
                 }
               }}
               searchable
-              searchPlaceholder={t('searchBoothNameOrNo') || 'Search booth name or number...'}
+              searchPlaceholder={t('search')}
               clearable
               onClear={() => setSelectedBooth('All')}
               loading={boothsLoading}
@@ -359,7 +360,7 @@ export const VoterFilterModal: React.FC<VoterFilterModalProps> = ({
                 setBoothDropdownOpen(open);
                 if (open) setPartyDropdownOpen(false);
               }}
-              searchPlaceholder={t('searchBoothNameOrNo') || 'Search booth name or number...'}
+              searchPlaceholder={t('search')}
               clearable
               onClear={() => setSelectedBooth('All')}
               loading={boothsLoading}
@@ -405,7 +406,7 @@ export const VoterFilterModal: React.FC<VoterFilterModalProps> = ({
             }
           }}
           searchable
-          searchPlaceholder={t('searchPartyAbbrev') || 'Search party abbreviation or name...'}
+          searchPlaceholder={t('search')}
           clearable
           onClear={() => setSelectedParty('All')}
         />
@@ -702,12 +703,11 @@ const getStyles = (theme: Theme) =>
       elevation: 2,
     },
     segmentText: {
-      fontFamily: FontFamily.medium,
+      fontFamily: FontFamily.bodyBold,
       fontSize: rfValue(12),
       color: '#64748B',
     },
     segmentTextActive: {
-      fontFamily: FontFamily.black,
       color: theme.colors.primary,
     },
 
@@ -804,12 +804,11 @@ const getStyles = (theme: Theme) =>
       borderColor: theme.colors.primary,
     },
     ageChipText: {
-      fontFamily: FontFamily.medium,
+      fontFamily: FontFamily.bodyBold,
       fontSize: rfValue(12),
       color: '#475569',
     },
     ageChipTextActive: {
-      fontFamily: FontFamily.black,
       color: '#FFFFFF',
     },
     // Dual Cards

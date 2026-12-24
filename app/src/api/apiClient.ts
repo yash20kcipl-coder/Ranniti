@@ -96,8 +96,14 @@ apiClient.interceptors.response.use(
         return response;
     },
     async (error) => {
-        const message = `${error?.response?.config?.url?.replace(BaseUrl, '')} => ${error?.response?.status || error?.response?.data?.status} => ${error?.response?.config?.method} => ${error?.response?.config?.params ? JSON.stringify(error?.response?.config?.params) : ""} => ${error?.response?.data ? JSON.stringify(error?.response?.data) : ""}`;
-        console.error(message);
+        if (error?.response) {
+            const message = `${error?.response?.config?.url?.replace(BaseUrl, '')} => ${error?.response?.status || error?.response?.data?.status} => ${error?.response?.config?.method} => ${error?.response?.config?.params ? JSON.stringify(error?.response?.config?.params) : ""} => ${error?.response?.data ? JSON.stringify(error?.response?.data) : ""}`;
+            console.error(message);
+        } else {
+            const reqUrl = `${error?.config?.baseURL || ''}${error?.config?.url || ''}`;
+            const nativeDetail = error?.request?._response || error?.message || 'Unknown network error';
+            console.error(`${reqUrl} => ${error?.code || 'ERR_NETWORK'} => ${error?.config?.method} => ${error?.config?.params ? JSON.stringify(error?.config?.params) : ""} => ${nativeDetail}`);
+        }
 
         const status = error?.response?.status || error?.response?.data?.status;
         const url = String(error?.response?.config?.url || '');

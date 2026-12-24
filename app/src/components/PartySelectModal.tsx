@@ -136,7 +136,7 @@ export const PartySelectModal: React.FC<PartySelectModalProps> = ({
         <TextInput
           value={search}
           onChangeText={setSearch}
-          placeholder={t('searchPartyAbbrev') || 'Search party abbreviation or name...'}
+          placeholder={t('search')}
           placeholderTextColor="#94A3B8"
           style={styles.searchInput}
           clearButtonMode="while-editing"
@@ -169,7 +169,7 @@ export const PartySelectModal: React.FC<PartySelectModalProps> = ({
               handleSelect(null, t('undecidedIndependent') || 'Undecided')
             }
           >
-            <View style={[styles.partyLogoBox, { backgroundColor: '#F1F5F9' }]}>
+            <View style={styles.partyLogoBox}>
               <MaterialDesignIcons
                 name="flag-outline"
                 size={20}
@@ -236,6 +236,7 @@ export const PartySelectModal: React.FC<PartySelectModalProps> = ({
                     uri={party.symbolLogo}
                     placeholderType="landscape"
                     name={party.name}
+                    resizeMode="contain"
                     style={styles.partyLogoImg}
                   />
                 ) : (
@@ -399,18 +400,14 @@ const partySelectModalStyles = (theme: Theme) =>
     partyLogoBox: {
       width: 34,
       height: 34,
-      borderRadius: 17,
-      backgroundColor: '#FFFFFF',
       justifyContent: 'center',
       alignItems: 'center',
-      overflow: 'hidden',
-      borderWidth: 1,
-      borderColor: '#E2E8F0',
     },
     partyLogoImg: {
       width: 34,
       height: 34,
-      borderRadius: 17,
+      borderRadius: 0,
+      backgroundColor: 'transparent',
     },
     partyInfo: {
       flex: 1,

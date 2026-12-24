@@ -1,4 +1,5 @@
 import { useState, useRef, type ReactNode } from 'react';
+import { formatRoleLabel } from '@/utils/roleLabel';
 import { createPortal } from 'react-dom';
 import {
   MapPin,
@@ -855,7 +856,7 @@ const EpicCell: React.FC<{ epicNo?: string; isDead?: boolean }> = ({ epicNo, isD
 
 const getVolunteerTypeMeta = (role?: string | null, roleName?: string | null) => {
   const normalizedRole = String(role || '').trim().toLowerCase();
-  const displayLabel = roleName?.trim();
+  const displayLabel = formatRoleLabel(role, roleName);
 
   switch (normalizedRole) {
     case 'pc_leader':
@@ -866,7 +867,7 @@ const getVolunteerTypeMeta = (role?: string | null, roleName?: string | null) =>
       };
     case 'ac_leader':
       return {
-        label: displayLabel || 'AC Leader',
+        label: displayLabel || 'Leader',
         badgeClass:
           'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300 border-indigo-200/80 dark:border-indigo-800/60',
       };

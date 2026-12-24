@@ -6,6 +6,7 @@ import { rfValue } from '../../../utils/responsive';
 import { FontFamily } from '../../../utils/typography';
 import { Skeleton } from '../../../components/Skeleton';
 import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
+import { formatRoleLabel } from '../../../utils/roleLabel';
 
 export interface LinkedProfileItem {
   userId: string;
@@ -82,7 +83,7 @@ export const ProfileSwitchSection: React.FC<ProfileSwitchSectionProps> = ({
                     {item.organizationName}
                   </Text>
                   <Text style={[styles.roleText, { color: theme.colors.textSecondary }]} numberOfLines={1}>
-                    {item.name} • {item.roleName || item.role}
+                    {item.name} • {formatRoleLabel(item.role, item.roleName, t('acLeader'))}
                   </Text>
                 </View>
 

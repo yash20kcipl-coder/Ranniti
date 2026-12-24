@@ -222,7 +222,7 @@ export const BoothSelectorModal: React.FC<BoothSelectorModalProps> = ({
         <MaterialDesignIcons name="search" size={18} color={theme.colors.textSecondary} />
         <TextInput
           style={styles.searchInput}
-          placeholder={t('searchBoothPlaceholder') || "Search booth number or station name..."}
+          placeholder={t('search')}
           placeholderTextColor={theme.colors.textSecondary}
           value={search}
           onChangeText={setSearch}
@@ -396,13 +396,12 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.primary,
     },
     wardChipText: {
-      fontFamily: FontFamily.medium,
+      fontFamily: FontFamily.bodyBold,
       fontSize: rfValue(11),
       color: theme.colors.textSecondary,
     },
     wardChipTextActive: {
       color: '#FFFFFF',
-      fontFamily: FontFamily.bold,
     },
     searchContainer: {
       flexDirection: 'row',

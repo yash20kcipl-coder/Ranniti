@@ -18,6 +18,7 @@ import type { BreadcrumbItem } from '../utils/breadcrumbs';
 import React, { useState, useEffect, useRef } from 'react';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { useAppDispatch, useAppSelector } from '@/redux/hooks';
+import { formatRoleLabel } from '@/utils/roleLabel';
 import { exitTenantImpersonation } from '@/redux/actions/tenant';
 
 export interface TopbarProps {
@@ -258,7 +259,7 @@ export const Topbar: React.FC<TopbarProps> = ({
                 {user?.name || 'Administrator'}
               </p>
               <p className="text-[10px] text-indigo-600 dark:text-indigo-400 font-semibold capitalize">
-                {user?.roleName || user?.role || 'Super Admin'}
+                {formatRoleLabel(user?.role, user?.roleName) || 'Super Admin'}
               </p>
             </div>
             <ChevronDown
@@ -276,7 +277,7 @@ export const Topbar: React.FC<TopbarProps> = ({
                 <p className="text-[10px] text-slate-400 truncate mt-0.5">{user?.email || ''}</p>
                 <div className="mt-2 flex items-center gap-1.5 px-2 py-0.5 bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200/60 dark:border-indigo-500/20 rounded-md text-[10px] font-semibold text-indigo-700 dark:text-indigo-300 w-fit">
                   <Shield size={10} className="text-indigo-500 dark:text-indigo-400" />
-                  <span>{user?.roleName || (user?.role ? `${user.role.replace('_', ' ')}` : 'Super Admin')}</span>
+                  <span>{formatRoleLabel(user?.role, user?.roleName) || (user?.role ? `${user.role.replace('_', ' ')}` : 'Super Admin')}</span>
                 </div>
               </div>
 

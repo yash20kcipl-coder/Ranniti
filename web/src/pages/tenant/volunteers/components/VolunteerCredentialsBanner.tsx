@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Sparkles, Copy, Check, Share2 } from 'lucide-react';
+import { Tooltip } from '@/components/common/Tooltip';
 import toast from 'react-hot-toast';
 
 interface VolunteerCredentialsBannerProps {
@@ -70,9 +71,16 @@ export const VolunteerCredentialsBanner: React.FC<VolunteerCredentialsBannerProp
         >
           <Share2 size={14} /> Share on WhatsApp
         </button>
-        <button onClick={onDismiss} className="text-slate-400 hover:text-slate-600 text-sm px-1.5">
-          ✕
-        </button>
+        <Tooltip content="Dismiss">
+          <button
+            type="button"
+            onClick={onDismiss}
+            aria-label="Dismiss"
+            className="text-slate-400 hover:text-slate-600 text-sm px-1.5 cursor-pointer"
+          >
+            ✕
+          </button>
+        </Tooltip>
       </div>
     </div>
   );

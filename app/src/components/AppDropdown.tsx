@@ -187,7 +187,8 @@ export function AppDropdown<T extends string | number = string>({
       return (
         <SafeImage
           uri={selectedItem.image}
-          placeholderType="avatar"
+          placeholderType="landscape"
+          resizeMode="contain"
           style={styles.selectedAvatar}
         />
       );
@@ -284,7 +285,8 @@ export function AppDropdown<T extends string | number = string>({
           {item.image ? (
             <SafeImage
               uri={item.image}
-              placeholderType="avatar"
+              placeholderType="landscape"
+              resizeMode="contain"
               style={styles.itemAvatar}
             />
           ) : item.icon ? (
@@ -420,7 +422,8 @@ export function AppDropdown<T extends string | number = string>({
         containerStyle={modalContainerStyle}
         style={[
           styles.dropdownTrigger,
-          isFocused && [styles.dropdownTriggerActive, { borderColor: theme.colors.primary }],
+          { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
+          isFocused && { borderColor: theme.colors.primary },
           disabled && styles.dropdownTriggerDisabled,
           buttonStyle,
         ]}
@@ -461,17 +464,11 @@ const styles = StyleSheet.create({
   },
   dropdownTrigger: {
     minHeight: 48,
-    backgroundColor: '#F8FAFC',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
     justifyContent: 'center',
-  },
-  dropdownTriggerActive: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#3B82F6',
   },
   dropdownTriggerDisabled: {
     opacity: 0.6,
@@ -488,7 +485,8 @@ const styles = StyleSheet.create({
   selectedAvatar: {
     width: 22,
     height: 22,
-    borderRadius: 11,
+    borderRadius: 0,
+    backgroundColor: 'transparent',
     marginRight: 10,
   },
   leftIcon: {
@@ -578,7 +576,8 @@ const styles = StyleSheet.create({
   itemAvatar: {
     width: 24,
     height: 24,
-    borderRadius: 12,
+    borderRadius: 0,
+    backgroundColor: 'transparent',
   },
   itemIcon: {
     marginRight: 2,

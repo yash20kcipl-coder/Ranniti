@@ -18,6 +18,7 @@ import React, { useState, useMemo } from 'react';
 import { useAppDispatch, useAppSelector } from '@/redux/hooks';
 import { TableActions } from '@/components/common/TableActions';
 import { ConfirmModal } from '@/components/common/ConfirmModal';
+import { formatRoleLabel } from '@/utils/roleLabel';
 import { PageHeader } from '@/components/common/PageHeader';
 import { FilterBar } from '@/components/common/FilterBar';
 import { useDebouncedEffect } from '@/hooks/useDebouncedEffect';
@@ -98,9 +99,10 @@ export const TenantUserRoleManager: React.FC<TenantUserRoleManagerProps> = ({ hi
         render: (role) => {
           const hasWebTabs = (role.accessibleTabs?.webTabs?.length || 0) > 0 || role.roleKey === 'tenant_user';
           const hasMobileScreens = (role.accessibleTabs?.mobileScreens?.length || 0) > 0;
-          const cleanRoleName = role.roleName?.includes('/')
+          const rawRoleName = role.roleName?.includes('/')
             ? role.roleName.split('/')[0].trim()
             : role.roleName;
+          const cleanRoleName = formatRoleLabel(role.roleKey, rawRoleName);
 
           return (
             <div className="flex items-start gap-2.5 py-1">

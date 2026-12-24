@@ -28,7 +28,7 @@ import {
   fetchDashboardMetricsAction,
   fetchMySurveyScoreAction,
 } from '../../store/actions/dashboard';
-import { fetchAssignedBoothsAction } from '../../store/actions/booths';
+import { fetchMasterBoothsAction } from '../../store/actions/master';
 import { checkAndSyncDatasetsAction } from '../../store/actions/syncActions';
 
 export const Dashboard: React.FC = () => {
@@ -38,15 +38,21 @@ export const Dashboard: React.FC = () => {
   const auth = useSelector((state: RootState) => state.auth);
   const election = useSelector((state: RootState) => state.election);
   const [selectedBoothId, setSelectedBoothId] = useState<string>('');
-  const boothsState = useSelector((state: RootState) => state.booths);
+  const masterBooths = useSelector((state: RootState) => state.master.booths);
+  const masterBoothsLoading = useSelector((state: RootState) => state.master.boothsLoading);
   const dashboard = useSelector((state: RootState) => state.dashboard);
   const [headerVersion, setHeaderVersion] = useState<'v1' | 'v2'>('v1');
   const { styles } = useAppTheme<ReturnType<typeof dashboardStyles>>(dashboardStyles);
 
   useEffect(() => {
     dispatch(checkAndSyncDatasetsAction());
-    dispatch(fetchAssignedBoothsAction(1, false, '', 2000));
   }, [dispatch]);
+
+  const handleOpenBoothFilter = useCallback(() => {
+    if (masterBooths.length === 0) {
+      dispatch(fetchMasterBoothsAction());
+    }
+  }, [dispatch, masterBooths.length]);
 
   useFocusEffect(
     useCallback(() => {
@@ -57,11 +63,18 @@ export const Dashboard: React.FC = () => {
 
   const user = auth.user;
   const role = auth.role || user?.role || 'pc_leader';
+  const hasMultipleProfiles = Array.isArray(auth?.linkedProfiles) && auth.linkedProfiles.length > 1;
   const activeElectionName = dashboard?.activeElection?.name || election?.election?.name;
 
   const handleNavigateProfile = useCallback(() => {
     if (navigation?.navigate) {
       navigation.navigate(SCREENS.PROFILE);
+    }
+  }, [navigation]);
+
+  const handleNavigateSwitchProfile = useCallback(() => {
+    if (navigation?.navigate) {
+      navigation.navigate(SCREENS.SWITCH_PROFILE);
     }
   }, [navigation]);
 
@@ -136,6 +149,7 @@ export const Dashboard: React.FC = () => {
                 mode="dark"
                 user={user}
                 onPressProfile={handleNavigateProfile}
+                onPressSwitch={hasMultipleProfiles ? handleNavigateSwitchProfile : undefined}
               />
               <View
                 style={{
@@ -148,11 +162,12 @@ export const Dashboard: React.FC = () => {
               >
                 <DashboardBoothFilter
                   variant="hero-text"
-                  booths={boothsState.booths}
-                  totalBooths={boothsState.pagination.total || dashboard.assignedBoothsCount || boothsState.booths.length}
+                  booths={masterBooths}
+                  totalBooths={dashboard.assignedBoothsCount || masterBooths.length}
                   selectedBoothId={selectedBoothId}
                   onSelectBooth={setSelectedBoothId}
-                  loading={boothsState.loading && boothsState.booths.length === 0}
+                  onOpen={handleOpenBoothFilter}
+                  loading={masterBoothsLoading && masterBooths.length === 0}
                 />
                 <TouchableOpacity
                   activeOpacity={0.85}
@@ -206,6 +221,7 @@ export const Dashboard: React.FC = () => {
                 mode="light"
                 user={user}
                 onPressProfile={handleNavigateProfile}
+                onPressSwitch={hasMultipleProfiles ? handleNavigateSwitchProfile : undefined}
               />
               <View
                 style={{
@@ -218,11 +234,12 @@ export const Dashboard: React.FC = () => {
               >
                 <DashboardBoothFilter
                   variant="light-pill"
-                  booths={boothsState.booths}
-                  totalBooths={boothsState.pagination.total || dashboard.assignedBoothsCount || boothsState.booths.length}
+                  booths={masterBooths}
+                  totalBooths={dashboard.assignedBoothsCount || masterBooths.length}
                   selectedBoothId={selectedBoothId}
                   onSelectBooth={setSelectedBoothId}
-                  loading={boothsState.loading && boothsState.booths.length === 0}
+                  onOpen={handleOpenBoothFilter}
+                  loading={masterBoothsLoading && masterBooths.length === 0}
                 />
                 <TouchableOpacity
                   activeOpacity={0.85}
@@ -277,7 +294,6 @@ export const Dashboard: React.FC = () => {
             dispatch(fetchDashboardMetricsAction(selectedBoothId || undefined));
             dispatch(fetchMySurveyScoreAction('30d'));
             dispatch(fetchProfileAndRoleAccessAction());
-            dispatch(fetchAssignedBoothsAction(1, false, '', 2000));
           }}
         >
           {/* Primary Metrics Grid Section (Booths & Voters) */}
@@ -296,16 +312,6 @@ export const Dashboard: React.FC = () => {
               onPressTurnout={handleNavigateElectionPolling}
             />
           ) : null}
-
-          {/* Role Hierarchy Counts Section */}
-          <RoleHierarchySection
-            role={role}
-            hierarchy={dashboard.hierarchy}
-            onPressHeader={() => handleNavigateTeam()}
-            onPressAcLeaders={() => handleNavigateTeam('ac_leader')}
-            onPressSupporters={() => handleNavigateTeam('supporter')}
-            onPressSubLeaders={() => handleNavigateTeam('sub_leader')}
-          />
 
           {/* Influencers & Contacts Overview Section */}
           <InfluencerOverviewSection
@@ -329,6 +335,16 @@ export const Dashboard: React.FC = () => {
             genderData={dashboard.genderData}
             onPressAge={handleNavigateVoters}
             onPressGender={handleNavigateVoters}
+          />
+
+          {/* Role Hierarchy Counts Section */}
+          <RoleHierarchySection
+            role={role}
+            hierarchy={dashboard.hierarchy}
+            onPressHeader={() => handleNavigateTeam()}
+            onPressAcLeaders={() => handleNavigateTeam('ac_leader')}
+            onPressSupporters={() => handleNavigateTeam('supporter')}
+            onPressSubLeaders={() => handleNavigateTeam('sub_leader')}
           />
         </ScrollView>
       )}

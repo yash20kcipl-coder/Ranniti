@@ -222,12 +222,13 @@ export const BulkAssignTagsModal: React.FC<BulkAssignTagsModalProps> = ({
               onPress={onConfirm}
               disabled={loading}
             >
-              {loading ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <Text style={styles.submitBtnText}>
-                  {mode === 'remove' ? t('removeTags') : t('applyTagsBtn')}
-                </Text>
+              <Text style={[styles.submitBtnText, loading && { opacity: 0 }]}>
+                {mode === 'remove' ? t('removeTags') : t('applyTagsBtn')}
+              </Text>
+              {loading && (
+                <View style={[StyleSheet.absoluteFill, { justifyContent: 'center', alignItems: 'center' }]} pointerEvents="none">
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                </View>
               )}
             </TouchableOpacity>
           </View>
