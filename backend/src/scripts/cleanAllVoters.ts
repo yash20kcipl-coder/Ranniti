@@ -58,8 +58,10 @@ async function cleanAllVoters() {
           ) as exists
         `);
         if (boothCheck.rows[0]?.exists) {
-          await tenantPool.query('UPDATE booths SET total_voters = 0, updated_at = NOW()');
-          logger.info(`[Tenant DB: ${dbName}] ✅ Reset total_voters to 0 on all booths.`);
+          await tenantPool.query(
+            'UPDATE booths SET total_voters = 0, male_count = 0, female_count = 0, other_count = 0, updated_at = NOW()'
+          );
+          logger.info(`[Tenant DB: ${dbName}] ✅ Reset voter & gender counts to 0 on all booths.`);
         }
       } catch (tErr: any) {
         logger.error(`[Tenant DB: ${dbName}] ❌ Failed to clean: ${tErr.message}`);

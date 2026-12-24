@@ -5,6 +5,7 @@ import { SCREENS } from "../../navigation/constants";
 import Storage, { STORAGE_KEYS } from "../../utils/storage";
 import { LOG_IN, LOG_OUT, SET_AUTH_LOADING, SET_LINKED_PROFILES } from "../reducers/auth";
 import { navigateToDashboard, navigateToSwitchProfile, reset } from "../../navigation/navigationUtils";
+import { clearLocalVersions } from "../../utils/syncManager";
 import { bootstrapTenantSyncAction } from "./syncActions";
 import { persistor, RESET_ALL_TENANT_DATA } from "../store";
 
@@ -406,6 +407,7 @@ export const switchProfileAction = (
 
       (globalThis as any).token = token;
       const storageWrites: Promise<any>[] = [
+        clearLocalVersions(),
         Storage.save(STORAGE_KEYS.TOKEN, token),
         Storage.save(STORAGE_KEYS.USER_DATA, user),
         Storage.save(STORAGE_KEYS.ROLE, user.role || "supporter"),

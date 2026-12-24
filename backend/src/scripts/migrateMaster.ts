@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { logger } from '../utils/logger';
-import { query, closeDbPool } from '../queries/dbPool';
+import { dbPool, closeDbPool } from '../queries/dbPool';
 
 const migrationFiles = [
   'create_master_tables.sql',
@@ -36,6 +36,7 @@ const migrationFiles = [
   'add_migrated_to_to_voters.sql',
   'create_external_influencers_table.sql',
   'add_influencer_performance_indexes.sql',
+  'add_gender_counts_to_booths.sql',
 ];
 
 export async function runMasterMigrations(): Promise<void> {
@@ -52,15 +53,23 @@ export async function runMasterMigrations(): Promise<void> {
     candidateDirs.find((dir) => fs.existsSync(dir) && fs.readdirSync(dir).some((f) => f.endsWith('.sql'))) ||
     candidateDirs[0];
 
-  for (const fileName of migrationFiles) {
-    const filePath = path.join(migrationsDir, fileName);
-    if (fs.existsSync(filePath)) {
-      const sql = fs.readFileSync(filePath, 'utf8');
-      await query(sql);
-      logger.info(`✅ Executed migration '${fileName}' on Master DB`);
-    } else {
-      logger.warn(`⚠️ Migration file not found: ${fileName}`);
+  const client = await dbPool.connect();
+  try {
+    // Allow long-running backfill migrations (e.g. booth gender counts) on large Master DBs
+    await client.query('SET statement_timeout = 300000');
+    for (const fileName of migrationFiles) {
+      const filePath = path.join(migrationsDir, fileName);
+      if (fs.existsSync(filePath)) {
+        const sql = fs.readFileSync(filePath, 'utf8');
+        await client.query(sql);
+        logger.info(`✅ Executed migration '${fileName}' on Master DB`);
+      } else {
+        logger.warn(`⚠️ Migration file not found: ${fileName}`);
+      }
     }
+  } finally {
+    await client.query('RESET statement_timeout').catch(() => {});
+    client.release();
   }
 
   logger.info('🎉 All Master Database Migrations applied successfully.');

@@ -705,6 +705,13 @@ export const hi: Record<TranslationKeys, string> = {
   createInfluencerBtn: 'प्रभावशाली व्यक्ति बनाएं',
   externalInfluencerCreated: 'बाहरी प्रभावशाली व्यक्ति सफलतापूर्वक जोड़ा गया',
   influencerCreateFailed: 'प्रभावशाली व्यक्ति नहीं जोड़ा जा सका। फिर से कोशिश करें।',
+  unlinkVotersTitle: 'जुड़े मतदाताओं को हटाएं?',
+  votersToUnlink: 'इस व्यक्ति से जुड़े मतदाता',
+  unlinkVotersMessage: 'सेव करने के बाद वे इनसे जुड़े नहीं रहेंगे।',
+  unsavedChangesTitle: 'सेव किए बिना बाहर जाएं?',
+  unsavedChangesMessage: 'इस पेज पर किए गए बदलाव मिट जाएंगे।',
+  keepEditing: 'बदलाव जारी रखें',
+  leavePage: 'बाहर जाएं',
   externalBadge: 'बाहरी',
   deleteExternalInfluencerTitle: 'बाहरी प्रभावशाली व्यक्ति हटाएं',
   deleteExternalInfluencerMessage: 'क्या आप वाकई इस बाहरी प्रभावशाली व्यक्ति को हटाना चाहते हैं? जुड़े हुए मतदाता अनलिंक हो जाएंगे।',
@@ -766,6 +773,11 @@ export const hi: Record<TranslationKeys, string> = {
   voterFemale: 'महिला',
   ageYears: 'साल',
   voterRelative: 'रिश्तेदार',
+  recentActivity: 'हाल की गतिविधि',
+  justNow: 'अभी',
+  minutesAgo: '{count} मिनट पहले',
+  hoursAgo: '{count} घंटे पहले',
+  yesterday: 'कल',
 };
 
 

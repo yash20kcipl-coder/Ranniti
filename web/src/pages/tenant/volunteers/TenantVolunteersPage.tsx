@@ -106,13 +106,6 @@ export const TenantVolunteersPage: React.FC = () => {
     dispatch(fetchVolunteerBoothCoverage());
   }, 0, [dispatch]);
 
-  // Auto-select AC if single AC available in tenant scope
-  useDebouncedEffect(() => {
-    if (acs?.length === 1 && !selectedAcFilter) {
-      setSelectedAcFilter(String(acs[0].id));
-    }
-  }, 50, [acs, selectedAcFilter]);
-
   // Leaders available as parent leader options
   const potentialParentLeaders = useMemo(() => {
     return volunteers.filter(

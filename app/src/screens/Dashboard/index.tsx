@@ -8,6 +8,7 @@ import {
   DashboardProfileCard,
   DashboardBoothFilter,
   PrimaryMetricsGrid,
+  RecentActivityCard,
   RoleHierarchySection,
   InfluencerOverviewSection,
   PoliticalViewsSection,
@@ -117,6 +118,12 @@ export const Dashboard: React.FC = () => {
       navigation.navigate(SCREENS.ELECTION_POLLING);
     }
   }, [activeElectionName, navigation]);
+
+  const handleNavigateSurveyPoints = useCallback(() => {
+    if (navigation?.navigate) {
+      navigation.navigate(SCREENS.SURVEY_POINTS);
+    }
+  }, [navigation]);
 
   const totalScore = dashboard.surveyScore?.myStats?.summary?.totalScore || 0;
   const rank = dashboard.surveyScore?.rank || 0;
@@ -328,6 +335,13 @@ export const Dashboard: React.FC = () => {
             politicalViews={dashboard.politicalViews}
             onPress={handleNavigateVoters}
           /> */}
+
+          {/* Latest updates that earned points */}
+          <RecentActivityCard
+            stats={dashboard.surveyScore.myStats}
+            loading={dashboard.surveyScore.loading}
+            onPress={handleNavigateSurveyPoints}
+          />
 
           {/* Gender Demographics & Age Analytics Section */}
           <GenderDemographicsSection

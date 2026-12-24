@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { useLanguage } from '../../../../languages';
 import { Button } from '../../../../components/Button';
 import { AUTH_CONFIG } from '../../../../constants/authConfig';
+import { formatPhoneNumber } from '../../../../utils/phoneUtils';
 import { View, Text, TouchableOpacity, Dimensions } from 'react-native';
 import { MaterialDesignIcons } from '../../../../components/MaterialDesignIcons';
 
@@ -58,13 +59,13 @@ export const OtpVerifySection: React.FC<OtpVerifySectionProps> = ({
       >
         <MaterialDesignIcons name="arrow-left" size={20} color={theme.colors.secondary} />
         <Text style={{ fontSize: 14, color: theme.colors.secondary, fontWeight: '600' }}>
-          Change Phone Number ({mobile})
+          Change Phone Number ({formatPhoneNumber(mobile)})
         </Text>
       </TouchableOpacity>
 
       <Text style={styles.welcomeTitle}>{t('enterOtpTitle')}</Text>
       <Text style={[styles.welcomeSub, { marginBottom: 10 }]}>
-        {t('enterOtpSubtitle')} +91 {mobile}
+        {t('enterOtpSubtitle')} {formatPhoneNumber(mobile)}
       </Text>
 
       {/* Modern OTP Input Field with react-native-otp-entry */}

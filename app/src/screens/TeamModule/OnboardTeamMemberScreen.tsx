@@ -28,6 +28,7 @@ import { Theme } from '../../constants/theme';
 import { Modal } from '../../components/Modal';
 import { getShadow } from '../../utils/shadow';
 import { formatRoleLabel } from '../../utils/roleLabel';
+import { formatPhoneNumber } from '../../utils/phoneUtils';
 import { rfValue } from '../../utils/responsive';
 import { FontFamily } from '../../utils/typography';
 import { SafeView } from '../../components/SafeView';
@@ -855,7 +856,7 @@ export const OnboardTeamMemberScreen: React.FC = () => {
                 />
                 <View style={styles.parentItemTextCol}>
                   <Text style={styles.parentItemName}>{item.name}</Text>
-                  <Text style={styles.parentItemRole}>{formatRoleLabel(item.role, item.roleName, t('acLeader'))} • {item.mobile || '—'}</Text>
+                  <Text style={styles.parentItemRole}>{formatRoleLabel(item.role, item.roleName, t('acLeader'))} • {item.mobile ? formatPhoneNumber(item.mobile) : '—'}</Text>
                 </View>
                 {isSelected && (
                   <MaterialDesignIcons name="check-circle" size={20} color={theme.colors.primary} />

@@ -12,6 +12,7 @@ import { View, Text, StyleSheet, TouchableOpacity, LayoutAnimation, Platform, UI
 import { fetchInfluencedVotersAction } from '../../../store/actions/influencers';
 import { Globe, Users, UserPlus, UserMinus, Trash2, Star, Home, Briefcase, MapPin, Phone, MessageCircle, ChevronDown, ChevronUp, Info } from 'lucide-react-native';
 import { openPhoneDialer, openWhatsAppChat } from '../../../utils/linkingUtils';
+import { formatPhoneNumber } from '../../../utils/phoneUtils';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -135,7 +136,7 @@ interface InfluencerCardProps {
               <View style={styles.professionRow}>
                 <Phone {...({ size: 11, color: theme.colors.textSecondary } as any)} />
                 <Text style={[styles.professionText, { color: theme.colors.textSecondary }]} numberOfLines={1}>
-                  {item.mobile}
+                  {formatPhoneNumber(item.mobile)}
                 </Text>
               </View>
             )}

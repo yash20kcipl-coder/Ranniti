@@ -626,6 +626,8 @@ export const fetchVoterByIdAction = (voterId: string) => {
         return {
           ...rawVoter,
           ...mapped,
+          // fullAddress falls back to the voter roll address for display, a form needs the saved one
+          currentAddress: rawVoter.fullAddress || '',
           boothId: rawVoter.boothId || mapped.boothId || '',
           acId: rawVoter.acId || mapped.acId || '',
           pcId: rawVoter.pcId || mapped.pcId || '',

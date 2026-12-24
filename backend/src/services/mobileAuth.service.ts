@@ -1,4 +1,5 @@
 import { ApiError } from '../utils/apiError';
+import { logger } from '../utils/logger';
 import { generateJwtToken, verifySelectionToken } from '../utils/jwt';
 import { comparePassword } from '../utils/password';
 import { AuthQueries, UserRecord } from '../queries/auth.queries';
@@ -264,9 +265,15 @@ export class MobileAuthService {
 
         const matchedUsers: { summary: VolunteerProfileSummary; user: UserRecord }[] = [];
         for (const summary of withMpin) {
-          const candidate = await VolunteerAuthQueries.findVolunteerByIdentifier(cleanMobile, summary.tenantDbName);
-          if (candidate?.mpinHash && (await comparePassword(cleanMpin, candidate.mpinHash))) {
-            matchedUsers.push({ summary, user: candidate as unknown as UserRecord });
+          try {
+            const candidate = await VolunteerAuthQueries.findVolunteerByIdentifier(cleanMobile, summary.tenantDbName);
+            if (candidate?.mpinHash && (await comparePassword(cleanMpin, candidate.mpinHash))) {
+              matchedUsers.push({ summary, user: candidate as unknown as UserRecord });
+            }
+          } catch (err: any) {
+            logger.warn(
+              `[MobileAuthService] Skipping unreachable tenant DB '${summary.tenantDbName}' during MPIN login: ${err?.message || err}`
+            );
           }
         }
 

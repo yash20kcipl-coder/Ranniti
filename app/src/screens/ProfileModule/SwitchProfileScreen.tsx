@@ -14,6 +14,7 @@ import { Check, Globe } from 'lucide-react-native';
 import { useSelector, useDispatch } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import { formatRoleLabel } from '../../utils/roleLabel';
+import { formatPhoneNumber } from '../../utils/phoneUtils';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RootState } from '../../store/store';
 import { useLanguage } from '../../languages';
@@ -28,19 +29,6 @@ import { getShadow } from '../../utils/shadow';
 import { rfValue } from '../../utils/responsive';
 import { FontFamily } from '../../utils/typography';
 import { LinkedProfileItem } from './components/ProfileSwitchSection';
-
-const formatDisplayPhone = (raw?: string) => {
-  if (!raw) return '';
-  const digits = raw.replace(/\D/g, '');
-  if (digits.length === 10) {
-    return `${digits.slice(0, 5)} ${digits.slice(5)}`;
-  }
-  if (digits.length > 10) {
-    const last10 = digits.slice(-10);
-    return `${last10.slice(0, 5)} ${last10.slice(5)}`;
-  }
-  return raw;
-};
 
 const getRoleBadgeColors = (role?: string) => {
   switch (role) {
@@ -123,7 +111,8 @@ export const SwitchProfileScreen: React.FC = () => {
     return { activeProfile: active, otherProfiles: others };
   }, [linkedProfiles]);
 
-  const displayPhone = formatDisplayPhone(user?.mobile || activeProfile?.mobile || user?.email || '');
+  const rawContact = user?.mobile || activeProfile?.mobile || user?.email || '';
+  const displayPhone = rawContact ? formatPhoneNumber(rawContact) : '';
 
   const renderAvatarTile = (item: LinkedProfileItem) => (
     <SafeImage

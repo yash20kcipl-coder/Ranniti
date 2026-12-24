@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Modal as RNModal, TouchableWithoutFeedback, ScrollView } from 'react-native';
 import { Phone, Vote, Users, MapPin, History, Award, ArrowRight, ChevronRight, X } from 'lucide-react-native';
-import { VolunteerSurveyStatsPayload, SurveyRecentUpdate } from '../../../store/reducers/dashboard';
+import { VolunteerSurveyStatsPayload } from '../../../store/reducers/dashboard';
+import { groupUpdatesByVoter } from '../../../utils/surveyActivity';
 import { getShadow } from '../../../utils/shadow';
 import { FontFamily } from '../../../utils/typography';
 import { rfValue } from '../../../utils/responsive';
@@ -46,34 +47,7 @@ export const MyPointsTab: React.FC<MyPointsTabProps> = ({ stats, theme, t }) => 
   const fieldEntries = Object.entries(stats?.fieldCounts || {}).sort(([, a], [, b]) => b - a);
   const recentUpdates = stats?.recentUpdates || [];
 
-  const groupedRecent = useMemo(() => {
-    const groups: Record<
-      string,
-      {
-        voterId: string;
-        voterName: string;
-        voterEpicNo: string;
-        totalPts: number;
-        latestAt: string;
-        items: SurveyRecentUpdate[];
-      }
-    > = {};
-    for (const item of recentUpdates) {
-      if (!groups[item.voterId]) {
-        groups[item.voterId] = {
-          voterId: item.voterId,
-          voterName: item.voterName,
-          voterEpicNo: item.voterEpicNo,
-          totalPts: 0,
-          latestAt: item.createdAt,
-          items: [],
-        };
-      }
-      groups[item.voterId].totalPts += item.pointsAwarded;
-      groups[item.voterId].items.push(item);
-    }
-    return Object.values(groups);
-  }, [recentUpdates]);
+  const groupedRecent = useMemo(() => groupUpdatesByVoter(recentUpdates), [recentUpdates]);
 
   const categories = [
     { key: 'contact', label: t('contactPoints'), pts: summary.contactPoints, color: '#10B981', Icon: Phone },

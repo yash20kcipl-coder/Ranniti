@@ -10,6 +10,7 @@ import { Skeleton } from '../../../components/Skeleton';
 import { SafeImage } from '../../../components/SafeImage';
 import { ExternalInfluencerForm } from '../../../components/ExternalInfluencerForm';
 import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
+import { formatPhoneNumber } from '../../../utils/phoneUtils';
 
 export interface InfluencerOption {
   id: string;
@@ -30,7 +31,9 @@ export const influencerName = (person: InfluencerOption): string =>
 /** What tells two people with the same name apart. */
 export const influencerDetails = (person: InfluencerOption, t: Translate): string =>
   [
-    ...(person.isExternal ? [t('externalBadge'), person.mobileNo] : [person.epicNo]),
+    ...(person.isExternal
+      ? [t('externalBadge'), person.mobileNo ? formatPhoneNumber(person.mobileNo) : '']
+      : [person.epicNo]),
     person.boothNumber && `${t('booth')} ${person.boothNumber}`,
     person.houseNo && `${t('houseNo')} ${person.houseNo}`,
   ]

@@ -65,7 +65,7 @@ const FIELD_PERMISSIONS: Record<string, VoterPermission> = {
 /** Voter roll fields that can be filled in once, but not changed afterwards. */
 const LOCKED_WHEN_FILLED = new Set([
   'epicNo', 'engFirstName', 'engMiddleName', 'engSurname', 'firstName', 'middleName', 'surname',
-  'gender', 'dob', 'mobileNo', 'email', 'aadhaarNo', 'panNo',
+  'gender', 'dob', 'aadhaarNo', 'panNo',
   'stateId', 'districtId', 'pcId', 'acId', 'boothId', 'serialNo', 'sectionNo',
 ]);
 

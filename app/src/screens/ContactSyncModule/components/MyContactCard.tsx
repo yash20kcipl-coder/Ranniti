@@ -8,6 +8,7 @@ import { rfValue } from '../../../utils/responsive';
 import { FontFamily } from '../../../utils/typography';
 import { Phone, MessageCircle, CheckCircle2, MinusCircle } from 'lucide-react-native';
 import { openPhoneDialer, openWhatsAppChat } from '../../../utils/linkingUtils';
+import { formatPhoneNumber } from '../../../utils/phoneUtils';
 
 export interface DeviceContactItem {
   id: string;
@@ -54,7 +55,7 @@ export const MyContactCard: React.FC<MyContactCardProps> = ({ item, theme }) => 
           </View>
 
           <Text style={styles.phoneText} numberOfLines={1}>
-            {item.phone}
+            {formatPhoneNumber(item.phone)}
           </Text>
         </View>
       </View>

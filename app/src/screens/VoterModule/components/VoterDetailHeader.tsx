@@ -7,6 +7,7 @@ import { TranslationKeys } from '../../../languages/en';
 import { Voter } from '../../../store/reducers/voters';
 import { SafeImage } from '../../../components/SafeImage';
 import { openPhoneDialer } from '../../../utils/linkingUtils';
+import { formatPhoneNumber } from '../../../utils/phoneUtils';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { WhatsAppTemplatePickerModal } from './WhatsAppTemplatePickerModal';
 import { Phone, MessageSquare } from 'lucide-react-native';
@@ -133,7 +134,7 @@ export const VoterDetailHeader: React.FC<VoterDetailHeaderProps> = ({ voter, t, 
           {mobile ? (
             <>
               <Text style={[styles.mobile, { color: theme.colors.text }]} selectable>
-                {mobile}
+                {formatPhoneNumber(mobile)}
               </Text>
               {contactButtons.map((button) => (
                 <TouchableOpacity

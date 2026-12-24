@@ -14,7 +14,7 @@ import {
 } from './master';
 import { AppDispatch } from '../store';
 import apiClient from '../../api/apiClient';
-import { clearLocalVersions, getLocalVersions, saveLocalVersion } from '../../utils/syncManager';
+import { clearLocalVersions, getLocalVersions, saveLocalVersions } from '../../utils/syncManager';
 
 export const checkAndSyncDatasetsAction = () => {
   return async (dispatch: AppDispatch) => {
@@ -47,8 +47,9 @@ export const checkAndSyncDatasetsAction = () => {
         };
 
         let syncedCount = 0;
+        const versionUpdates: Record<string, number> = {};
 
-        // Dispatch thunks for all stale datasets in parallel and update local storage
+        // Dispatch thunks for all stale datasets in parallel, then persist versions in one write
         await Promise.allSettled(
           staleApis.map(async (item: any) => {
             const fetcher = datasetFetchers[item.key];
@@ -56,11 +57,13 @@ export const checkAndSyncDatasetsAction = () => {
 
             await (fetcher() as any)(dispatch);
             if (item.serverVersion) {
-              await saveLocalVersion(item.key, item.serverVersion);
+              versionUpdates[item.key] = item.serverVersion;
             }
             syncedCount++;
           })
         );
+
+        await saveLocalVersions(versionUpdates);
 
         return { syncedCount, requiresSync: true };
       } catch (e) {
@@ -82,11 +85,13 @@ export const bootstrapTenantSyncAction = () => {
       const payload = res?.data?.data || res?.data || {};
       const { syncedDatasets = [], serverVersions = {} } = payload;
 
+      const versionUpdates: Record<string, number> = {};
       for (const key of syncedDatasets) {
         if (serverVersions[key]) {
-          await saveLocalVersion(key, serverVersions[key]);
+          versionUpdates[key] = serverVersions[key];
         }
       }
+      await saveLocalVersions(versionUpdates);
 
       // Also ensure Redux master stores are hydrated cleanly
       await (checkAndSyncDatasetsAction() as any)(dispatch);

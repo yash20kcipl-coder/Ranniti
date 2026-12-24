@@ -23,6 +23,12 @@ export interface VoterDemographicsFormSectionProps {
   canEditField: (key: string) => boolean;
 }
 
+// An empty text never matches, or clearing a field would pick the first record without a name
+const isSameName = (name: string | undefined, text: string): boolean => {
+  const typed = text.trim().toLowerCase();
+  return typed !== '' && (name || '').trim().toLowerCase() === typed;
+};
+
 export const VoterDemographicsFormSection: React.FC<VoterDemographicsFormSectionProps> = ({
   formData,
   setFormData,
@@ -60,13 +66,11 @@ export const VoterDemographicsFormSection: React.FC<VoterDemographicsFormSection
   }, [casteSuggestions, filteredCasteOptions]);
 
   const religionDisplayValue =
-    formData.religion ||
     formData.religionName ||
     religionOptions.find((r) => String(r.id) === String(formData.religionId))?.label ||
     '';
 
   const casteDisplayValue =
-    formData.caste ||
     formData.casteName ||
     casteOptions.find((c) => String(c.id) === String(formData.casteId))?.label ||
     '';
@@ -90,6 +94,88 @@ export const VoterDemographicsFormSection: React.FC<VoterDemographicsFormSection
     }
     return (professions || []).map((p: any) => p.name).filter(Boolean);
   }, [professions, professionCategories, formData.professionType]);
+
+  const religionOf = (caste: any) =>
+    caste?.religionId && rawReligions.find((r: any) => String(r.id) === String(caste.religionId));
+
+  // A religion brings its own castes, so a caste of another religion is removed with its sub-caste
+  const handleReligionChange = (text: string) => {
+    const religionId = religionOptions.find((r) => isSameName(r.label, text))?.id ?? '';
+    setFormData((prev: any) => {
+      const caste = rawCastes.find((c: any) => String(c.id) === String(prev.casteId));
+      const castesFit = !caste?.religionId || String(caste.religionId) === String(religionId);
+      return {
+        ...prev,
+        religionId,
+        religionName: text,
+        ...(!castesFit && { casteId: '', casteName: '', subcasteName: '' }),
+      };
+    });
+  };
+
+  const handleCasteChange = (text: string) => {
+    const matches = rawCastes.filter((c: any) => isSameName(c.name, text));
+    const caste = matches.find((c: any) => !c.parentCasteId) || matches[0];
+    const religion = religionOf(caste);
+    setFormData((prev: any) => {
+      const hadCaste = Boolean(prev.casteId || prev.casteName);
+      const isSameCaste = caste ? String(caste.id) === String(prev.casteId) : isSameName(prev.casteName, text);
+      const subcasteFits = rawCastes.some(
+        (c: any) => caste && String(c.parentCasteId) === String(caste.id) && isSameName(c.name, prev.subcasteName || ''),
+      );
+      return {
+        ...prev,
+        casteId: caste ? String(caste.id) : '',
+        casteName: caste?.name || text,
+        ...(religion && { religionId: String(religion.id), religionName: religion.name }),
+        ...(hadCaste && !isSameCaste && !subcasteFits && { subcasteName: '' }),
+      };
+    });
+  };
+
+  // Different castes can have a sub-caste with the same name, so a picked one is found by its id
+  const handleSubcasteChange = (text: string, id?: string) => {
+    const matches = rawCastes.filter((c: any) => c.parentCasteId && isSameName(c.name, text));
+    setFormData((prev: any) => {
+      const subcaste =
+        matches.find((c: any) => id && String(c.id) === String(id)) ||
+        matches.find((c: any) => String(c.parentCasteId) === String(prev.casteId)) ||
+        matches[0];
+      const caste = subcaste && rawCastes.find((c: any) => String(c.id) === String(subcaste.parentCasteId));
+      const religion = religionOf(caste);
+      return {
+        ...prev,
+        subcasteName: text,
+        ...(caste && { casteId: String(caste.id), casteName: caste.name }),
+        ...(religion && { religionId: String(religion.id), religionName: religion.name }),
+      };
+    });
+  };
+
+  const categoriesOf = (profession: string): string[] =>
+    professions
+      .filter((p: any) => isSameName(p.name, profession))
+      .map((p: any) => professionCategories.find((c: any) => String(c.id) === String(p.categoryId))?.name)
+      .filter(Boolean);
+
+  // A profession of another type is removed
+  const handleProfessionTypeChange = (text: string) => {
+    setFormData((prev: any) => {
+      const categories = categoriesOf(prev.profession || '');
+      const professionFits =
+        !text.trim() || categories.length === 0 || categories.some((name) => isSameName(name, text));
+      return { ...prev, professionType: text, ...(!professionFits && { profession: '' }) };
+    });
+  };
+
+  const handleProfessionChange = (text: string, category?: string) => {
+    const categories = category ? [category] : categoriesOf(text);
+    setFormData((prev: any) => {
+      const typeFits =
+        categories.length === 0 || categories.some((name) => isSameName(name, prev.professionType || ''));
+      return { ...prev, profession: text, ...(!typeFits && { professionType: categories[0] }) };
+    });
+  };
 
   return (
     <>
@@ -125,31 +211,7 @@ export const VoterDemographicsFormSection: React.FC<VoterDemographicsFormSection
               label={t('religion')}
               value={religionDisplayValue}
               suggestions={resolvedReligionSuggestions}
-              onChangeText={(text) => {
-                const matched = religionOptions.find(
-                  (r) => r.label.toLowerCase() === text.toLowerCase().trim(),
-                );
-                setFormData((prev: any) => ({
-                  ...prev,
-                  religionId: matched ? matched.id : '',
-                  religionName: text,
-                  casteId: prev.casteId ? '' : prev.casteId,
-                  casteName: prev.casteId ? '' : prev.casteName,
-                }));
-              }}
-              onSelectSuggestion={(item) => {
-                const name = typeof item === 'string' ? item : item.name;
-                const matched = religionOptions.find(
-                  (r) => r.label.toLowerCase() === name.toLowerCase().trim(),
-                );
-                setFormData((prev: any) => ({
-                  ...prev,
-                  religionId: matched ? matched.id : '',
-                  religionName: name,
-                  casteId: prev.casteId ? '' : prev.casteId,
-                  casteName: prev.casteId ? '' : prev.casteName,
-                }));
-              }}
+              onChangeText={handleReligionChange}
             />
           </View>
         )}
@@ -159,56 +221,7 @@ export const VoterDemographicsFormSection: React.FC<VoterDemographicsFormSection
               label={t('caste')}
               value={casteDisplayValue}
               suggestions={resolvedCasteSuggestions}
-              onChangeText={(text) => {
-                const matchedCaste = (rawCastes || []).find(
-                  (c: any) =>
-                    (c.name || '').toLowerCase().trim() === text.toLowerCase().trim() ||
-                    (c.casteName || '').toLowerCase().trim() === text.toLowerCase().trim(),
-                );
-                setFormData((prev: any) => {
-                  const updated = {
-                    ...prev,
-                    casteId: matchedCaste ? String(matchedCaste.id) : '',
-                    casteName: text,
-                  };
-                  if (matchedCaste?.religionId) {
-                    const rel = (rawReligions || []).find(
-                      (r: any) => String(r.id) === String(matchedCaste.religionId),
-                    );
-                    if (rel) {
-                      updated.religionId = String(rel.id);
-                      updated.religionName = rel.name || rel.religionName;
-                    }
-                  }
-                  return updated;
-                });
-              }}
-              onSelectSuggestion={(item) => {
-                const name = typeof item === 'string' ? item : item.name;
-                const matchedCaste = (rawCastes || []).find(
-                  (c: any) =>
-                    String(c.id) === String((item as any)?.id) ||
-                    (c.name || '').toLowerCase().trim() === name.toLowerCase().trim() ||
-                    (c.casteName || '').toLowerCase().trim() === name.toLowerCase().trim(),
-                );
-                setFormData((prev: any) => {
-                  const updated = {
-                    ...prev,
-                    casteId: matchedCaste ? String(matchedCaste.id) : '',
-                    casteName: matchedCaste?.name || name,
-                  };
-                  if (matchedCaste?.religionId) {
-                    const rel = (rawReligions || []).find(
-                      (r: any) => String(r.id) === String(matchedCaste.religionId),
-                    );
-                    if (rel) {
-                      updated.religionId = String(rel.id);
-                      updated.religionName = rel.name || rel.religionName;
-                    }
-                  }
-                  return updated;
-                });
-              }}
+              onChangeText={handleCasteChange}
             />
           </View>
         )}
@@ -220,68 +233,8 @@ export const VoterDemographicsFormSection: React.FC<VoterDemographicsFormSection
           value={formData.subcasteName || ''}
           label={t('subCaste')}
           onRemoteSearch={onSearchSubcastes}
-          onChangeText={(text) => {
-            const matchingSub = (rawCastes || []).find(
-              (c: any) =>
-                c.parentCasteId &&
-                ((c.name || '').toLowerCase().trim() === text.toLowerCase().trim() ||
-                  (c.casteName || '').toLowerCase().trim() === text.toLowerCase().trim()),
-            );
-            setFormData((prev: any) => {
-              const updated = { ...prev, subcasteName: text };
-              if (matchingSub?.parentCasteId) {
-                const parentC = (rawCastes || []).find(
-                  (c: any) => String(c.id) === String(matchingSub.parentCasteId),
-                );
-                if (parentC) {
-                  updated.casteId = String(parentC.id);
-                  updated.casteName = parentC.name || parentC.casteName;
-                  if (parentC.religionId) {
-                    const rel = (rawReligions || []).find(
-                      (r: any) => String(r.id) === String(parentC.religionId),
-                    );
-                    if (rel) {
-                      updated.religionId = String(rel.id);
-                      updated.religionName = rel.name || rel.religionName;
-                    }
-                  }
-                }
-              }
-              return updated;
-            });
-          }}
-          onSelectSuggestion={(item) => {
-            const text = typeof item === 'string' ? item : item.name;
-            const matchingSub = (rawCastes || []).find(
-              (c: any) =>
-                c.parentCasteId &&
-                ((c.name || '').toLowerCase().trim() === text.toLowerCase().trim() ||
-                  (c.casteName || '').toLowerCase().trim() === text.toLowerCase().trim() ||
-                  String(c.id) === String((item as any)?.id)),
-            );
-            setFormData((prev: any) => {
-              const updated = { ...prev, subcasteName: text };
-              if (matchingSub?.parentCasteId) {
-                const parentC = (rawCastes || []).find(
-                  (c: any) => String(c.id) === String(matchingSub.parentCasteId),
-                );
-                if (parentC) {
-                  updated.casteId = String(parentC.id);
-                  updated.casteName = parentC.name || parentC.casteName;
-                  if (parentC.religionId) {
-                    const rel = (rawReligions || []).find(
-                      (r: any) => String(r.id) === String(parentC.religionId),
-                    );
-                    if (rel) {
-                      updated.religionId = String(rel.id);
-                      updated.religionName = rel.name || rel.religionName;
-                    }
-                  }
-                }
-              }
-              return updated;
-            });
-          }}
+          onChangeText={(text) => handleSubcasteChange(text)}
+          onSelectSuggestion={(item) => typeof item !== 'string' && handleSubcasteChange(item.name, item.id)}
         />
       )}
 
@@ -290,13 +243,7 @@ export const VoterDemographicsFormSection: React.FC<VoterDemographicsFormSection
           label={t('professionType')}
           value={formData.professionType || ''}
           suggestions={professionCategorySuggestions}
-          onChangeText={(text) => {
-            setFormData((prev: any) => ({ ...prev, professionType: text }));
-          }}
-          onSelectSuggestion={(item) => {
-            const name = typeof item === 'string' ? item : item.name;
-            setFormData((prev: any) => ({ ...prev, professionType: name }));
-          }}
+          onChangeText={handleProfessionTypeChange}
         />
       )}
       {canEditField('profession') && (
@@ -305,45 +252,10 @@ export const VoterDemographicsFormSection: React.FC<VoterDemographicsFormSection
           suggestions={specificProfessionSuggestions}
           label={t('profession')}
           onRemoteSearch={onSearchProfessions}
-          onChangeText={(text) => {
-            const matchedProf = (professions || []).find(
-              (p: any) => (p.name || '').trim().toLowerCase() === text.trim().toLowerCase(),
-            );
-            setFormData((prev: any) => {
-              const updated = { ...prev, profession: text };
-              if (matchedProf && matchedProf.categoryId && !prev.professionType) {
-                const matchedCat = (professionCategories || []).find(
-                  (c: any) => String(c.id) === String(matchedProf.categoryId),
-                );
-                if (matchedCat) {
-                  updated.professionType = matchedCat.name;
-                }
-              }
-              return updated;
-            });
-          }}
-          onSelectSuggestion={(item) => {
-            const text = typeof item === 'string' ? item : item.name || '';
-            const catName =
-              typeof item === 'object' && item !== null ? item.sublabel || item.category : undefined;
-            const matchedProf = (professions || []).find(
-              (p: any) => (p.name || '').trim().toLowerCase() === text.trim().toLowerCase(),
-            );
-            setFormData((prev: any) => {
-              const updated = { ...prev, profession: text };
-              if (catName && !prev.professionType) {
-                updated.professionType = catName;
-              } else if (matchedProf && matchedProf.categoryId && !prev.professionType) {
-                const matchedCat = (professionCategories || []).find(
-                  (c: any) => String(c.id) === String(matchedProf.categoryId),
-                );
-                if (matchedCat) {
-                  updated.professionType = matchedCat.name;
-                }
-              }
-              return updated;
-            });
-          }}
+          onChangeText={(text) => handleProfessionChange(text)}
+          onSelectSuggestion={(item) =>
+            typeof item !== 'string' && handleProfessionChange(item.name, item.categoryName || item.category)
+          }
         />
       )}
     </>

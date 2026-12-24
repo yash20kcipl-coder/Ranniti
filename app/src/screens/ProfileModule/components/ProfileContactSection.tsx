@@ -4,6 +4,7 @@ import { Theme } from '../../../constants/theme';
 import { rfValue } from '../../../utils/responsive';
 import { FontFamily } from '../../../utils/typography';
 import { getShadow } from '../../../utils/shadow';
+import { formatPhoneNumber } from '../../../utils/phoneUtils';
 import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
 import toast from '../../../utils/toast';
 import { ProfileInfoTile } from './ProfileInfoTile';
@@ -15,7 +16,7 @@ interface ProfileContactSectionProps {
 }
 
 export const ProfileContactSection: React.FC<ProfileContactSectionProps> = ({ user, t, theme }) => {
-  const phone = user?.phone || user?.mobile || '—';
+  const phone = formatPhoneNumber(user?.phone || user?.mobile);
   const email = user?.email || '—';
 
   const handleCopy = (text: string, label: string) => {

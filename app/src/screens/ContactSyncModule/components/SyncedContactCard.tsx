@@ -9,6 +9,7 @@ import { Phone, MessageCircle, Trash2, Pencil } from 'lucide-react-native';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { SyncedContactVoter } from '../../../store/reducers/contactSync';
 import { openPhoneDialer, openWhatsAppChat } from '../../../utils/linkingUtils';
+import { formatPhoneNumber } from '../../../utils/phoneUtils';
 
 interface SyncedContactCardProps {
   item: SyncedContactVoter;
@@ -53,7 +54,7 @@ export const SyncedContactCard: React.FC<SyncedContactCardProps> = ({
               <Text style={styles.phoneBadgeLabel}>{t('phoneBookName')}</Text>
             </View>
             <Text style={styles.contactName} numberOfLines={1}>
-              {item.deviceContactName || item.devicePhone}
+              {item.deviceContactName || formatPhoneNumber(item.devicePhone)}
             </Text>
             {Boolean(item.voterType) && (
               <View style={styles.voterTypeBadge}>
@@ -70,7 +71,7 @@ export const SyncedContactCard: React.FC<SyncedContactCardProps> = ({
           </View>
 
           <Text style={styles.voterSub} numberOfLines={1}>
-            {item.devicePhone} | EPIC: {item.epicNo}
+            {formatPhoneNumber(item.devicePhone)} | EPIC: {item.epicNo}
           </Text>
 
           {Boolean(boothDisplay || item.houseNo) && (

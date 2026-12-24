@@ -52,8 +52,13 @@ export class AdminUserService {
     }
 
     if (filters.acId && filters.acId.trim()) {
-      conditions.push(`u.assigned_ac_id = $${idx++}`);
+      conditions.push(`(u.assigned_ac_id = $${idx} OR EXISTS (
+        SELECT 1 FROM user_booth_assignments uba_ac
+        JOIN booths b_ac ON b_ac.id = uba_ac.booth_id
+        WHERE uba_ac.user_id = u.id AND b_ac.ac_id = $${idx}
+      ))`);
       params.push(filters.acId.trim());
+      idx++;
     }
 
     if (filters.hasMobileAccess !== undefined && filters.hasMobileAccess !== '' && filters.hasMobileAccess !== 'all') {

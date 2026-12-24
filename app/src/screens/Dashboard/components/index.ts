@@ -3,6 +3,7 @@ export * from './DashboardSkeleton';
 export * from './PrimaryMetricsGrid';
 export * from './DashboardProfileCard';
 export * from './DashboardBoothFilter';
+export * from './RecentActivityCard';
 export * from './RoleHierarchySection';
 export * from './PoliticalViewsSection';
 export * from './TurnoutAnalyticsSection';

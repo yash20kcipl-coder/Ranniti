@@ -9,6 +9,7 @@ import { SafeImage } from '../../../components/SafeImage';
 import { TeamMember } from '../../../store/reducers/team';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { handleCall, handleWhatsApp } from '../../../utils/linkingUtils';
+import { formatPhoneNumber } from '../../../utils/phoneUtils';
 import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
 
 
@@ -58,7 +59,7 @@ export const TeamMemberCard: React.FC<TeamMemberCardProps> = ({
             <View style={styles.contactRow}>
               {Boolean(member.mobile) && (
                 <Text style={[styles.subText, { color: theme.colors.textSecondary }]}>
-                  {member.mobile}
+                  {formatPhoneNumber(member.mobile)}
                 </Text>
               )}
               {Boolean(member.mobile && member.email) && (

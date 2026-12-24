@@ -23,8 +23,10 @@ import { ScrollView } from '../../components';
 import { useLanguage } from '../../languages';
 import { TranslationKeys } from '../../languages/en';
 import { Button } from '../../components/Button';
+import { ConfirmModal } from '../../components/ConfirmModal';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { useSelector, useDispatch } from 'react-redux';
+import { usePreventRemove } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppDropdown, DropdownOption } from '../../components/AppDropdown';
 import { hasVoterPermission } from '../../utils/permissionUtils';
@@ -155,7 +157,7 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
     avatar: existingVoter?.avatar || existingVoter?.image || '',
     taluka: existingVoter?.taluka || '',
     village: existingVoter?.village || '',
-    fullAddress: existingVoter?.fullAddress || existingVoter?.address || '',
+    fullAddress: existingVoter?.fullAddress || '',
     voterAddress: existingVoter?.voterAddress || '',
     partyId: existingVoter?.partyId ? String(existingVoter.partyId) : '',
     familyInfluencerId: existingVoter?.familyInfluencerId ? String(existingVoter.familyInfluencerId) : '',
@@ -168,6 +170,8 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
 
   // Form values as saved on the server, used to send only what changed
   const savedFormRef = useRef<any>(formData);
+  // Values the screen filled in by itself, which do not count as the user's changes
+  const autoFilledRef = useRef<Record<string, string>>({});
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [sameAddress, setSameAddress] = useState<boolean>(
@@ -177,6 +181,8 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
     )
   );
   const [submitting, setSubmitting] = useState(false);
+  // Above 0 while the user is asked to confirm the unlinking
+  const [unlinkCount, setUnlinkCount] = useState(0);
   const [loadingInfluencers, setLoadingInfluencers] = useState(false);
   const [searchingInfluencers, setSearchingInfluencers] = useState(false);
   const [familyInfluencers, setFamilyInfluencers] = useState<any[]>([]);
@@ -191,6 +197,22 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
     hasPermission: (permission: Parameters<typeof hasVoterPermission>[1]) => hasVoterPermission(access, permission),
   };
   const canEditField = (key: string) => isVoterFieldEditable(key, fieldAccess);
+  const canEditState = canEditField('stateId');
+  const canEditDistrict = canEditField('districtId');
+
+  const hasUnsavedChanges =
+    Object.keys(buildVoterChanges(formData, { ...savedFormRef.current, ...autoFilledRef.current }, fieldAccess)).length > 0;
+  const [canLeave, setCanLeave] = useState(false);
+  // The back action that was stopped, repeated once the user agrees to lose the changes
+  const [stoppedAction, setStoppedAction] = useState<any>(null);
+  usePreventRemove(hasUnsavedChanges && !canLeave, ({ data }) => setStoppedAction(data.action));
+
+  // Leaving has to wait for the render that lifts the block above
+  useEffect(() => {
+    if (!canLeave) return;
+    if (stoppedAction) navigation.dispatch(stoppedAction);
+    else navigation.goBack();
+  }, [canLeave]);
 
   // A section with nothing to edit is left out
   const sections = (isEditing ? EDIT_ORDER : ADD_ORDER).filter((key) => SECTION_FIELDS[key].some(canEditField));
@@ -271,11 +293,12 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
               familyInfluencerId: freshVoter.familyInfluencerId ? String(freshVoter.familyInfluencerId) : '',
               socialInfluencerId: freshVoter.socialInfluencerId ? String(freshVoter.socialInfluencerId) : '',
               socialInfluencerScope: freshVoter.socialInfluencerScope || null,
+              fullAddress: freshVoter.currentAddress,
               tags: Array.isArray(freshVoter.tags) ? freshVoter.tags : saved.tags,
-              migratedTo: freshVoter.migratedTo || saved.migratedTo,
-              guardianName: freshVoter.guardianName || freshVoter.relativeName || saved.guardianName,
-              relativeName: freshVoter.relativeName || freshVoter.guardianName || saved.relativeName,
-              relation: freshVoter.relation || saved.relation,
+              migratedTo: freshVoter.migratedTo || '',
+              guardianName: freshVoter.guardianName || freshVoter.relativeName || '',
+              relativeName: freshVoter.relativeName || freshVoter.guardianName || '',
+              relation: freshVoter.relation || '',
               dob: typeof freshVoter.dob === 'string' ? freshVoter.dob.split('T')[0] : saved.dob,
               age: freshVoter.age
                 ? String(freshVoter.age)
@@ -285,62 +308,34 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
             };
             savedFormRef.current = loaded;
             setFormData((prev: any) => mergeLoadedForm(prev, saved, loaded));
-            if (freshVoter.fullAddress && freshVoter.fullAddress === freshVoter.voterAddress) {
-              setSameAddress(true);
-            }
+            setSameAddress(Boolean(loaded.fullAddress) && loaded.fullAddress === loaded.voterAddress);
           }
         })
         .catch(() => { });
     } else {
       // If adding new voter, pre-scope to volunteer's assigned jurisdiction if restricted
-      if (user?.assignedBoothIds && user.assignedBoothIds.length > 0) {
-        setFormData((prev: any) => ({ ...prev, boothId: String(user.assignedBoothIds[0]) }));
-      }
-      if (user?.assignedAcId) {
-        setFormData((prev: any) => ({ ...prev, acId: String(user.assignedAcId) }));
-      }
-      if (user?.assignedPcId) {
-        setFormData((prev: any) => ({ ...prev, pcId: String(user.assignedPcId) }));
-      }
+      const scope = {
+        ...(user?.assignedBoothIds?.length > 0 && { boothId: String(user.assignedBoothIds[0]) }),
+        ...(user?.assignedAcId && { acId: String(user.assignedAcId) }),
+        ...(user?.assignedPcId && { pcId: String(user.assignedPcId) }),
+      };
+      Object.assign(autoFilledRef.current, scope);
+      setFormData((prev: any) => ({ ...prev, ...scope }));
     }
   }, [dispatch, isEditing, existingVoter?.id]);
 
   // 2. Auto-resolve missing State, District, and PC from AC when AC master data is loaded or acId changes
   useEffect(() => {
-    if (formData.acId && acs && acs.length > 0) {
-      const matchedAc = acs.find((a: any) => String(a.id) === String(formData.acId));
-      if (matchedAc) {
-        setFormData((prev: any) => {
-          let updatedStateId = prev.stateId;
-          let updatedDistrictId = prev.districtId;
-          let updatedPcId = prev.pcId;
-          let changed = false;
-
-          if (!updatedStateId && matchedAc.stateId) {
-            updatedStateId = String(matchedAc.stateId);
-            changed = true;
-          }
-          if (!updatedDistrictId && matchedAc.districtId) {
-            updatedDistrictId = String(matchedAc.districtId);
-            changed = true;
-          }
-          if (!updatedPcId && matchedAc.pcId) {
-            updatedPcId = String(matchedAc.pcId);
-            changed = true;
-          }
-
-          if (changed) {
-            return {
-              ...prev,
-              stateId: updatedStateId,
-              districtId: updatedDistrictId,
-              pcId: updatedPcId,
-            };
-          }
-          return prev;
-        });
-      }
-    }
+    const matchedAc: any = formData.acId && acs?.find((a: any) => String(a.id) === String(formData.acId));
+    if (!matchedAc) return;
+    const filled = Object.fromEntries(
+      ['stateId', 'districtId', 'pcId']
+        .filter((key) => !formData[key] && matchedAc[key])
+        .map((key) => [key, String(matchedAc[key])])
+    );
+    if (Object.keys(filled).length === 0) return;
+    Object.assign(autoFilledRef.current, filled);
+    setFormData((prev: any) => ({ ...prev, ...filled }));
   }, [acs, formData.acId]);
 
   // 3. Fetch Booth Options when acId changes
@@ -669,10 +664,11 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
       ...prev,
       village: vObj?.name || vName || prev.village,
       taluka: talukaName || prev.taluka,
-      districtId: districtId ? String(districtId) : prev.districtId,
-      stateId: stateId ? String(stateId) : prev.stateId,
+      // The voter roll's own state and district must not follow the address
+      districtId: districtId && canEditDistrict ? String(districtId) : prev.districtId,
+      stateId: stateId && canEditState ? String(stateId) : prev.stateId,
     }));
-  }, [villages, talukas, districts]);
+  }, [villages, talukas, districts, canEditState, canEditDistrict]);
 
   const handleSelectTaluka = React.useCallback((taluka: any) => {
     const tName = typeof taluka === 'string' ? taluka : (taluka?.name || taluka?.talukaName || '');
@@ -694,28 +690,36 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
     setFormData((prev: any) => ({
       ...prev,
       taluka: tObj?.name || tName || prev.taluka,
-      districtId: tObj?.districtId ? String(tObj.districtId) : prev.districtId,
-      stateId: stateId ? String(stateId) : prev.stateId,
+      districtId: tObj?.districtId && canEditDistrict ? String(tObj.districtId) : prev.districtId,
+      stateId: stateId && canEditState ? String(stateId) : prev.stateId,
     }));
-  }, [talukas, districts]);
+  }, [talukas, districts, canEditState, canEditDistrict]);
 
   // Only editable fields are checked, because the user cannot correct the others here
   const validateForm = (): boolean => {
     const newErrors: Record<string, string> = {};
+    const isChanged = (key: string) => formData[key] !== savedFormRef.current[key];
 
-    if (canEditField('epicNo') && !formData.epicNo?.trim()) newErrors.epicNo = t('epicRequired');
-    if (canEditField('engFirstName') && !formData.engFirstName?.trim()) {
-      newErrors.engFirstName = t('firstNameRequired');
+    // A saved voter may lack these or have an old wrong number, which must not stop the user from saving other changes
+    if (!isEditing) {
+      if (!formData.epicNo?.trim()) newErrors.epicNo = t('epicRequired');
+      if (!formData.engFirstName?.trim()) newErrors.engFirstName = t('firstNameRequired');
+      if (!formData.boothId) newErrors.boothId = t('boothRequired');
     }
-    if (canEditField('boothId') && !formData.boothId) newErrors.boothId = t('boothRequired');
     if (
       canEditField('mobileNo') &&
+      isChanged('mobileNo') &&
       formData.mobileNo &&
       !/^[0-9]{10}$/.test(formData.mobileNo.replace(/[\s-]/g, ''))
     ) {
       newErrors.mobileNo = t('invalidMobile');
     }
-    if (canEditField('email') && formData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
+    if (
+      canEditField('email') &&
+      isChanged('email') &&
+      formData.email &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())
+    ) {
       newErrors.email = t('invalidEmail');
     }
 
@@ -728,8 +732,16 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
     return false;
   };
 
-  // Submit Handler
-  const handleSave = async () => {
+  // Voters the server unlinks when this voter stops being their family head or influencer
+  const getVotersToUnlink = (): number => {
+    if (!isEditing) return 0;
+    const changes = buildVoterChanges(formData, savedFormRef.current, fieldAccess);
+    const members = changes.isFamilyInfluencer === false ? Number(voterMeta?.familyInfluencedCount) || 0 : 0;
+    const followers = changes.socialInfluencerScope === null ? Number(voterMeta?.socialInfluencedCount) || 0 : 0;
+    return members + followers;
+  };
+
+  const handleSavePress = () => {
     if (!isEditing && !canCreateVoter && access?.role === 'volunteer') {
       toast.error(t('volunteerRegisterNotAllowed'));
       return;
@@ -740,6 +752,16 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
       return;
     }
 
+    const count = getVotersToUnlink();
+    if (count > 0) {
+      setUnlinkCount(count);
+      return;
+    }
+    saveVoter();
+  };
+
+  const saveVoter = async () => {
+    setUnlinkCount(0);
     setSubmitting(true);
     try {
       const { socialInfluencerId, ...voterFields } = isEditing
@@ -781,7 +803,7 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
         // The voter exists by now, so a failed link must not leave the form open to add it twice
         if (usesExternalLeader && created?.id) await linkLeader(created.id).catch(() => {});
       }
-      navigation.goBack();
+      setCanLeave(true);
     } catch (error) {
       console.error('Error saving voter:', error);
     } finally {
@@ -946,11 +968,32 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
       <View style={[styles.saveBar, { borderTopColor: theme.colors.border, paddingBottom: bottom + 12 }]}>
         <Button
           variant="primary"
-          onPress={handleSave}
+          onPress={handleSavePress}
           loading={submitting}
           title={isEditing ? t('save') : t('saveVoter')}
         />
       </View>
+
+      <ConfirmModal
+        variant="warning"
+        onConfirm={saveVoter}
+        confirmText={t('save')}
+        visible={unlinkCount > 0}
+        title={t('unlinkVotersTitle')}
+        onDismiss={() => setUnlinkCount(0)}
+        message={`${t('votersToUnlink')}: ${unlinkCount}. ${t('unlinkVotersMessage')}`}
+      />
+
+      <ConfirmModal
+        variant="warning"
+        cancelText={t('keepEditing')}
+        confirmText={t('leavePage')}
+        title={t('unsavedChangesTitle')}
+        message={t('unsavedChangesMessage')}
+        onConfirm={() => setCanLeave(true)}
+        onDismiss={() => setStoppedAction(null)}
+        visible={Boolean(stoppedAction) && !canLeave}
+      />
 
       {/* Dedicated Influencer Member Assignment Modal */}
       {isEditing && voterMeta && assignModalOpen && (
