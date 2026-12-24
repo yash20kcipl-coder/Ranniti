@@ -776,6 +776,10 @@ export const en = {
   villageLeaderDesc: 'Key village or area leader',
   applyTagsBtn: 'Apply Tags',
   assignVoters: 'Assign',
+  searchButton: 'Search',
+  searchVoterHint: 'Name, voter ID or mobile',
+  back: 'Back',
+  votersTitle: 'Voters',
 };
 
 export type TranslationKeys = keyof typeof en;

@@ -112,6 +112,8 @@ export interface VoterPagination {
   total: number;
   totalPages: number;
   hasMore: boolean;
+  /** Filters the loaded list was fetched with */
+  queryKey?: string;
 }
 
 export interface SocietyGroupItem {

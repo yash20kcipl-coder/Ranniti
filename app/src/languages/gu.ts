@@ -761,4 +761,8 @@ export const gu: Record<TranslationKeys, string> = {
   villageLeaderDesc: 'Key village or area leader',
   applyTagsBtn: 'Apply Tags',
   assignVoters: 'Assign',
+  searchButton: 'શોધો',
+  searchVoterHint: 'નામ, વોટર આઈડી અથવા મોબાઇલ',
+  back: 'પાછા',
+  votersTitle: 'મતદારો',
 };

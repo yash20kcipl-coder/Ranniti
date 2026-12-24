@@ -10,7 +10,7 @@ import {
   SET_VOTERS_PAGINATION,
   TOGGLE_VOTED_STATUS,
   UPDATE_VOTER_DETAILS,
-  VoterPagination,
+  VoterState,
   SET_VOTER_VIEW_MODE,
   SET_SOCIETIES_LIST,
   APPEND_SOCIETIES_LIST,
@@ -127,6 +127,20 @@ export const mapApiVoterToVoter = (item: any): Voter => {
   };
 };
 
+const getVotersQueryKey = (filters: VoterState['filters']) => JSON.stringify(filters);
+
+// Societies are only narrowed by these filters
+const getSocietiesQueryKey = ({ search, boothNo, acId }: VoterState['filters']) =>
+  JSON.stringify([search, boothNo, acId]);
+
+/** True when the loaded voters were fetched with different filters than the current ones */
+export const isVoterListStale = (state: VoterState) =>
+  state.pagination.queryKey !== getVotersQueryKey(state.filters);
+
+/** True when the loaded societies were fetched with different filters than the current ones */
+export const isSocietyListStale = (state: VoterState) =>
+  state.societiesPagination.queryKey !== getSocietiesQueryKey(state.filters);
+
 export const fetchVotersAction = (
   pageOrOptions: number | FetchVotersOptions = 1,
   isLoadMore: boolean = false,
@@ -140,6 +154,9 @@ export const fetchVotersAction = (
 
     const targetPage = Math.max(1, options.page ?? 1);
     const loadMore = Boolean(options.isLoadMore);
+    const queryKey = getVotersQueryKey(getState().voters.filters);
+    // A slow response must not overwrite the results of a newer search
+    const isSuperseded = () => queryKey !== getVotersQueryKey(getState().voters.filters);
 
     if (loadMore) {
       dispatch({ type: SET_VOTERS_LOADING_MORE, payload: true });
@@ -173,6 +190,7 @@ export const fetchVotersAction = (
       if (filters.society) params.society = filters.society;
 
       const response = await apiClient.get('/mobile/voters', { params });
+      if (isSuperseded()) return;
       const apiData = response?.data?.data?.voters || response?.data?.voters || [];
       const apiPagination = response?.data?.data?.pagination || response?.data?.pagination;
 
@@ -193,6 +211,7 @@ export const fetchVotersAction = (
           total,
           totalPages,
           hasMore,
+          queryKey,
         },
       });
 
@@ -202,6 +221,7 @@ export const fetchVotersAction = (
         dispatch({ type: SET_VOTERS_LIST, payload: mappedVoters });
       }
     } catch (e: any) {
+      if (isSuperseded()) return;
       console.error('Fetch voters failed:', e);
       toast.error(e?.response?.data?.message || "Failed to load voters directory.");
       if (!loadMore) {
@@ -210,7 +230,7 @@ export const fetchVotersAction = (
     } finally {
       if (loadMore) {
         dispatch({ type: SET_VOTERS_LOADING_MORE, payload: false });
-      } else {
+      } else if (!isSuperseded()) {
         dispatch({ type: SET_VOTERS_LOADING, payload: false });
       }
     }
@@ -241,20 +261,16 @@ export const setVoterFiltersAction = (filters: any) => {
       type: SET_VOTER_FILTERS,
       payload: filters,
     });
-    const state = getState().voters;
     const affectsSocieties =
       'search' in filters ||
       'boothNo' in filters ||
       'acId' in filters;
 
-    if (state.viewMode === 'societies') {
+    // Only the visible list is fetched; the other one refreshes when the user switches to it
+    if (getState().voters.viewMode !== 'societies') {
+      (fetchVotersAction(1, false) as any)(dispatch, getState);
+    } else if (affectsSocieties) {
       (fetchSocietiesAction(1, false) as any)(dispatch, getState);
-      (fetchVotersAction(1, false) as any)(dispatch, getState);
-    } else {
-      (fetchVotersAction(1, false) as any)(dispatch, getState);
-      if (affectsSocieties) {
-        (fetchSocietiesAction(1, false) as any)(dispatch, getState);
-      }
     }
   };
 };
@@ -262,11 +278,13 @@ export const setVoterFiltersAction = (filters: any) => {
 export const setVoterViewModeAction = (viewMode: 'voters' | 'societies') => {
   return (dispatch: Dispatch, getState: () => RootState) => {
     dispatch({ type: SET_VOTER_VIEW_MODE, payload: viewMode });
+    const state = getState().voters;
     if (viewMode === 'societies') {
-      const { societies } = getState().voters;
-      if (!societies || societies.length === 0) {
+      if (isSocietyListStale(state)) {
         (fetchSocietiesAction(1, false) as any)(dispatch, getState);
       }
+    } else if (isVoterListStale(state)) {
+      (fetchVotersAction(1, false) as any)(dispatch, getState);
     }
   };
 };
@@ -278,6 +296,8 @@ export const fetchSocietiesAction = (
 ) => {
   return async (dispatch: Dispatch, getState: () => RootState) => {
     const targetPage = Math.max(1, page);
+    const queryKey = getSocietiesQueryKey(getState().voters.filters);
+    const isSuperseded = () => queryKey !== getSocietiesQueryKey(getState().voters.filters);
     if (isLoadMore) {
       dispatch({ type: SET_SOCIETIES_LOADING_MORE, payload: true });
     } else {
@@ -298,6 +318,7 @@ export const fetchSocietiesAction = (
       if (filters.acId && filters.acId !== 'All') params.acId = filters.acId;
 
       const response = await apiClient.get('/mobile/voters/societies', { params });
+      if (isSuperseded()) return;
       const societies: SocietyGroupItem[] = response?.data?.data?.societies || [];
       const apiPagination = response?.data?.data?.pagination;
 
@@ -313,6 +334,7 @@ export const fetchSocietiesAction = (
           total,
           totalPages,
           hasMore,
+          queryKey,
         },
       });
 
@@ -322,12 +344,13 @@ export const fetchSocietiesAction = (
         dispatch({ type: SET_SOCIETIES_LIST, payload: societies });
       }
     } catch (e: any) {
+      if (isSuperseded()) return;
       console.error('Fetch societies error:', e);
       toast.error(e?.response?.data?.message || 'Failed to load societies');
     } finally {
       if (isLoadMore) {
         dispatch({ type: SET_SOCIETIES_LOADING_MORE, payload: false });
-      } else {
+      } else if (!isSuperseded()) {
         dispatch({ type: SET_SOCIETIES_LOADING, payload: false });
       }
     }

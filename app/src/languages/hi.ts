@@ -778,6 +778,10 @@ export const hi: Record<TranslationKeys, string> = {
   villageLeaderDesc: 'प्रमुख ग्राम या क्षेत्र नेता',
   applyTagsBtn: 'टैग लागू करें',
   assignVoters: 'असाइन करें',
+  searchButton: 'खोजें',
+  searchVoterHint: 'नाम, वोटर आईडी या मोबाइल',
+  back: 'वापस',
+  votersTitle: 'मतदाता',
 };
 
 

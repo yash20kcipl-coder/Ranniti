@@ -1,5 +1,6 @@
 import React, { memo } from 'react';
 import { useDispatch } from 'react-redux';
+import { listSize } from '../listTokens';
 import { voterListStyles } from '../styles';
 import { Voter } from '../../../store/reducers/voters';
 import { SCREENS } from '../../../navigation/constants';
@@ -11,11 +12,13 @@ import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { logVolunteerInteractionAction } from '../../../store/actions/voters';
 import { openPhoneDialer, openWhatsAppChat, openSmsComposer } from '../../../utils/linkingUtils';
-import { Phone, MessageCircle, MessageSquare, ChevronDown, CheckCircle2, Circle, CheckSquare, Square, ArrowLeftRight } from 'lucide-react-native';
+import { Phone, MessageSquare, CheckCircle2, Circle, CheckSquare, Square, ArrowLeftRight, Pencil } from 'lucide-react-native';
 
 export interface VoterCardProps {
   voter: Voter | any;
+  canEdit?: boolean;
   canEditParty?: boolean;
+  partyLogo?: string;
   t: (key: TranslationKeys) => string;
   onSelectParty?: (voterId: string) => void;
   onWhatsAppPress?: (voter: any) => void;
@@ -30,7 +33,9 @@ export interface VoterCardProps {
 
 export const VoterCard: React.FC<VoterCardProps> = memo(({
   voter,
+  canEdit = false,
   canEditParty = true,
+  partyLogo,
   onSelectParty,
   onWhatsAppPress,
   onSmsPress,
@@ -48,6 +53,30 @@ export const VoterCard: React.FC<VoterCardProps> = memo(({
   const englishName = voter.englishName || voter.engName || '';
   const voterMobile = voter.mobile || voter.mobileNo || '';
   const hasVoted = Boolean(voter.hasVoted ?? voter.isVoted);
+
+  const partyShortName = voter.partyAbbreviation || voter.supportingParty;
+  const isUndecided =
+    !partyShortName ||
+    String(partyShortName).trim().toLowerCase() === 'undecided';
+
+  const partyContent = (
+    <>
+      {!isUndecided && partyLogo ? (
+        <SafeImage
+          uri={partyLogo}
+          name={partyShortName}
+          resizeMode="contain"
+          style={styles.partyLogo}
+          containerStyles={styles.partyLogo}
+        />
+      ) : (
+        <MaterialDesignIcons name="flag-variant-outline" size={listSize.icon} color="#64748B" />
+      )}
+      {!isUndecided && (
+        <Text style={styles.partyText} numberOfLines={1}>{partyShortName}</Text>
+      )}
+    </>
+  );
 
   const handleCall = () => {
     if (voter?.id) {
@@ -82,12 +111,31 @@ export const VoterCard: React.FC<VoterCardProps> = memo(({
     navigation.navigate(SCREENS.VOTER_DETAIL, { voter });
   };
 
+  const handleEditPress = () => {
+    navigation.navigate(SCREENS.ADD_EDIT_VOTER, { voter });
+  };
+
   return (
-    <View style={[styles.voterCard, hasVoted && styles.voterCardVoted]}>
+    <View style={[styles.voterRow, Boolean(onToggleVote) && styles.voterCard, hasVoted && styles.voterCardVoted]}>
       {/* Top Header Row */}
       <View style={styles.cardHeader}>
+        {selectionMode && (
+          <TouchableOpacity
+            hitSlop={10}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: isSelected }}
+            accessibilityLabel={englishName || hindiName}
+            onPress={() => onToggleSelect?.(voter.id)}
+          >
+            {isSelected ? (
+              <CheckSquare {...({ size: listSize.icon, color: '#1E40AF' } as any)} />
+            ) : (
+              <Square {...({ size: listSize.icon, color: '#94A3B8' } as any)} />
+            )}
+          </TouchableOpacity>
+        )}
         <TouchableOpacity
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}
+          style={styles.voterPressable}
           activeOpacity={0.7}
           onPress={() => {
             if (selectionMode && onToggleSelect) {
@@ -104,83 +152,44 @@ export const VoterCard: React.FC<VoterCardProps> = memo(({
         >
           <SafeImage
             placeholderType="avatar"
-            style={styles.voterPhoto}
+            style={styles.avatar}
+            textStyle={styles.avatarText}
             name={englishName || hindiName}
             uri={voter.image || voter.avatar}
-            containerStyles={styles.avatarContainer}
+            containerStyles={styles.avatar}
           />
 
           <View style={styles.voterInfo}>
-            {/* Phone Book Contact Name Badge if matched */}
-            {Boolean(voter.phoneContactName) && (
-              <View style={styles.phoneContactBadge}>
-                <Phone {...({ size: 9, color: '#15803D' } as any)} />
-                <Text style={styles.phoneContactText} numberOfLines={1}>
-                  {t('savedInPhone')}: {voter.phoneContactName}
-                </Text>
-              </View>
-            )}
-
             {/* Main Title: English Name + Shifted Icon */}
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text style={[styles.voterName, { flexShrink: 1 }]} numberOfLines={1}>
+            <View style={styles.nameRow}>
+              <Text style={styles.voterName} numberOfLines={1}>
                 {englishName || hindiName}
               </Text>
               {(Boolean(voter.isShifted) || String(voter.status || '').toUpperCase() === 'SHIFTED' || Boolean(voter.migratedTo)) && (
-                <ArrowLeftRight {...({ size: 11, color: '#B45309' } as any)} />
+                <ArrowLeftRight {...({ size: listSize.smallIcon, color: '#B45309' } as any)} />
               )}
             </View>
 
             {/* Subtitle: Hindi / Native Name */}
             {Boolean(hindiName && englishName && hindiName !== englishName) && (
-              <Text style={styles.englishNameText} numberOfLines={1}>
+              <Text style={styles.nativeName} numberOfLines={1}>
                 {hindiName}
               </Text>
             )}
 
-            <View style={styles.locationRow}>
-              <Text style={styles.locationText} numberOfLines={1}>
-                {[voter.boothNo, voter.wardNo, voter.acName].filter(Boolean).join(' • ')}
+            {/* Matching contact saved in the phone book */}
+            {Boolean(voter.phoneContactName) && (
+              <Text style={styles.tagText} numberOfLines={1}>
+                {t('savedInPhone')}: {voter.phoneContactName}
               </Text>
-            </View>
+            )}
 
             {Array.isArray(voter.tags) && voter.tags.length > 0 && (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
-                {voter.tags.map((tagVal: string) => {
-                  const isBoothTeam = tagVal === 'booth_team';
-                  return (
-                    <View
-                      key={tagVal}
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 4,
-                        paddingHorizontal: 6,
-                        paddingVertical: 2,
-                        borderRadius: 6,
-                        backgroundColor: isBoothTeam ? '#ECFDF5' : '#F0F9FF',
-                        borderWidth: 1,
-                        borderColor: isBoothTeam ? '#A7F3D0' : '#BAE6FD',
-                      }}
-                    >
-                      <MaterialDesignIcons
-                        name={isBoothTeam ? 'account-group' : 'home-account'}
-                        size={11}
-                        color={isBoothTeam ? '#047857' : '#0369A1'}
-                      />
-                      <Text
-                        style={{
-                          fontSize: 10,
-                          fontWeight: '600',
-                          color: isBoothTeam ? '#047857' : '#0369A1',
-                        }}
-                      >
-                        {isBoothTeam ? t('boothTeam') : t('villageLeader')}
-                      </Text>
-                    </View>
-                  );
-                })}
-              </View>
+              <Text style={styles.tagText} numberOfLines={1}>
+                {voter.tags
+                  .map((tag: string) => (tag === 'booth_team' ? t('boothTeam') : t('villageLeader')))
+                  .join(', ')}
+              </Text>
             )}
           </View>
         </TouchableOpacity>
@@ -192,75 +201,87 @@ export const VoterCard: React.FC<VoterCardProps> = memo(({
               style={styles.partyTag}
               onPress={() => onSelectParty(voter.id)}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={partyShortName}
             >
-              <Text style={styles.partyText}>{voter.supportingParty}</Text>
-              <ChevronDown {...({ size: 12, color: "#1E40AF" } as any)} />
+              {partyContent}
             </TouchableOpacity>
           ) : (
-            <View style={[styles.partyTag, { opacity: 0.9 }]}>
-              <Text style={styles.partyText}>{voter.supportingParty}</Text>
+            <View style={styles.partyTag} accessibilityLabel={partyShortName}>
+              {partyContent}
             </View>
           )
         ) : null}
       </View>
 
-      {/* Bottom Row: Demographics & Quick Actions */}
+      {/* Bottom Row: Quick Actions, Booth & Serial Number */}
       <View style={styles.bottomRow}>
-        {/* <View style={styles.badgeRow}>
-          <View style={styles.epicBadge}>
-            <Text style={styles.epicText}>EPIC: {voter.epicNo}</Text>
-            </View>
-          <View style={styles.metaBadge}>
-            <Text style={styles.metaText}>{voter.gender} • {voter.age} yrs</Text>
-        </View>
-        </View> */}
         <View style={styles.actionsBar}>
           {Boolean(voterMobile) && (
             <>
               <TouchableOpacity
-                style={styles.actionBtn}
+                hitSlop={4}
+                style={[styles.contactBtn, { backgroundColor: '#E8EEFD' }]}
                 onPress={handleCall}
+                accessibilityRole="button"
+                accessibilityLabel={t('call')}
                 activeOpacity={0.7}
               >
-                <Phone {...({ size: 12, color: "#2563EB" } as any)} />
-                <Text style={[styles.actionBtnText, { color: '#2563EB' }]}>{t('call')}</Text>
+                <Phone {...({ size: listSize.icon, color: "#1E40AF" } as any)} />
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={styles.actionBtn}
+                hitSlop={4}
+                style={[styles.contactBtn, { backgroundColor: '#E3F6EA' }]}
                 onPress={handleWhatsApp}
+                accessibilityRole="button"
+                accessibilityLabel={t('whatsApp')}
                 activeOpacity={0.7}
               >
-                <MessageCircle {...({ size: 12, color: "#16A34A" } as any)} />
-                <Text style={[styles.actionBtnText, { color: '#16A34A' }]}>{t('whatsApp')}</Text>
+                <MaterialDesignIcons name="whatsapp" size={20} color="#157A3C" />
               </TouchableOpacity>
 
               {!onToggleVote && (
                 <TouchableOpacity
-                  style={styles.actionBtn}
+                  hitSlop={4}
+                  style={[styles.contactBtn, { backgroundColor: '#F1EBFD' }]}
                   onPress={handleSms}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('sms')}
                   activeOpacity={0.7}
                 >
-                  <MessageSquare {...({ size: 12, color: "#7E22CE" } as any)} />
-                  <Text style={[styles.actionBtnText, { color: '#7E22CE' }]}>{t('sms')}</Text>
+                  <MessageSquare {...({ size: listSize.icon, color: "#6D28D9" } as any)} />
                 </TouchableOpacity>
               )}
             </>
+          )}
+
+          {canEdit && (
+            <TouchableOpacity
+              hitSlop={4}
+              style={[styles.contactBtn, { backgroundColor: '#EEF1F6' }]}
+              onPress={handleEditPress}
+              accessibilityRole="button"
+              accessibilityLabel={t('edit')}
+              activeOpacity={0.7}
+            >
+              <Pencil {...({ size: listSize.icon, color: '#475569' } as any)} />
+            </TouchableOpacity>
           )}
 
           {onToggleVote && (
             <TouchableOpacity
               style={[
                 styles.actionBtn,
-                hasVoted && { backgroundColor: '#DCFCE7' },
+                hasVoted && styles.actionBtnVoted,
               ]}
               onPress={() => onToggleVote(voter)}
               activeOpacity={0.7}
             >
               {hasVoted ? (
-                <CheckCircle2 {...({ size: 12, color: '#16A34A' } as any)} />
+                <CheckCircle2 {...({ size: listSize.icon, color: '#16A34A' } as any)} />
               ) : (
-                <Circle {...({ size: 12, color: '#64748B' } as any)} />
+                <Circle {...({ size: listSize.icon, color: '#64748B' } as any)} />
               )}
               <Text
                 style={[
@@ -273,19 +294,19 @@ export const VoterCard: React.FC<VoterCardProps> = memo(({
             </TouchableOpacity>
           )}
         </View>
-        {selectionMode && (
-          <TouchableOpacity
-            onPress={() => onToggleSelect?.(voter.id)}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            style={{ marginLeft: 'auto', paddingLeft: 8, justifyContent: 'center' }}
-          >
-            {isSelected ? (
-              <CheckSquare {...({ size: 20, color: '#4F46E5' } as any)} />
-            ) : (
-              <Square {...({ size: 20, color: '#94A3B8' } as any)} />
-            )}
-          </TouchableOpacity>
-        )}
+
+        <View style={styles.boothInfo}>
+          {Boolean(voter.boothNo) && (
+            <Text style={styles.locationText} numberOfLines={2}>
+              {voter.boothNo}
+            </Text>
+          )}
+          {Boolean(voter.serialNo) && (
+            <Text style={styles.serialNoText} numberOfLines={1}>
+              {t('serialNo')} {voter.serialNo}
+            </Text>
+          )}
+        </View>
       </View>
     </View>
   );
