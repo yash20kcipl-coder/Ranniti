@@ -12,8 +12,7 @@ export type VoterFormSection =
   | 'family'
   | 'personal'
   | 'status'
-  | 'voting'
-  | 'more';
+  | 'voting';
 
 /** Permission the server asks for before it accepts a change to each field. */
 const FIELD_PERMISSIONS: Record<string, VoterPermission> = {
@@ -77,16 +76,16 @@ const LINKED_FIELDS = [
 
 export const SECTION_FIELDS: Record<VoterFormSection, string[]> = {
   party: ['partyId'],
-  influencer: ['socialInfluencerId'],
-  contact: ['mobileNo'],
-  family: ['guardianName', 'relation', 'familyInfluencerId', 'houseNo', 'village', 'fullAddress'],
+  influencer: ['socialInfluencerId', 'tags'],
+  contact: ['mobileNo', 'email'],
+  family: ['guardianName', 'relation', 'familyInfluencerId', 'houseNo', 'taluka', 'village', 'fullAddress', 'voterAddress'],
   personal: [
     'engFirstName', 'engMiddleName', 'engSurname', 'firstName', 'middleName', 'surname',
-    'gender', 'dob', 'bloodGroup', 'aadhaarNo', 'religionId', 'casteId', 'profession',
+    'gender', 'dob', 'bloodGroup', 'aadhaarNo', 'panNo',
+    'religionId', 'casteId', 'subcasteName', 'professionType', 'profession',
   ],
   status: ['status', 'isDead', 'migratedTo'],
   voting: ['epicNo', 'stateId', 'districtId', 'pcId', 'acId', 'boothId', 'serialNo', 'sectionNo'],
-  more: ['email', 'taluka', 'voterAddress', 'panNo', 'subcasteName', 'professionType', 'tags'],
 };
 
 interface FieldAccess {

@@ -67,15 +67,14 @@ const SECTIONS: Record<VoterFormSection, { label: TranslationKeys; icon: string 
   personal: { label: 'voterPersonalDetails', icon: 'account-details-outline' },
   status: { label: 'voterStatus', icon: 'format-list-bulleted' },
   voting: { label: 'votingDetails', icon: 'card-account-details-outline' },
-  more: { label: 'addMoreDetails', icon: 'plus' },
 };
 
 // Editing starts with what volunteers update most, adding starts with the required details
 const EDIT_ORDER: VoterFormSection[] = [
-  'party', 'influencer', 'contact', 'family', 'personal', 'status', 'voting', 'more',
+  'party', 'influencer', 'contact', 'family', 'personal', 'status', 'voting',
 ];
 const ADD_ORDER: VoterFormSection[] = [
-  'voting', 'personal', 'contact', 'family', 'party', 'influencer', 'status', 'more',
+  'voting', 'personal', 'contact', 'family', 'party', 'influencer', 'status',
 ];
 
 const EXTERNAL_EPIC = 'EXTERNAL';
@@ -801,7 +800,7 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
       } else {
         const created = await dispatch(addVoterAction(voterFields, t));
         // The voter exists by now, so a failed link must not leave the form open to add it twice
-        if (usesExternalLeader && created?.id) await linkLeader(created.id).catch(() => {});
+        if (usesExternalLeader && created?.id) await linkLeader(created.id).catch(() => { });
       }
       setCanLeave(true);
     } catch (error) {
@@ -878,7 +877,14 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
           />
         );
       case 'influencer':
-        return renderInfluencerChoice('social');
+        return (
+          <>
+            {showsField('socialInfluencerId') && renderInfluencerChoice('social')}
+            {showsField('tags') && (
+              <VoterTagsField t={t} theme={theme} tags={formData.tags} onChange={(tags) => updateForm({ tags })} />
+            )}
+          </>
+        );
       case 'contact':
         return <VoterContactFormSection {...fieldProps} />;
       case 'family':
@@ -911,15 +917,6 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
             boothOptions={boothOptions}
             districtOptions={districtOptions}
           />
-        );
-      case 'more':
-        return (
-          <>
-            <VoterContactFormSection {...fieldProps} />
-            {addressFields}
-            {demographicFields}
-            <VoterTagsField t={t} theme={theme} tags={formData.tags} onChange={(tags) => updateForm({ tags })} />
-          </>
         );
     }
   };

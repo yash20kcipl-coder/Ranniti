@@ -231,7 +231,9 @@ export const SurveyPointsScreen: React.FC<any> = ({ navigation }) => {
       >
         <View style={styles.memberModalHeader}>
           <Text style={[styles.memberModalTitle, { color: theme.colors.text }]}>
-            {surveyScore.selectedMemberStats?.volunteer?.name || t('myTeamPoints')}
+            {surveyScore.memberLoading
+              ? t('myTeamPoints')
+              : surveyScore.selectedMemberStats?.volunteer?.name || t('myTeamPoints')}
           </Text>
           <TouchableOpacity
             onPress={() => setMemberModalVisible(false)}
@@ -245,7 +247,11 @@ export const SurveyPointsScreen: React.FC<any> = ({ navigation }) => {
             <ActivityIndicator size="large" color={theme.colors.primary} />
           </View>
         ) : (
-          <ScrollView showsVerticalScrollIndicator={false} style={styles.memberModalScroll}>
+          <ScrollView
+            useFlex={false}
+            showsVerticalScrollIndicator={false}
+            style={styles.memberModalScroll}
+          >
             <MyPointsTab stats={surveyScore.selectedMemberStats} theme={theme} t={t} />
           </ScrollView>
         )}
@@ -399,8 +405,8 @@ const styles = StyleSheet.create({
   memberModalBox: {
     borderRadius: 20,
     padding: 16,
-    maxHeight: '82%',
-    width: '92%',
+    maxHeight: '95%',
+    width: '95%',
   },
   memberModalHeader: {
     flexDirection: 'row',
@@ -413,7 +419,7 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.bodyBold,
   },
   memberModalScroll: {
-    maxHeight: 440,
+    maxHeight: 1000,
   },
 });
 
