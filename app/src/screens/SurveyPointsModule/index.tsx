@@ -1,51 +1,127 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
+import React, { useState, useCallback, useMemo, useRef } from 'react';
+import {
+  View,
+  Text,
+  StatusBar,
+  StyleSheet,
+  TouchableOpacity,
+  useWindowDimensions,
+} from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
-import { Award, Trophy, Users, Sparkles, ListChecks } from 'lucide-react-native';
-import { SafeView, AppHeader, ScrollView, Modal } from '../../components';
+import { TabView, Route } from 'react-native-tab-view';
+import { useFocusEffect } from '@react-navigation/native';
+import { Trophy, Sparkles, Award, ListChecks } from 'lucide-react-native';
+import { AppHeader, AppModal, ScrollView } from '../../components';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { useLanguage } from '../../languages';
 import { RootState } from '../../store/store';
+import { SCREENS } from '../../navigation/constants';
+import { mapApiVoterToVoter } from '../../store/actions/voters';
+import { NextSurveyVoterItem } from '../../store/reducers/dashboard';
+import { loadSkippedVoterIds, saveSkippedVoterId } from '../../utils/nextQueueSkips';
 import {
   fetchMySurveyScoreAction,
+  fetchNextSurveyVotersAction,
+  fetchPendingFieldsAction,
   fetchTeamMemberSurveyScoreAction,
 } from '../../store/actions/dashboard';
-import { getShadow } from '../../utils/shadow';
+import { listSize, listText } from '../VoterModule/listTokens';
 import { FontFamily } from '../../utils/typography';
 import { rfValue } from '../../utils/responsive';
 import { SurveyPointsSkeleton } from './components/SurveyPointsSkeleton';
 import { MyPointsTab } from './components/MyPointsTab';
 import { PointRulesTab } from './components/PointRulesTab';
 import { TeamPointsTab } from './components/TeamPointsTab';
+import { NextVotersSection } from './components/NextVotersSection';
 
-type TabKey = 'my' | 'rules' | 'team';
+type TabKey = 'my' | 'next' | 'team';
 type TimeRangeKey = 'today' | '7d' | '30d' | 'all';
 
-export const SurveyPointsScreen: React.FC<any> = ({ navigation }) => {
+export const SurveyPointsScreen: React.FC<any> = ({ navigation, route }) => {
   const { theme } = useAppTheme();
   const { t } = useLanguage();
   const dispatch = useDispatch<any>();
+  const layout = useWindowDimensions();
+
+  const initialTab = route?.params?.initialTab as TabKey | undefined;
+  const scopedBoothId = route?.params?.boothId as string | undefined;
 
   const surveyScore = useSelector((state: RootState) => state.dashboard.surveyScore);
-  const [activeTab, setActiveTab] = useState<TabKey>('my');
+  const pendingFields = useSelector((state: RootState) => state.dashboard.pendingFields);
+  const pendingFieldsLoading = useSelector((state: RootState) => state.dashboard.pendingFieldsLoading);
+  const userId = useSelector((state: RootState) => state.auth.user?.id as string | undefined);
+  const [tabIndex, setTabIndex] = useState(initialTab === 'next' ? 1 : 0);
   const [timeRange, setTimeRange] = useState<TimeRangeKey>('30d');
+  const [rulesModalVisible, setRulesModalVisible] = useState(false);
   const [memberModalVisible, setMemberModalVisible] = useState(false);
+  const skippedIdsRef = useRef<string[]>([]);
 
   const loadData = useCallback(
     (range: TimeRangeKey) => {
       dispatch(fetchMySurveyScoreAction(range));
+      dispatch(fetchPendingFieldsAction(scopedBoothId));
+      loadSkippedVoterIds(userId).then((ids) => {
+        skippedIdsRef.current = ids;
+        dispatch(
+          fetchNextSurveyVotersAction({
+            boothId: scopedBoothId,
+            excludeIds: ids,
+            limit: 10,
+          })
+        );
+      });
     },
-    [dispatch]
+    [dispatch, userId, scopedBoothId]
   );
 
-  useEffect(() => {
-    loadData(timeRange);
-  }, [loadData, timeRange]);
+  useFocusEffect(
+    useCallback(() => {
+      loadData(timeRange);
+    }, [loadData, timeRange])
+  );
 
   const handleSelectMember = (memberId: string) => {
     setMemberModalVisible(true);
     dispatch(fetchTeamMemberSurveyScoreAction(memberId));
   };
+
+  const handlePressNextVoter = useCallback(
+    (item: NextSurveyVoterItem) => {
+      navigation.navigate(SCREENS.ADD_EDIT_VOTER, {
+        voter: mapApiVoterToVoter(item),
+      });
+    },
+    [navigation]
+  );
+
+  const handleSkipNextVoter = useCallback(
+    (voterId: string) => {
+      if (!skippedIdsRef.current.includes(voterId)) {
+        skippedIdsRef.current = [voterId, ...skippedIdsRef.current].slice(0, 200);
+      }
+      if (!userId) {
+        dispatch(
+          fetchNextSurveyVotersAction({
+            boothId: scopedBoothId,
+            excludeIds: skippedIdsRef.current,
+            limit: 10,
+          })
+        );
+        return;
+      }
+      saveSkippedVoterId(userId, voterId).then((ids) => {
+        skippedIdsRef.current = ids;
+        dispatch(
+          fetchNextSurveyVotersAction({
+            boothId: scopedBoothId,
+            excludeIds: ids,
+            limit: 10,
+          })
+        );
+      });
+    },
+    [dispatch, userId, scopedBoothId]
+  );
 
   const mySummary = surveyScore.myStats?.summary || {
     totalScore: 0,
@@ -66,82 +142,213 @@ export const SurveyPointsScreen: React.FC<any> = ({ navigation }) => {
     { key: 'all', label: t('allTime') },
   ];
 
-  const tabs: { key: TabKey; label: string; Icon: any; count?: number }[] = [
-    { key: 'my', label: t('myPoints'), Icon: Award },
-    { key: 'rules', label: t('pointRules'), Icon: ListChecks },
-    ...(hasTeam
-      ? [{ key: 'team' as TabKey, label: t('myTeamPoints'), Icon: Users, count: surveyScore.teamScores.length }]
-      : []),
-  ];
+  const tabs = useMemo<Array<{ key: TabKey; title: string; count?: number }>>(
+    () => [
+      { key: 'my', title: t('myPoints') },
+      { key: 'next', title: t('nextTenTab') },
+      ...(hasTeam
+        ? [{ key: 'team' as TabKey, title: t('myTeamPoints'), count: surveyScore.teamScores.length }]
+        : []),
+    ],
+    [t, surveyScore.nextVoters?.length, hasTeam, surveyScore.teamScores.length]
+  );
+
+  const safeIndex = Math.min(tabIndex, Math.max(0, tabs.length - 1));
+  const routes = useMemo<Route[]>(
+    () => tabs.map((tab) => ({ key: tab.key, title: tab.title })),
+    [tabs]
+  );
+
+  const renderScene = useCallback(
+    ({ route }: { route: Route }) => {
+      if (surveyScore.loading && !surveyScore.myStats) {
+        return <SurveyPointsSkeleton />;
+      }
+
+      switch (route.key) {
+        case 'next':
+          return (
+            <ScrollView
+              style={styles.scroll}
+              showsVerticalScrollIndicator={false}
+              refreshApi={() => loadData(timeRange)}
+              contentContainerStyle={styles.content}
+            >
+              <NextVotersSection
+                voters={surveyScore.nextVoters || []}
+                rules={surveyScore.rules}
+                loading={Boolean(surveyScore.nextVotersLoading)}
+                pendingFields={pendingFields}
+                pendingLoading={pendingFieldsLoading}
+                onPressVoter={handlePressNextVoter}
+                onSkipVoter={handleSkipNextVoter}
+                theme={theme}
+                t={t}
+              />
+            </ScrollView>
+          );
+        case 'team':
+          return (
+            <ScrollView
+              style={styles.scroll}
+              showsVerticalScrollIndicator={false}
+              refreshApi={() => loadData(timeRange)}
+              contentContainerStyle={styles.content}
+            >
+              <TeamPointsTab
+                teamScores={surveyScore.teamScores}
+                onSelectMember={handleSelectMember}
+                theme={theme}
+                t={t}
+              />
+            </ScrollView>
+          );
+        case 'my':
+        default:
+          return (
+            <ScrollView
+              style={styles.scroll}
+              showsVerticalScrollIndicator={false}
+              refreshApi={() => loadData(timeRange)}
+              contentContainerStyle={styles.content}
+            >
+              <MyPointsTab stats={surveyScore.myStats} theme={theme} t={t} />
+            </ScrollView>
+          );
+      }
+    },
+    [
+      surveyScore.loading,
+      surveyScore.myStats,
+      surveyScore.nextVoters,
+      surveyScore.nextVotersLoading,
+      surveyScore.rules,
+      surveyScore.teamScores,
+      pendingFields,
+      pendingFieldsLoading,
+      loadData,
+      timeRange,
+      handlePressNextVoter,
+      handleSkipNextVoter,
+      theme,
+      t,
+    ]
+  );
 
   return (
-    <SafeView style={[styles.container, { backgroundColor: theme.colors.background }]}>
+    <View style={[styles.container, { backgroundColor: theme.colors.surface }]}>
+      <StatusBar barStyle="light-content" />
+
       <AppHeader
-        showBack={true}
+        noShadow
+        showBack
         variant="primary"
         statusBar="hidden"
-        style={styles.headerShell}
         title={t('surveyPointsTitle')}
         onBack={() => navigation.goBack()}
+        style={[styles.header, { backgroundColor: theme.colors.header }]}
+        rightElement={
+          <TouchableOpacity
+            activeOpacity={0.7}
+            style={styles.headerIconBtn}
+            onPress={() => setRulesModalVisible(true)}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityRole="button"
+            accessibilityLabel={t('pointRules')}
+          >
+            <ListChecks size={18} color="#FFFFFF" />
+          </TouchableOpacity>
+        }
         bottomContent={
-          <View style={styles.heroWrap}>
-            <View style={styles.heroTopRow}>
-              <View>
-                <Text style={styles.heroOverline}>{t('totalScore')}</Text>
-                <View style={styles.heroScoreRow}>
-                  <Text style={styles.heroScoreValue}>{mySummary.totalScore}</Text>
-                  <Text style={styles.heroScoreUnit}>{t('ptsSuffix')}</Text>
+          <View style={styles.headerBody}>
+            {/* Score Hero */}
+            <View style={styles.heroRow}>
+              <View style={styles.heroLeft}>
+                <View style={styles.scoreLine}>
+                  <Text style={styles.scoreValue}>{mySummary.totalScore.toLocaleString()}</Text>
+                  <Text style={styles.scoreUnit}>{t('ptsSuffix')}</Text>
+                </View>
+                <View style={styles.heroMetaRow}>
+                  <View style={styles.metaItem}>
+                    <Sparkles size={12} color="#FDE047" />
+                    <Text style={styles.metaText}>
+                      {mySummary.votersSurveyed} {t('votersSurveyed')}
+                    </Text>
+                  </View>
+                  <Text style={styles.metaDot}>·</Text>
+                  <View style={styles.metaItem}>
+                    <Award size={12} color="rgba(255,255,255,0.82)" />
+                    <Text style={styles.metaText}>
+                      {mySummary.fieldsUpdated} {t('fieldsEnriched')}
+                    </Text>
+                  </View>
                 </View>
               </View>
 
-              <View style={styles.goldRankPill}>
+              <View style={styles.rankPill}>
                 <Trophy size={13} color="#0F172A" />
-                <Text style={styles.goldRankText}>
-                  #{surveyScore.rank || 1} {t('campaignRank')}
+                <Text style={styles.rankText}>
+                  #{surveyScore.rank || 1}
                 </Text>
               </View>
             </View>
 
-            <View style={styles.heroMetaRow}>
-              <View style={styles.heroStatItem}>
-                <Sparkles size={13} color="#FDE047" />
-                <Text style={styles.heroStatText}>
-                  {mySummary.votersSurveyed} {t('votersSurveyed')}
-                </Text>
-              </View>
-              <Text style={styles.heroDot}>•</Text>
-              <View style={styles.heroStatItem}>
-                <Award size={13} color="rgba(255,255,255,0.85)" />
-                <Text style={styles.heroStatText}>
-                  {mySummary.fieldsUpdated} {t('fieldsEnriched')}
-                </Text>
-              </View>
+            {/* Time Range Segmented Track (or Queue Hint on Next 10 tab — fixed height avoids tab jump) */}
+            <View style={styles.rangeTrack}>
+              {tabs[safeIndex]?.key === 'next' ? (
+                <View style={styles.queueHintWrap}>
+                  <Text style={styles.queueHintText} numberOfLines={1}>
+                    {t('nextQueueHint')}
+                  </Text>
+                </View>
+              ) : (
+                timeRanges.map((r) => {
+                  const active = timeRange === r.key;
+                  return (
+                    <TouchableOpacity
+                      key={r.key}
+                      activeOpacity={0.8}
+                      onPress={() => setTimeRange(r.key)}
+                      style={[styles.rangeItem, active && styles.rangeItemActive]}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.rangeText,
+                          active
+                            ? { color: theme.colors.header }
+                            : styles.rangeTextInactive,
+                        ]}
+                      >
+                        {r.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })
+              )}
             </View>
 
-            {/* Integrated Time Range Pills */}
-            <View style={styles.rangeRow}>
-              {timeRanges.map((r) => {
-                const active = timeRange === r.key;
+            {/* Top Tab Bar matching VoterListHeader / TeamListHeader */}
+            <View style={styles.tabsRow}>
+              {tabs.map((tab, i) => {
+                const active = safeIndex === i;
                 return (
                   <TouchableOpacity
-                    key={r.key}
+                    key={tab.key}
                     activeOpacity={0.8}
-                    onPress={() => setTimeRange(r.key)}
-                    style={[
-                      styles.rangePill,
-                      active ? styles.rangePillActive : styles.rangePillInactive,
-                    ]}
+                    onPress={() => setTabIndex(i)}
+                    style={[styles.tabItem, active && styles.tabItemActive]}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: active }}
                   >
                     <Text
-                      style={[
-                        styles.rangeText,
-                        active
-                          ? { color: theme.colors.primary }
-                          : styles.rangeTextInactive,
-                      ]}
                       numberOfLines={1}
+                      adjustsFontSizeToFit
+                      style={[styles.tabText, active && styles.tabTextActive]}
                     >
-                      {r.label}
+                      {tab.count !== undefined ? `${tab.title} (${tab.count})` : tab.title}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -150,109 +357,46 @@ export const SurveyPointsScreen: React.FC<any> = ({ navigation }) => {
           </View>
         }
       />
-      <View style={styles.tabWrapper}>
-        <View
-          style={[
-            styles.tabBar,
-            {
-              borderColor: theme.colors.border,
-              backgroundColor: theme.colors.surface,
-              ...getShadow(4, theme.colors.shadowColor, 0.1),
-            },
-          ]}
-        >
-          {tabs.map((tab) => {
-            const active = activeTab === tab.key;
-            const IconComp = tab.Icon;
-            return (
-              <TouchableOpacity
-                key={tab.key}
-                activeOpacity={0.82}
-                onPress={() => setActiveTab(tab.key)}
-                style={[
-                  styles.tabItem,
-                  active && { backgroundColor: theme.colors.primary },
-                ]}
-              >
-                <IconComp size={14} color={active ? '#FFFFFF' : theme.colors.textSecondary} />
-                <Text
-                  style={[
-                    styles.tabLabel,
-                    { color: active ? '#FFFFFF' : theme.colors.textSecondary },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {tab.label}
-                  {tab.count !== undefined ? ` (${tab.count})` : ''}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      </View>
 
+      <TabView
+        lazy
+        style={styles.tabView}
+        renderScene={renderScene}
+        renderTabBar={() => null}
+        onIndexChange={setTabIndex}
+        navigationState={{ index: safeIndex, routes }}
+        initialLayout={{ width: layout.width }}
+      />
 
-      {surveyScore.loading && !surveyScore.myStats ? (
-        <SurveyPointsSkeleton />
-      ) : (
-        <ScrollView
-          style={styles.scroll}
-          showsVerticalScrollIndicator={false}
-          refreshApi={() => loadData(timeRange)}
-          contentContainerStyle={styles.content}
-        >
-
-          {/* Tab Content */}
-          {activeTab === 'my' && (
-            <MyPointsTab stats={surveyScore.myStats} theme={theme} t={t} />
-          )}
-          {activeTab === 'rules' && (
-            <PointRulesTab rules={surveyScore.rules} theme={theme} t={t} />
-          )}
-          {activeTab === 'team' && (
-            <TeamPointsTab
-              teamScores={surveyScore.teamScores}
-              onSelectMember={handleSelectMember}
-              theme={theme}
-              t={t}
-            />
-          )}
-        </ScrollView>
-      )}
+      {/* Point Rules Bottom Sheet Modal */}
+      <AppModal
+        visible={rulesModalVisible}
+        position="bottom"
+        icon="list"
+        title={t('pointRules')}
+        noBodyPadding
+        onDismiss={() => setRulesModalVisible(false)}
+      >
+        <PointRulesTab rules={surveyScore.rules} theme={theme} t={t} />
+      </AppModal>
 
       {/* Subordinate Scorecard Modal */}
-      <Modal
+      <AppModal
         visible={memberModalVisible}
         position="bottom"
+        icon="account-circle-outline"
+        title={
+          surveyScore.memberLoading
+            ? t('myTeamPoints')
+            : surveyScore.selectedMemberStats?.volunteer?.name || t('myTeamPoints')
+        }
+        loading={surveyScore.memberLoading}
+        noBodyPadding
         onDismiss={() => setMemberModalVisible(false)}
       >
-        <View style={styles.sheetHandleWrap}>
-          <View style={[styles.sheetHandle, { backgroundColor: theme.colors.border }]} />
-        </View>
-        <View style={[styles.memberModalNameRow, { borderBottomColor: theme.colors.border }]}>
-          <Text style={[styles.memberModalTitle, { color: theme.colors.text }]} numberOfLines={1}>
-            {surveyScore.memberLoading
-              ? t('myTeamPoints')
-              : surveyScore.selectedMemberStats?.volunteer?.name || t('myTeamPoints')}
-          </Text>
-        </View>
-        {surveyScore.memberLoading ? (
-          <View style={styles.modalLoading}>
-            <ActivityIndicator size="small" color={theme.colors.primary} />
-          </View>
-        ) : (
-          <ScrollView
-            useFlex={false}
-            useThemeBackground={false}
-            showsVerticalScrollIndicator={false}
-            style={styles.memberModalScroll}
-            contentContainerStyle={styles.memberModalContent}
-          >
-            <MyPointsTab stats={surveyScore.selectedMemberStats} theme={theme} t={t} />
-          </ScrollView>
-        )}
-      </Modal>
-    </SafeView>
+        <MyPointsTab stats={surveyScore.selectedMemberStats} theme={theme} t={t} />
+      </AppModal>
+    </View>
   );
 };
 
@@ -260,168 +404,152 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  headerShell: {
-    paddingBottom: 35,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
+  header: {
+    borderBottomWidth: 0,
   },
-  heroWrap: {
+  headerIconBtn: {
+    width: 38,
+    height: 38,
+    borderWidth: 0.5,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+    borderColor: 'rgba(255, 255, 255, 0.3)',
+  },
+  headerBody: {
     paddingHorizontal: 16,
-    paddingTop: 4,
     gap: 10,
   },
-  heroTopRow: {
+  heroRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
   },
-  heroOverline: {
-    color: 'rgba(255,255,255,0.75)',
-    fontSize: rfValue(10.5),
-    fontFamily: FontFamily.medium,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
+  heroLeft: {
+    flex: 1,
+    gap: 2,
   },
-  heroScoreRow: {
+  scoreLine: {
     flexDirection: 'row',
     alignItems: 'baseline',
     gap: 6,
-    marginTop: 2,
   },
-  heroScoreValue: {
+  scoreValue: {
     color: '#FFFFFF',
-    fontSize: rfValue(32),
+    fontSize: rfValue(28),
     fontFamily: FontFamily.bold,
+    fontVariant: ['tabular-nums'],
   },
-  heroScoreUnit: {
-    color: 'rgba(255,255,255,0.88)',
-    fontSize: rfValue(14),
+  scoreUnit: {
+    color: '#D3DDFA',
+    fontSize: rfValue(13),
     fontFamily: FontFamily.medium,
-  },
-  goldRankPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#FACC15',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 22,
-  },
-  goldRankText: {
-    color: '#0F172A',
-    fontSize: rfValue(11.5),
-    fontFamily: FontFamily.bold,
   },
   heroMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    flexWrap: 'wrap',
+    gap: 6,
   },
-  heroStatItem: {
+  metaItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  metaText: {
+    ...listText.caption,
+    color: '#D3DDFA',
+    fontVariant: ['tabular-nums'],
+  },
+  metaDot: {
+    color: 'rgba(255,255,255,0.45)',
+    fontSize: rfValue(12),
+  },
+  rankPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
+    backgroundColor: '#FACC15',
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
   },
-  heroStatText: {
-    color: 'rgba(255,255,255,0.9)',
-    fontSize: rfValue(11.5),
-    fontFamily: FontFamily.medium,
+  rankText: {
+    color: '#0F172A',
+    fontSize: rfValue(12.5),
+    fontFamily: FontFamily.bold,
+    fontVariant: ['tabular-nums'],
   },
-  heroDot: {
-    color: 'rgba(255,255,255,0.5)',
-    fontSize: rfValue(12),
-  },
-  rangeRow: {
+  rangeTrack: {
+    gap: 4,
+    padding: 3,
     flexDirection: 'row',
-    gap: 7,
-    marginTop: 2,
+    borderRadius: listSize.control,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
   },
-  rangePill: {
+  rangeItem: {
     flex: 1,
-    borderRadius: 16,
-    paddingVertical: 9,
+    height: 35,
+    borderRadius: 30,
+    paddingHorizontal: 4,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  rangePillActive: {
+  rangeItemActive: {
     backgroundColor: '#FFFFFF',
   },
-  rangePillInactive: {
-    backgroundColor: 'rgba(255,255,255,0.16)',
-  },
   rangeText: {
-    fontSize: rfValue(10.5),
-    fontFamily: FontFamily.bold,
+    ...listText.captionStrong,
   },
   rangeTextInactive: {
+    color: '#E0E7FF',
+  },
+  queueHintWrap: {
+    flex: 1,
+    height: 35,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  queueHintText: {
+    ...listText.caption,
+    color: '#E0E7FF',
+  },
+  tabsRow: {
+    flexDirection: 'row',
+    marginHorizontal: -16,
+  },
+  tabItem: {
+    flex: 1,
+    alignItems: 'center',
+    paddingHorizontal: 6,
+    borderBottomWidth: 3,
+    justifyContent: 'center',
+    height: listSize.control,
+    borderBottomColor: 'transparent',
+  },
+  tabItemActive: {
+    borderBottomColor: '#FFFFFF',
+  },
+  tabText: {
+    ...listText.caption,
+    color: 'rgba(255, 255, 255, 0.72)',
+  },
+  tabTextActive: {
+    ...listText.bodyStrong,
     color: '#FFFFFF',
+  },
+  tabView: {
+    flex: 1,
   },
   scroll: {
     flex: 1,
-    marginTop: -50,
   },
   content: {
-    paddingHorizontal: 16,
-    paddingTop: 60,
+    flexGrow: 1,
     paddingBottom: 32,
-    gap: 14,
-  },
-  tabWrapper: {
-    marginTop: -25,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tabBar: {
-    width: null,
-    flexShrink: 1,
-    flexDirection: 'row',
-    padding: 5,
-    borderRadius: 50,
-    borderWidth: .5,
-    zIndex: 2000,
-    gap: 4,
-  },
-  tabItem: {
-    flexShrink: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 20,
-  },
-  tabLabel: {
-    fontSize: rfValue(11.5),
-    fontFamily: FontFamily.bold,
-  },
-  sheetHandleWrap: {
-    alignItems: 'center',
-    paddingTop: 10,
-    paddingBottom: 8,
-  },
-  sheetHandle: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-  },
-  memberModalNameRow: {
-    paddingHorizontal: 16,
-    paddingBottom: 10,
-    borderBottomWidth: 1,
-  },
-  memberModalTitle: {
-    fontSize: rfValue(14.5),
-    fontFamily: FontFamily.bold,
-  },
-  modalLoading: {
-    paddingVertical: 36,
-    alignItems: 'center',
-  },
-  memberModalScroll: {
-    flexGrow: 0,
-  },
-  memberModalContent: {
-    padding: 16,
   },
 });
 

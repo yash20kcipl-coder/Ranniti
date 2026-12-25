@@ -36,6 +36,7 @@ export const InfluencerOverviewSection: React.FC<InfluencerOverviewSectionProps>
     {
       key: 'family',
       icon: 'crown',
+      color: '#D97706',
       value: influencers?.familyInfluencersCount || 0,
       label: t('familyInfluencers'),
       onPress: onPressFamily,
@@ -43,6 +44,7 @@ export const InfluencerOverviewSection: React.FC<InfluencerOverviewSectionProps>
     {
       key: 'social',
       icon: 'user-star',
+      color: '#7C3AED',
       value: influencers?.socialInfluencersCount || 0,
       label: t('socialInfluencers'),
       onPress: onPressSocial,
@@ -50,6 +52,7 @@ export const InfluencerOverviewSection: React.FC<InfluencerOverviewSectionProps>
     {
       key: 'contacts',
       icon: 'phone',
+      color: '#059669',
       value: syncedContactsVotersCount || 0,
       label: t('contactSyncVoters'),
       onPress: onPressContactSync,
@@ -59,7 +62,8 @@ export const InfluencerOverviewSection: React.FC<InfluencerOverviewSectionProps>
   return (
     <SectionContainer
       title={t('influencerOverview')}
-      icon={<MaterialDesignIcons name="users" size={13} color={theme.colors.primary} />}
+      accentColor="#7C3AED"
+      icon={<MaterialDesignIcons name="users" size={13} color="#7C3AED" />}
       onPressHeader={onPressHeader}
       contentStyle={styles.bodyPadding}
     >
@@ -72,7 +76,7 @@ export const InfluencerOverviewSection: React.FC<InfluencerOverviewSectionProps>
             style={[
               styles.cell,
               idx < items.length - 1 && {
-                borderRightWidth: 1,
+                borderRightWidth: 0.5,
                 borderRightColor: dividerColor,
               },
             ]}
@@ -84,7 +88,7 @@ export const InfluencerOverviewSection: React.FC<InfluencerOverviewSectionProps>
               <MaterialDesignIcons
                 size={12}
                 name={item.icon}
-                color={theme.colors.textSecondary}
+                color={item.color}
               />
               <Text
                 style={[styles.label, { color: theme.colors.textSecondary }]}

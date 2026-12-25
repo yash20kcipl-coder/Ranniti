@@ -1,7 +1,5 @@
-import {
-  fetchTeamMembersAction,
-  deleteTeamMemberAction,
-} from '../../store/actions/team';
+import { deleteTeamMemberAction } from '../../store/actions/team';
+import { EMPTY_TEAM_BUCKET, TeamMember } from '../../store/reducers/team';
 import { teamStyles } from './styles';
 import { useLanguage } from '../../languages';
 import { RootState } from '../../store/store';
@@ -11,15 +9,12 @@ import { useSelector, useDispatch } from 'react-redux';
 import { TabView, Route } from 'react-native-tab-view';
 import { useNavigation } from '@react-navigation/native';
 import { canCreateTeamMember } from '../../utils/permissionUtils';
-import { useDebouncedEffect } from '../../hooks/useDebouncedEffect';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { View, FlatList, RefreshControl, useWindowDimensions } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 
 import { Fab, ConfirmModal } from '../../components';
-import { TeamSkeleton } from './components/TeamSkeleton';
+import { TeamRoleList } from './components/TeamRoleList';
 import { TeamListHeader } from './components/TeamListHeader';
-import { TeamMemberCard } from './components/TeamMemberCard';
-import { TeamEmptyState } from './components/TeamEmptyState';
 
 export const AddTeamMemberScreen: React.FC<{ route?: any }> = ({ route }) => {
   const { t } = useLanguage();
@@ -27,15 +22,12 @@ export const AddTeamMemberScreen: React.FC<{ route?: any }> = ({ route }) => {
   const layout = useWindowDimensions();
   const navigation = useNavigation<any>();
   const [search, setSearch] = useState('');
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [memberToDelete, setMemberToDelete] = useState<any | null>(null);
+  const [memberToDelete, setMemberToDelete] = useState<TeamMember | null>(null);
   const auth = useSelector((state: RootState) => state.auth);
   const userAccess = (auth as any).access;
   const isAuthorizedToCreate = canCreateTeamMember(userAccess);
-  const { styles, theme } = useAppTheme<ReturnType<typeof teamStyles>>(teamStyles);
-  const { members, loading, loadingMore, isSubmitting, pagination } = useSelector(
-    (state: RootState) => state.team
-  );
+  const { styles } = useAppTheme<ReturnType<typeof teamStyles>>(teamStyles);
+  const isSubmitting = useSelector((state: RootState) => state.team.isSubmitting);
 
   const routes = useMemo<Route[]>(() => {
     const list: Route[] = [];
@@ -55,9 +47,14 @@ export const AddTeamMemberScreen: React.FC<{ route?: any }> = ({ route }) => {
     return 0;
   });
 
-  const [selectedRoleFilter, setSelectedRoleFilter] = useState(
-    route?.params?.initialRoleFilter || routes[0]?.key || 'sub_leader'
+  const safeIndex = routes.length > 0 ? Math.min(index, routes.length - 1) : 0;
+  const activeRole = routes[safeIndex]?.key || 'sub_leader';
+
+  const activeBucket = useSelector(
+    (state: RootState) => state.team.byRole[activeRole] ?? EMPTY_TEAM_BUCKET
   );
+  const normalizedSearch = search.trim();
+  const activeBucketStale = !activeBucket.loaded || activeBucket.queryKey !== normalizedSearch;
 
   useEffect(() => {
     if (route?.params?.initialRoleFilter) {
@@ -65,73 +62,30 @@ export const AddTeamMemberScreen: React.FC<{ route?: any }> = ({ route }) => {
       const targetIdx = routes.findIndex((r) => r.key === targetRole);
       if (targetIdx !== -1) {
         setIndex(targetIdx);
-        setSelectedRoleFilter(targetRole);
       }
     }
   }, [route?.params?.initialRoleFilter, routes]);
 
-  // Debounced fetch for team members (page 1)
-  useDebouncedEffect(() => {
-    dispatch(fetchTeamMembersAction({
-      search: search.trim() || undefined,
-      role: selectedRoleFilter === 'all' ? undefined : selectedRoleFilter,
-      page: 1,
-      append: false,
-    }));
-  }, [dispatch, search, selectedRoleFilter], 150);
+  const handleIndexChange = useCallback((newIndex: number) => {
+    setIndex(newIndex);
+  }, []);
 
-  const handleRefresh = useCallback(async () => {
-    setIsRefreshing(true);
-    try {
-      await dispatch(
-        fetchTeamMembersAction({
-          search: search.trim() || undefined,
-          role: selectedRoleFilter === 'all' ? undefined : selectedRoleFilter,
-          page: 1,
-          append: false,
-        })
-      );
-    } finally {
-      setIsRefreshing(false);
-    }
-  }, [dispatch, search, selectedRoleFilter]);
+  const handleAddPress = useCallback(() => {
+    navigation.navigate(SCREENS.ONBOARD_TEAM_MEMBER);
+  }, [navigation]);
 
-  const handleLoadMore = useCallback(() => {
-    if (
-      !loading &&
-      !loadingMore &&
-      pagination?.hasMore &&
-      members.length > 0 &&
-      pagination.page < pagination.totalPages
-    ) {
-      dispatch(
-        fetchTeamMembersAction({
-          search: search.trim() || undefined,
-          role: selectedRoleFilter === 'all' ? undefined : selectedRoleFilter,
-          page: pagination.page + 1,
-          append: true,
-        })
-      );
-    }
-  }, [dispatch, loading, loadingMore, pagination, members.length, search, selectedRoleFilter]);
-
-  const handleIndexChange = useCallback(
-    (newIndex: number) => {
-      const newRole = routes[newIndex]?.key || routes[0]?.key || 'sub_leader';
-      setIndex(newIndex);
-      setSelectedRoleFilter(newRole);
-    },
-    [routes]
-  );
+  const handleClearSearch = useCallback(() => {
+    setSearch('');
+  }, []);
 
   const handleEditMember = useCallback(
-    (member: any) => {
+    (member: TeamMember) => {
       navigation.navigate(SCREENS.ONBOARD_TEAM_MEMBER, { member });
     },
     [navigation]
   );
 
-  const handleDeleteMember = useCallback((member: any) => {
+  const handleDeleteMember = useCallback((member: TeamMember) => {
     setMemberToDelete(member);
   }, []);
 
@@ -154,70 +108,29 @@ export const AddTeamMemberScreen: React.FC<{ route?: any }> = ({ route }) => {
     }
   };
 
-  const renderScene = useCallback(() => (
-    <FlatList
-      data={members}
-      keyExtractor={(item) => String(item.id)}
-      showsVerticalScrollIndicator={false}
-      contentContainerStyle={styles.listContent}
-      onEndReached={handleLoadMore}
-      onEndReachedThreshold={0.4}
-      ListFooterComponent={loadingMore ? <TeamSkeleton /> : undefined}
-      renderItem={({ item }: { item: any }) => (
-        <TeamMemberCard
-          member={item}
-          onEdit={handleEditMember}
-          onDelete={handleDeleteMember}
-          canManage={isAuthorizedToCreate}
-        />
-      )}
-      refreshControl={
-        <RefreshControl
-          refreshing={isRefreshing}
-          onRefresh={handleRefresh}
-          tintColor={theme.colors.primary}
-          colors={[theme.colors.primary]}
-        />
-      }
-      ListEmptyComponent={
-        loading ? (
-          <View>
-            <TeamSkeleton />
-            <TeamSkeleton />
-            <TeamSkeleton />
-            <TeamSkeleton />
-            <TeamSkeleton />
-          </View>
-        ) : (
-          <TeamEmptyState
-            onClearFilters={() => {
-              setSearch('');
-              setIndex(0);
-              setSelectedRoleFilter(routes[0]?.key || 'sub_leader');
-            }}
-            canCreate={isAuthorizedToCreate}
-            hasFilters={Boolean(search.trim())}
-            onAddPress={() => navigation.navigate(SCREENS.ONBOARD_TEAM_MEMBER)}
-          />
-        )
-      }
-    />
-  ), [
-    loading,
-    loadingMore,
-    isRefreshing,
-    members,
-    handleRefresh,
-    handleLoadMore,
-    theme,
-    styles.listContent,
-    search,
-    routes,
-    isAuthorizedToCreate,
-    handleEditMember,
-    handleDeleteMember,
-    navigation,
-  ]);
+  const renderScene = useCallback(
+    ({ route: sceneRoute }: { route: Route }) => (
+      <TeamRoleList
+        role={sceneRoute.key}
+        search={search}
+        isActive={sceneRoute.key === activeRole}
+        canManage={isAuthorizedToCreate}
+        onClearSearch={handleClearSearch}
+        onAddPress={handleAddPress}
+        onEditMember={handleEditMember}
+        onDeleteMember={handleDeleteMember}
+      />
+    ),
+    [
+      search,
+      activeRole,
+      isAuthorizedToCreate,
+      handleClearSearch,
+      handleAddPress,
+      handleEditMember,
+      handleDeleteMember,
+    ]
+  );
 
   return (
     <View style={styles.container}>
@@ -226,13 +139,16 @@ export const AddTeamMemberScreen: React.FC<{ route?: any }> = ({ route }) => {
         onSearch={setSearch}
         onBackPress={handleBackPress}
         tabs={routes.map((r) => ({ id: r.key, label: r.title || '' }))}
-        activeTabId={routes[index]?.key || ''}
+        activeTabId={activeRole}
         onSelectTab={(id) => {
           const newIdx = routes.findIndex((r) => r.key === id);
           if (newIdx !== -1) handleIndexChange(newIdx);
         }}
-        totalCount={pagination?.total ?? members.length}
-        loading={loading && members.length === 0}
+        totalCount={activeBucketStale ? 0 : activeBucket.pagination.total}
+        loading={
+          (activeBucketStale && !activeBucket.error) ||
+          (activeBucket.loading && activeBucket.members.length === 0)
+        }
       />
 
       <TabView
@@ -241,7 +157,7 @@ export const AddTeamMemberScreen: React.FC<{ route?: any }> = ({ route }) => {
         renderScene={renderScene}
         renderTabBar={() => null}
         onIndexChange={handleIndexChange}
-        navigationState={{ index, routes }}
+        navigationState={{ index: safeIndex, routes }}
         initialLayout={{ width: layout.width }}
       />
 
@@ -249,7 +165,7 @@ export const AddTeamMemberScreen: React.FC<{ route?: any }> = ({ route }) => {
         <Fab
           size={20}
           icon="plus"
-          onPress={() => navigation.navigate(SCREENS.ONBOARD_TEAM_MEMBER)}
+          onPress={handleAddPress}
         />
       )}
 

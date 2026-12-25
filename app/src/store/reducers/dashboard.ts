@@ -4,11 +4,31 @@ export const INCREMENT_DASHBOARD_VOTE = "INCREMENT_DASHBOARD_VOTE";
 export const DECREMENT_DASHBOARD_VOTE = "DECREMENT_DASHBOARD_VOTE";
 export const SET_SURVEY_SCORE_DATA = "SET_SURVEY_SCORE_DATA";
 export const SET_SURVEY_SCORE_LOADING = "SET_SURVEY_SCORE_LOADING";
+export const SET_NEXT_SURVEY_VOTERS = "SET_NEXT_SURVEY_VOTERS";
+export const SET_NEXT_SURVEY_VOTERS_LOADING = "SET_NEXT_SURVEY_VOTERS_LOADING";
+export const SET_PENDING_FIELDS = "SET_PENDING_FIELDS";
+export const SET_PENDING_FIELDS_LOADING = "SET_PENDING_FIELDS_LOADING";
+export const SET_NEXT_PREVIEW_VOTERS = "SET_NEXT_PREVIEW_VOTERS";
+export const SET_NEXT_PREVIEW_VOTERS_LOADING = "SET_NEXT_PREVIEW_VOTERS_LOADING";
 export const SET_MEMBER_SURVEY_SCORE = "SET_MEMBER_SURVEY_SCORE";
 export const SET_MEMBER_SURVEY_SCORE_LOADING = "SET_MEMBER_SURVEY_SCORE_LOADING";
 export const SET_PARTY_SUPPORT_DATA = "SET_PARTY_SUPPORT_DATA";
 export const SET_PARTY_SUPPORT_LOADING = "SET_PARTY_SUPPORT_LOADING";
 export const SET_PARTY_SUPPORT_ERROR = "SET_PARTY_SUPPORT_ERROR";
+
+export interface PendingFieldItem {
+  key: string;
+  label: string;
+  missingCount: number;
+  points: number;
+}
+
+export interface PendingFieldsSummary {
+  boothId: string | null;
+  totalVoters: number;
+  pendingVotersCount: number;
+  fields: PendingFieldItem[];
+}
 
 export interface PartySupportItem {
   partyId: string;
@@ -36,6 +56,7 @@ export interface SurveyFieldRule {
   category: 'contact' | 'political' | 'demographic' | 'status' | 'address' | 'profile' | 'identification';
   enabled: boolean;
   requirePreviouslyEmpty?: boolean;
+  includeInNextQueue?: boolean;
 }
 
 export interface SurveyRecentUpdate {
@@ -91,6 +112,32 @@ export interface TeamSurveyScoreRow {
   lastActiveAt: string | null;
 }
 
+export interface NextSurveyVoterItem {
+  id: string;
+  epicNo: string;
+  boothId?: string | null;
+  boothName?: string | null;
+  boothNumber?: number | null;
+  serialNo?: number | null;
+  firstName?: string | null;
+  engFirstName?: string | null;
+  middleName?: string | null;
+  engMiddleName?: string | null;
+  surname?: string | null;
+  engSurname?: string | null;
+  gender?: string | null;
+  age?: number | null;
+  mobileNo?: string | null;
+  avatar?: string | null;
+  partyId?: string | null;
+  partyName?: string | null;
+  partyAbbreviation?: string | null;
+  partySymbol?: string | null;
+  missingFields: string[];
+  potentialPoints: number;
+  [key: string]: any;
+}
+
 export interface SurveyScoreState {
   rank: number;
   totalVolunteers: number;
@@ -98,6 +145,8 @@ export interface SurveyScoreState {
   myStats: VolunteerSurveyStatsPayload | null;
   rules: Record<string, SurveyFieldRule>;
   teamScores: TeamSurveyScoreRow[];
+  nextVoters: NextSurveyVoterItem[];
+  nextVotersLoading: boolean;
   loading: boolean;
   selectedMemberStats: VolunteerSurveyStatsPayload | null;
   memberLoading: boolean;
@@ -152,6 +201,10 @@ export interface DashboardState {
   partySupport: PartySupportData | null;
   partySupportLoading: boolean;
   partySupportError: boolean;
+  pendingFields: PendingFieldsSummary | null;
+  pendingFieldsLoading: boolean;
+  nextPreviewVoters: NextSurveyVoterItem[];
+  nextPreviewLoading: boolean;
   loading: boolean;
 }
 
@@ -200,6 +253,8 @@ const initialDashboardState: DashboardState = {
     myStats: null,
     rules: {},
     teamScores: [],
+    nextVoters: [],
+    nextVotersLoading: false,
     loading: false,
     selectedMemberStats: null,
     memberLoading: false,
@@ -207,6 +262,10 @@ const initialDashboardState: DashboardState = {
   partySupport: null,
   partySupportLoading: false,
   partySupportError: false,
+  pendingFields: null,
+  pendingFieldsLoading: false,
+  nextPreviewVoters: [],
+  nextPreviewLoading: false,
   loading: true,
 };
 
@@ -256,6 +315,23 @@ const dashboardReducer = (state = initialDashboardState, action: any): Dashboard
           loading: false,
         },
       };
+    case SET_NEXT_SURVEY_VOTERS_LOADING:
+      return {
+        ...state,
+        surveyScore: {
+          ...state.surveyScore,
+          nextVotersLoading: action.payload,
+        },
+      };
+    case SET_NEXT_SURVEY_VOTERS:
+      return {
+        ...state,
+        surveyScore: {
+          ...state.surveyScore,
+          nextVoters: action.payload || [],
+          nextVotersLoading: false,
+        },
+      };
     case SET_MEMBER_SURVEY_SCORE_LOADING:
       return {
         ...state,
@@ -291,6 +367,28 @@ const dashboardReducer = (state = initialDashboardState, action: any): Dashboard
         partySupport: null,
         partySupportLoading: false,
         partySupportError: action.payload,
+      };
+    case SET_PENDING_FIELDS_LOADING:
+      return {
+        ...state,
+        pendingFieldsLoading: action.payload,
+      };
+    case SET_PENDING_FIELDS:
+      return {
+        ...state,
+        pendingFields: action.payload,
+        pendingFieldsLoading: false,
+      };
+    case SET_NEXT_PREVIEW_VOTERS_LOADING:
+      return {
+        ...state,
+        nextPreviewLoading: action.payload,
+      };
+    case SET_NEXT_PREVIEW_VOTERS:
+      return {
+        ...state,
+        nextPreviewVoters: action.payload || [],
+        nextPreviewLoading: false,
       };
     default:
       return state;

@@ -26,6 +26,24 @@ const FIELD_MAP: Record<string, keyof Voter> = {
   pan_no: 'panNo',
 };
 
+const NEXT_QUEUE_FIELD_MAP: Record<
+  string,
+  { sqlEmpty: string; prop: string; isText: boolean }
+> = {
+  mobile_no: { sqlEmpty: `NULLIF(BTRIM(v.mobile_no), '') IS NULL`, prop: 'mobileNo', isText: true },
+  party_id: { sqlEmpty: `v.party_id IS NULL`, prop: 'partyId', isText: false },
+  email: { sqlEmpty: `NULLIF(BTRIM(v.email), '') IS NULL`, prop: 'email', isText: true },
+  caste_id: { sqlEmpty: `v.caste_id IS NULL`, prop: 'casteId', isText: false },
+  subcaste_name: { sqlEmpty: `NULLIF(BTRIM(v.subcaste_name), '') IS NULL`, prop: 'subcasteName', isText: true },
+  religion_id: { sqlEmpty: `v.religion_id IS NULL`, prop: 'religionId', isText: false },
+  profession: { sqlEmpty: `NULLIF(BTRIM(v.profession), '') IS NULL`, prop: 'profession', isText: true },
+  dob: { sqlEmpty: `v.dob IS NULL`, prop: 'dob', isText: false },
+  full_address: { sqlEmpty: `NULLIF(BTRIM(v.full_address), '') IS NULL`, prop: 'fullAddress', isText: true },
+  blood_group: { sqlEmpty: `NULLIF(BTRIM(v.blood_group), '') IS NULL`, prop: 'bloodGroup', isText: true },
+  aadhaar_no: { sqlEmpty: `NULLIF(BTRIM(v.aadhaar_no), '') IS NULL`, prop: 'aadhaarNo', isText: true },
+  pan_no: { sqlEmpty: `NULLIF(BTRIM(v.pan_no), '') IS NULL`, prop: 'panNo', isText: true },
+};
+
 export interface VolunteerLeaderboardEntry {
   rank: number;
   volunteerId: string;
@@ -306,7 +324,8 @@ export class SurveyScoringService {
    */
   static async getVolunteerStats(
     volunteerId: string,
-    tenantDbName?: string | null
+    tenantDbName?: string | null,
+    timeRange: 'today' | '7d' | '30d' | 'all' = 'all'
   ): Promise<{
     volunteer: any;
     summary: {
@@ -341,6 +360,17 @@ export class SurveyScoringService {
 
     const volunteer = userRes.rows[0] || null;
 
+    let timeFilterSql = '';
+    if (timeRange === 'today') {
+      timeFilterSql = `AND created_at >= CURRENT_DATE`;
+    } else if (timeRange === '7d') {
+      timeFilterSql = `AND created_at >= NOW() - INTERVAL '7 days'`;
+    } else if (timeRange === '30d') {
+      timeFilterSql = `AND created_at >= NOW() - INTERVAL '30 days'`;
+    }
+
+    const vfuTimeFilterSql = timeFilterSql.replace(/created_at/g, 'vfu.created_at');
+
     const statsRes = await this.executeQuery(
       `SELECT
         COALESCE(SUM(points_awarded), 0)::int AS "totalScore",
@@ -351,7 +381,7 @@ export class SurveyScoringService {
         COALESCE(SUM(CASE WHEN field_name IN ('caste_id', 'subcaste_name', 'religion_id', 'profession', 'dob') THEN points_awarded ELSE 0 END), 0)::int AS "demographicPoints",
         COALESCE(SUM(CASE WHEN field_name IN ('status', 'is_dead', 'full_address', 'blood_group', 'aadhaar_no', 'pan_no') THEN points_awarded ELSE 0 END), 0)::int AS "statusPoints"
       FROM volunteer_field_updates
-      WHERE volunteer_id = $1`,
+      WHERE volunteer_id = $1 ${timeFilterSql}`,
       [volunteerId],
       tenantDbName
     );
@@ -359,7 +389,7 @@ export class SurveyScoringService {
     const fieldCountsRes = await this.executeQuery(
       `SELECT field_name, COUNT(*)::int as count
        FROM volunteer_field_updates
-       WHERE volunteer_id = $1
+       WHERE volunteer_id = $1 ${timeFilterSql}
        GROUP BY field_name`,
       [volunteerId],
       tenantDbName
@@ -371,7 +401,15 @@ export class SurveyScoringService {
     }
 
     const recentRes = await this.executeQuery(
-      `SELECT
+      `WITH recent_voters AS (
+        SELECT voter_id, MAX(created_at) AS latest_at
+        FROM volunteer_field_updates
+        WHERE volunteer_id = $1 ${timeFilterSql}
+        GROUP BY voter_id
+        ORDER BY latest_at DESC
+        LIMIT 15
+      )
+      SELECT
         vfu.id,
         vfu.voter_id AS "voterId",
         COALESCE(NULLIF(TRIM(CONCAT_WS(' ', v.eng_first_name, v.eng_middle_name, v.eng_surname)), ''), v.first_name, 'Voter') AS "voterName",
@@ -392,7 +430,9 @@ export class SurveyScoringService {
         END AS "newValue",
         vfu.points_awarded AS "pointsAwarded",
         vfu.created_at AS "createdAt"
-      FROM volunteer_field_updates vfu
+      FROM recent_voters rv
+      JOIN volunteer_field_updates vfu
+        ON vfu.voter_id = rv.voter_id AND vfu.volunteer_id = $1 ${vfuTimeFilterSql}
       LEFT JOIN voters v ON v.id = vfu.voter_id
       LEFT JOIN castes c_old ON vfu.field_name = 'caste_id' AND c_old.id::text = vfu.old_value
       LEFT JOIN castes c_new ON vfu.field_name = 'caste_id' AND c_new.id::text = vfu.new_value
@@ -400,9 +440,7 @@ export class SurveyScoringService {
       LEFT JOIN religions r_new ON vfu.field_name = 'religion_id' AND r_new.id::text = vfu.new_value
       LEFT JOIN parties p_old ON vfu.field_name = 'party_id' AND p_old.id::text = vfu.old_value
       LEFT JOIN parties p_new ON vfu.field_name = 'party_id' AND p_new.id::text = vfu.new_value
-      WHERE vfu.volunteer_id = $1
-      ORDER BY vfu.created_at DESC
-      LIMIT 20`,
+      ORDER BY rv.latest_at DESC, vfu.created_at DESC`,
       [volunteerId],
       tenantDbName
     );
@@ -461,7 +499,7 @@ export class SurveyScoringService {
   ) {
     const timeRange = options.timeRange || '30d';
     const [myStats, leaderboardData, rules] = await Promise.all([
-      this.getVolunteerStats(options.userId, tenantDbName),
+      this.getVolunteerStats(options.userId, tenantDbName, timeRange),
       this.getLeaderboard({ timeRange }, tenantDbName),
       settingsQueries.getSurveyFieldPoints(null),
     ]);
@@ -528,6 +566,380 @@ export class SurveyScoringService {
       rules,
       teamScores,
     };
+  }
+
+  private static resolveActiveQueueFields(pointsConfig: SurveyFieldPointsConfig): string[] {
+    const keys = Object.keys(NEXT_QUEUE_FIELD_MAP);
+    const hasExplicitQueueConfig = keys.some(
+      (key) => typeof pointsConfig[key]?.includeInNextQueue === 'boolean'
+    );
+    return keys.filter((key) => {
+      const rule = pointsConfig[key] || DEFAULT_SURVEY_FIELD_POINTS[key];
+      if (!rule || !rule.enabled) return false;
+      if (hasExplicitQueueConfig) {
+        return rule.includeInNextQueue === true;
+      }
+      return key === 'mobile_no' || key === 'party_id';
+    });
+  }
+
+  private static async resolveQueueBoothIds(options: {
+    userId: string;
+    tenantDbName?: string | null;
+    assignedBoothIds?: string[];
+  }): Promise<string[]> {
+    if (options.assignedBoothIds !== undefined) return options.assignedBoothIds;
+    try {
+      const boothRes = await this.executeQuery(
+        `SELECT booth_id FROM user_booth_assignments WHERE user_id = $1`,
+        [options.userId],
+        options.tenantDbName
+      );
+      return boothRes.rows.map((r: { booth_id: string }) => r.booth_id);
+    } catch (err) {
+      logger.warn('[SurveyScoringService] Error fetching user_booth_assignments:', err);
+      return [];
+    }
+  }
+
+  private static buildActiveVoterScopeClause(options: {
+    role: string;
+    assignedBoothIds: string[];
+    assignedAcId?: string | null;
+    assignedPcId?: string | null;
+    boothId?: string;
+  }): { conditions: string[]; params: any[]; nextParamIdx: number } | null {
+    const { role, assignedBoothIds, assignedAcId, assignedPcId, boothId } = options;
+    const conditions: string[] = [
+      `COALESCE(v.is_dead, FALSE) = FALSE`,
+      `LOWER(COALESCE(v.status, 'active')) NOT IN ('dead', 'deleted', 'shifted')`,
+    ];
+    const params: any[] = [];
+    let pIdx = 1;
+
+    const hasBoothScope = assignedBoothIds.length > 0;
+    if (boothId) {
+      if (hasBoothScope) {
+        if (!assignedBoothIds.includes(boothId)) {
+          return null;
+        }
+        conditions.push(`v.booth_id = $${pIdx}::uuid`);
+        params.push(boothId);
+        pIdx++;
+      } else if (assignedAcId) {
+        conditions.push(`v.booth_id = $${pIdx}::uuid`);
+        params.push(boothId);
+        pIdx++;
+        conditions.push(`v.ac_id = $${pIdx}::uuid`);
+        params.push(assignedAcId);
+        pIdx++;
+      } else if (assignedPcId) {
+        conditions.push(`v.booth_id = $${pIdx}::uuid`);
+        params.push(boothId);
+        pIdx++;
+        conditions.push(`v.pc_id = $${pIdx}::uuid`);
+        params.push(assignedPcId);
+        pIdx++;
+      } else if (role === 'super_admin' || role === 'tenant_admin') {
+        conditions.push(`v.booth_id = $${pIdx}::uuid`);
+        params.push(boothId);
+        pIdx++;
+      } else {
+        return null;
+      }
+    } else if (hasBoothScope) {
+      conditions.push(`v.booth_id = ANY($${pIdx}::uuid[])`);
+      params.push(assignedBoothIds);
+      pIdx++;
+    } else if (assignedAcId) {
+      conditions.push(`v.ac_id = $${pIdx}::uuid`);
+      params.push(assignedAcId);
+      pIdx++;
+    } else if (assignedPcId) {
+      conditions.push(`v.pc_id = $${pIdx}::uuid`);
+      params.push(assignedPcId);
+      pIdx++;
+    } else if (role !== 'super_admin' && role !== 'tenant_admin') {
+      return null;
+    }
+
+    return { conditions, params, nextParamIdx: pIdx };
+  }
+
+  /**
+   * Mobile App: Count voters missing each active Next-10 queue field (single-pass aggregate)
+   */
+  static async getPendingFieldCounts(options: {
+    userId: string;
+    role: string;
+    tenantDbName?: string | null;
+    assignedBoothIds?: string[];
+    assignedAcId?: string | null;
+    assignedPcId?: string | null;
+    boothId?: string;
+  }) {
+    const { userId, role, tenantDbName, assignedAcId, assignedPcId, boothId } = options;
+
+    const [pointsConfig, resolvedBoothIds] = await Promise.all([
+      settingsQueries.getSurveyFieldPoints(null),
+      this.resolveQueueBoothIds({
+        userId,
+        tenantDbName,
+        assignedBoothIds: options.assignedBoothIds,
+      }),
+    ]);
+
+    const activeQueueFields = this.resolveActiveQueueFields(pointsConfig);
+    if (activeQueueFields.length === 0) {
+      return {
+        boothId: boothId || null,
+        totalVoters: 0,
+        pendingVotersCount: 0,
+        fields: [] as Array<{ key: string; label: string; missingCount: number; points: number }>,
+      };
+    }
+
+    const scope = this.buildActiveVoterScopeClause({
+      role,
+      assignedBoothIds: resolvedBoothIds,
+      assignedAcId,
+      assignedPcId,
+      boothId,
+    });
+    if (!scope) {
+      return {
+        boothId: boothId || null,
+        totalVoters: 0,
+        pendingVotersCount: 0,
+        fields: activeQueueFields.map((key) => {
+          const rule = pointsConfig[key] || DEFAULT_SURVEY_FIELD_POINTS[key];
+          return {
+            key,
+            label: rule?.label || key,
+            missingCount: 0,
+            points: rule?.enabled ? Number(rule.points) || 0 : 0,
+          };
+        }),
+      };
+    }
+
+    const missingClause = activeQueueFields
+      .map((key) => NEXT_QUEUE_FIELD_MAP[key].sqlEmpty)
+      .join(' OR ');
+    const perFieldSelect = activeQueueFields
+      .map(
+        (key) =>
+          `COUNT(*) FILTER (WHERE ${NEXT_QUEUE_FIELD_MAP[key].sqlEmpty})::int AS "missing_${key}"`
+      )
+      .join(',\n        ');
+
+    const sql = `
+      SELECT
+        COUNT(*)::int AS "totalVoters",
+        COUNT(*) FILTER (WHERE ${missingClause})::int AS "pendingVotersCount",
+        ${perFieldSelect}
+      FROM voters v
+      WHERE ${scope.conditions.join(' AND ')}
+    `;
+
+    const res = await this.executeQuery(sql, scope.params, tenantDbName);
+    const row = res.rows[0] || {};
+    const fields = activeQueueFields
+      .map((key) => {
+        const rule = pointsConfig[key] || DEFAULT_SURVEY_FIELD_POINTS[key];
+        return {
+          key,
+          label: rule?.label || key,
+          missingCount: Number(row[`missing_${key}`]) || 0,
+          points: rule?.enabled ? Number(rule.points) || 0 : 0,
+        };
+      })
+      .sort((a, b) => b.missingCount - a.missingCount);
+
+    return {
+      boothId: boothId || null,
+      totalVoters: Number(row.totalVoters) || 0,
+      pendingVotersCount: Number(row.pendingVotersCount) || 0,
+      fields,
+    };
+  }
+
+  /**
+   * Mobile App: Get next N voters (ordered by booth_number, serial_no, id) missing Super Admin configured queue fields
+   */
+  static async getNextSurveyVoters(options: {
+    userId: string;
+    role: string;
+    tenantDbName?: string | null;
+    assignedBoothIds?: string[];
+    assignedAcId?: string | null;
+    assignedPcId?: string | null;
+    boothId?: string;
+    excludeIds?: string[];
+    limit?: number;
+  }) {
+    const {
+      userId,
+      role,
+      tenantDbName,
+      assignedAcId,
+      assignedPcId,
+      boothId,
+      excludeIds = [],
+    } = options;
+    const limit = Math.max(1, Math.min(50, Number(options.limit) || 10));
+
+    const [pointsConfig, resolvedBoothIds] = await Promise.all([
+      settingsQueries.getSurveyFieldPoints(null),
+      this.resolveQueueBoothIds({
+        userId,
+        tenantDbName,
+        assignedBoothIds: options.assignedBoothIds,
+      }),
+    ]);
+
+    const activeQueueFields = this.resolveActiveQueueFields(pointsConfig);
+    if (activeQueueFields.length === 0) {
+      return { voters: [] };
+    }
+
+    const scope = this.buildActiveVoterScopeClause({
+      role,
+      assignedBoothIds: resolvedBoothIds,
+      assignedAcId,
+      assignedPcId,
+      boothId,
+    });
+    if (!scope) {
+      return { voters: [] };
+    }
+
+    const missingClause = activeQueueFields
+      .map((key) => NEXT_QUEUE_FIELD_MAP[key].sqlEmpty)
+      .join(' OR ');
+
+    const conditions = [...scope.conditions, `(${missingClause})`];
+    const params = [...scope.params];
+    let pIdx = scope.nextParamIdx;
+
+    const validExcludeIds = excludeIds
+      .filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))
+      .slice(0, 200);
+    if (validExcludeIds.length > 0) {
+      conditions.push(`NOT (v.id = ANY($${pIdx}::uuid[]))`);
+      params.push(validExcludeIds);
+      pIdx++;
+    }
+
+    const orderBy = boothId
+      ? `v.serial_no ASC NULLS LAST, v.id ASC`
+      : `v.booth_number ASC NULLS LAST, v.serial_no ASC NULLS LAST, v.id ASC`;
+
+    const sql = `
+      WITH next_voters AS (
+        SELECT v.id
+        FROM voters v
+        WHERE ${conditions.join(' AND ')}
+        ORDER BY ${orderBy}
+        LIMIT $${pIdx}
+      )
+      SELECT
+        v.id,
+        v.epic_no AS "epicNo",
+        v.state_id AS "stateId",
+        st.name AS "stateName",
+        v.district_id AS "districtId",
+        dt.name AS "districtName",
+        v.pc_id AS "pcId",
+        pc.name AS "pcName",
+        v.ac_id AS "acId",
+        ac.name AS "acName",
+        v.booth_id AS "boothId",
+        b.name AS "boothName",
+        COALESCE(v.booth_number, b.booth_number) AS "boothNumber",
+        v.serial_no AS "serialNo",
+        v.section_no AS "sectionNo",
+        v.house_no AS "houseNo",
+        v.first_name AS "firstName",
+        v.eng_first_name AS "engFirstName",
+        v.middle_name AS "middleName",
+        v.eng_middle_name AS "engMiddleName",
+        v.surname AS "surname",
+        v.eng_surname AS "engSurname",
+        v.relation AS "relation",
+        v.guardian_name AS "guardianName",
+        v.gender,
+        v.dob,
+        v.age,
+        v.mobile_no AS "mobileNo",
+        v.email,
+        v.aadhaar_no AS "aadhaarNo",
+        v.pan_no AS "panNo",
+        v.profession_type AS "professionType",
+        v.profession,
+        v.religion_id AS "religionId",
+        rel.name AS "religionName",
+        v.caste_id AS "casteId",
+        cst.name AS "casteName",
+        v.subcaste_name AS "subcasteName",
+        v.status,
+        v.is_dead AS "isDead",
+        v.blood_group AS "bloodGroup",
+        v.avatar,
+        v.taluka,
+        v.village,
+        v.full_address AS "fullAddress",
+        v.voter_address AS "voterAddress",
+        v.party_id AS "partyId",
+        p.name AS "partyName",
+        p.abbreviation AS "partyAbbreviation",
+        p.symbol_logo AS "partySymbol",
+        p.color AS "partyColor",
+        v.family_id AS "familyId",
+        v.is_family_influencer AS "isFamilyInfluencer",
+        v.family_influencer_id AS "familyInfluencerId",
+        v.social_influencer_scope AS "socialInfluencerScope",
+        COALESCE(v.social_influencer_id, v.external_social_influencer_id) AS "socialInfluencerId",
+        COALESCE(v.tags, '{}') AS "tags",
+        v.migrated_to AS "migratedTo"
+      FROM next_voters nv
+      JOIN voters v ON nv.id = v.id
+      LEFT JOIN states st ON v.state_id = st.id
+      LEFT JOIN districts dt ON v.district_id = dt.id
+      LEFT JOIN parliamentary_constituencies pc ON v.pc_id = pc.id
+      LEFT JOIN assembly_constituencies ac ON v.ac_id = ac.id
+      LEFT JOIN booths b ON v.booth_id = b.id
+      LEFT JOIN religions rel ON v.religion_id = rel.id
+      LEFT JOIN castes cst ON v.caste_id = cst.id
+      LEFT JOIN parties p ON v.party_id = p.id
+      ORDER BY ${orderBy}
+    `;
+
+    const votersRes = await this.executeQuery(sql, [...params, limit], tenantDbName);
+
+    const voters = votersRes.rows.map((row: any) => {
+      const missingFields: string[] = [];
+      let potentialPoints = 0;
+
+      for (const key of activeQueueFields) {
+        const def = NEXT_QUEUE_FIELD_MAP[key];
+        const rawVal = row[def.prop];
+        const isMissing = def.isText ? !rawVal || !String(rawVal).trim() : !rawVal;
+        if (isMissing) {
+          missingFields.push(key);
+          const rule = pointsConfig[key] || DEFAULT_SURVEY_FIELD_POINTS[key];
+          potentialPoints += rule?.enabled ? Number(rule.points) || 0 : 0;
+        }
+      }
+
+      return {
+        ...row,
+        missingFields,
+        potentialPoints,
+      };
+    });
+
+    return { voters };
   }
 
   /**

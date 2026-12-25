@@ -23,6 +23,7 @@ export interface SurveyFieldPointRule {
   category: 'contact' | 'political' | 'demographic' | 'status' | 'address' | 'profile' | 'identification';
   enabled: boolean;
   requirePreviouslyEmpty?: boolean;
+  includeInNextQueue?: boolean;
 }
 
 export type SurveyFieldPointsConfig = Record<string, SurveyFieldPointRule>;

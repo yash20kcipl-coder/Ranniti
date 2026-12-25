@@ -1,5 +1,5 @@
-import { View, Text, TouchableOpacity } from 'react-native';
-import { Trophy, ChevronRight } from 'lucide-react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { Trophy } from 'lucide-react-native';
 import { useLanguage } from '../../languages';
 import { rfValue } from '../../utils/responsive';
 import { FontFamily } from '../../utils/typography';
@@ -8,6 +8,7 @@ import {
   DashboardProfileCard,
   DashboardBoothFilter,
   PrimaryMetricsGrid,
+  SurveyQueueCard,
   RecentActivityCard,
   // RoleHierarchySection,
   PartySupportSection,
@@ -29,7 +30,12 @@ import {
   fetchDashboardMetricsAction,
   fetchMySurveyScoreAction,
   fetchPartySupportAction,
+  fetchPendingFieldsAction,
+  fetchNextPreviewVotersAction,
 } from '../../store/actions/dashboard';
+import { mapApiVoterToVoter } from '../../store/actions/voters';
+import { NextSurveyVoterItem } from '../../store/reducers/dashboard';
+import { loadSkippedVoterIds } from '../../utils/nextQueueSkips';
 import { fetchMasterBoothsAction } from '../../store/actions/master';
 import { checkAndSyncDatasetsAction } from '../../store/actions/syncActions';
 
@@ -43,7 +49,6 @@ export const Dashboard: React.FC = () => {
   const masterBooths = useSelector((state: RootState) => state.master.booths);
   const masterBoothsLoading = useSelector((state: RootState) => state.master.boothsLoading);
   const dashboard = useSelector((state: RootState) => state.dashboard);
-  const [headerVersion, setHeaderVersion] = useState<'v1' | 'v2'>('v1');
   const { styles } = useAppTheme<ReturnType<typeof dashboardStyles>>(dashboardStyles);
 
   useEffect(() => {
@@ -56,15 +61,29 @@ export const Dashboard: React.FC = () => {
     }
   }, [dispatch, masterBooths.length]);
 
-  useFocusEffect(
-    useCallback(() => {
-      dispatch(fetchDashboardMetricsAction(selectedBoothId || undefined));
-      dispatch(fetchMySurveyScoreAction('30d'));
-      dispatch(fetchPartySupportAction(selectedBoothId || undefined));
-    }, [dispatch, selectedBoothId])
+  const user = auth.user;
+  const userId = user?.id as string | undefined;
+
+  const refreshPendingQueue = useCallback(
+    (boothId?: string) => {
+      dispatch(fetchPendingFieldsAction(boothId));
+      loadSkippedVoterIds(userId).then((ids) => {
+        dispatch(fetchNextPreviewVotersAction({ boothId, excludeIds: ids, limit: 3 }));
+      });
+    },
+    [dispatch, userId]
   );
 
-  const user = auth.user;
+  useFocusEffect(
+    useCallback(() => {
+      const boothId = selectedBoothId || undefined;
+      dispatch(fetchDashboardMetricsAction(boothId));
+      dispatch(fetchMySurveyScoreAction('30d'));
+      dispatch(fetchPartySupportAction(boothId));
+      refreshPendingQueue(boothId);
+    }, [dispatch, selectedBoothId, refreshPendingQueue])
+  );
+
   const role = auth.role || user?.role || 'pc_leader';
   const hasMultipleProfiles = Array.isArray(auth?.linkedProfiles) && auth.linkedProfiles.length > 1;
   const activeElectionName = dashboard?.activeElection?.name || election?.election?.name;
@@ -131,6 +150,26 @@ export const Dashboard: React.FC = () => {
     }
   }, [navigation]);
 
+  const handleNavigateNextQueue = useCallback(() => {
+    if (navigation?.navigate) {
+      navigation.navigate(SCREENS.SURVEY_POINTS, {
+        initialTab: 'next',
+        boothId: selectedBoothId || undefined,
+      });
+    }
+  }, [navigation, selectedBoothId]);
+
+  const handlePressPreviewVoter = useCallback(
+    (item: NextSurveyVoterItem) => {
+      if (navigation?.navigate) {
+        navigation.navigate(SCREENS.ADD_EDIT_VOTER, {
+          voter: mapApiVoterToVoter(item),
+        });
+      }
+    },
+    [navigation]
+  );
+
   const totalScore = dashboard.surveyScore?.myStats?.summary?.totalScore || 0;
   const rank = dashboard.surveyScore?.rank || 0;
 
@@ -141,157 +180,43 @@ export const Dashboard: React.FC = () => {
         showMenu
         showLogo
         showLanguageToggle
-        statusBar={"hidden"}
-        style={
-          headerVersion === 'v1'
-            ? {
-              borderBottomLeftRadius: 24,
-              borderBottomRightRadius: 24,
-              paddingBottom: 12,
-            }
-            : {
-              borderBottomLeftRadius: 24,
-              borderBottomRightRadius: 24,
-              paddingBottom: 6,
-            }
-        }
+        statusBar="hidden"
+        style={localStyles.header}
         bottomContent={
-          headerVersion === 'v1' ? (
-            <>
-              <DashboardProfileCard
-                mode="dark"
-                user={user}
-                onPressProfile={handleNavigateProfile}
-                onPressSwitch={hasMultipleProfiles ? handleNavigateSwitchProfile : undefined}
+          <>
+            <DashboardProfileCard
+              mode="dark"
+              user={user}
+              onPressProfile={handleNavigateProfile}
+              onPressSwitch={hasMultipleProfiles ? handleNavigateSwitchProfile : undefined}
+            />
+            <View style={localStyles.headerBottomRow}>
+              <DashboardBoothFilter
+                variant="hero-text"
+                booths={masterBooths}
+                totalBooths={dashboard.assignedBoothsCount || masterBooths.length}
+                selectedBoothId={selectedBoothId}
+                onSelectBooth={setSelectedBoothId}
+                onOpen={handleOpenBoothFilter}
+                loading={masterBoothsLoading && masterBooths.length === 0}
               />
-              <View
-                style={{
-                  marginHorizontal: 16,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 10,
-                }}
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={handleNavigateSurveyPoints}
+                style={localStyles.pointsPill}
               >
-                <DashboardBoothFilter
-                  variant="hero-text"
-                  booths={masterBooths}
-                  totalBooths={dashboard.assignedBoothsCount || masterBooths.length}
-                  selectedBoothId={selectedBoothId}
-                  onSelectBooth={setSelectedBoothId}
-                  onOpen={handleOpenBoothFilter}
-                  loading={masterBoothsLoading && masterBooths.length === 0}
-                />
-                <TouchableOpacity
-                  activeOpacity={0.85}
-                  onPress={() => navigation.navigate(SCREENS.SURVEY_POINTS)}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 6,
-                    backgroundColor: '#FACC15',
-                    paddingHorizontal: 12,
-                    paddingVertical: 8,
-                    borderRadius: 22,
-                  }}
-                >
-                  <Trophy size={10} color="#1E293B" />
-                  <Text
-                    style={{
-                      fontSize: rfValue(11),
-                      fontFamily: FontFamily.bold,
-                      color: '#0F172A',
-                    }}
-                  >
-                    {totalScore} {t('ptsSuffix')}
-                  </Text>
-                  {rank > 0 && (
-                    <View
-                      style={{
-                        backgroundColor: '#0F172A',
-                        paddingHorizontal: 7,
-                        paddingVertical: 2,
-                        borderRadius: 10,
-                      }}
-                    >
-                      <Text
-                        style={{
-                          fontSize: rfValue(10),
-                          fontFamily: FontFamily.bold,
-                          color: '#FACC15',
-                        }}
-                      >
-                        #{rank}
-                      </Text>
-                    </View>
-                  )}
-                </TouchableOpacity>
-              </View>
-            </>
-          ) : (
-            <>
-              <DashboardProfileCard
-                mode="light"
-                user={user}
-                onPressProfile={handleNavigateProfile}
-                onPressSwitch={hasMultipleProfiles ? handleNavigateSwitchProfile : undefined}
-              />
-              <View
-                style={{
-                  paddingHorizontal: 16,
-                  paddingBottom: 12,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 10,
-                }}
-              >
-                <DashboardBoothFilter
-                  variant="light-pill"
-                  booths={masterBooths}
-                  totalBooths={dashboard.assignedBoothsCount || masterBooths.length}
-                  selectedBoothId={selectedBoothId}
-                  onSelectBooth={setSelectedBoothId}
-                  onOpen={handleOpenBoothFilter}
-                  loading={masterBoothsLoading && masterBooths.length === 0}
-                />
-                <TouchableOpacity
-                  activeOpacity={0.85}
-                  onPress={() => navigation.navigate(SCREENS.SURVEY_POINTS)}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 8,
-                    backgroundColor: '#FACC15',
-                    paddingHorizontal: 14,
-                    paddingVertical: 10,
-                    borderRadius: 14,
-                  }}
-                >
-                  <Trophy size={16} color="#78350F" />
-                  <View>
-                    <Text
-                      style={{
-                        fontSize: rfValue(12.5),
-                        fontFamily: FontFamily.bold,
-                        color: '#0F172A',
-                      }}
-                    >
-                      {totalScore} {t('ptsSuffix')}
-                    </Text>
-                    <Text
-                      style={{
-                        fontSize: rfValue(10),
-                        fontFamily: FontFamily.medium,
-                        color: '#78350F',
-                      }}
-                    >
-                      {rank > 0 ? `Rank #${rank}` : t('viewPointsAndRules')}
-                    </Text>
+                <Trophy size={12} color="#0F172A" />
+                <Text style={localStyles.pointsText}>
+                  {totalScore} {t('ptsSuffix')}
+                </Text>
+                {rank > 0 && (
+                  <View style={localStyles.rankChip}>
+                    <Text style={localStyles.rankText}>#{rank}</Text>
                   </View>
-                </TouchableOpacity>
-              </View>
-            </>
-          )
+                )}
+              </TouchableOpacity>
+            </View>
+          </>
         }
       />
 
@@ -304,9 +229,11 @@ export const Dashboard: React.FC = () => {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.contentContainer}
           refreshApi={() => {
-            dispatch(fetchDashboardMetricsAction(selectedBoothId || undefined));
+            const boothId = selectedBoothId || undefined;
+            dispatch(fetchDashboardMetricsAction(boothId));
             dispatch(fetchMySurveyScoreAction('30d'));
-            dispatch(fetchPartySupportAction(selectedBoothId || undefined));
+            dispatch(fetchPartySupportAction(boothId));
+            refreshPendingQueue(boothId);
             dispatch(fetchProfileAndRoleAccessAction());
           }}
         >
@@ -332,6 +259,17 @@ export const Dashboard: React.FC = () => {
             data={dashboard.partySupport}
             loading={dashboard.partySupportLoading}
             onPressOpenSurveys={handleNavigatePartyVoters}
+          />
+
+          {/* Merged pending update fields strip + Next 3 voters preview */}
+          <SurveyQueueCard
+            pendingFields={dashboard.pendingFields}
+            pendingLoading={dashboard.pendingFieldsLoading}
+            voters={dashboard.nextPreviewVoters}
+            votersLoading={dashboard.nextPreviewLoading}
+            rules={dashboard.surveyScore.rules}
+            onPressHeader={handleNavigateNextQueue}
+            onPressVoter={handlePressPreviewVoter}
           />
 
           {/* Influencers & Contacts Overview Section */}
@@ -373,5 +311,47 @@ export const Dashboard: React.FC = () => {
     </SafeView>
   );
 };
+
+const localStyles = StyleSheet.create({
+  header: {
+    borderBottomLeftRadius: 20,
+    borderBottomRightRadius: 20,
+    paddingBottom: 12,
+  },
+  headerBottomRow: {
+    marginHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  pointsPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#FACC15',
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  pointsText: {
+    fontSize: rfValue(11),
+    fontFamily: FontFamily.bold,
+    color: '#0F172A',
+    fontVariant: ['tabular-nums'],
+  },
+  rankChip: {
+    backgroundColor: '#0F172A',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  rankText: {
+    fontSize: rfValue(9.5),
+    fontFamily: FontFamily.bold,
+    color: '#FACC15',
+    fontVariant: ['tabular-nums'],
+  },
+});
 
 export default Dashboard;

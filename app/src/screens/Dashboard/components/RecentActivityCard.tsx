@@ -5,6 +5,7 @@ import { rfValue } from '../../../utils/responsive';
 import { SectionContainer } from './SectionContainer';
 import { FontFamily } from '../../../utils/typography';
 import { useAppTheme } from '../../../hooks/useAppTheme';
+import { darkColors } from '../../../constants/theme';
 import { SafeImage } from '../../../components/SafeImage';
 import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
@@ -30,6 +31,9 @@ export const RecentActivityCard: React.FC<RecentActivityCardProps> = ({
 }) => {
   const { t } = useLanguage();
   const { theme } = useAppTheme(() => ({}));
+  const isDark = theme.colors.background === darkColors.background;
+  const positiveBg = isDark ? 'rgba(16, 185, 129, 0.18)' : '#E3F6EA';
+  const positiveText = isDark ? '#6EE7B7' : '#157A3C';
   const rows = useMemo(
     () => groupUpdatesByVoter(stats?.recentUpdates || []).slice(0, MAX_ROWS),
     [stats?.recentUpdates]
@@ -63,7 +67,7 @@ export const RecentActivityCard: React.FC<RecentActivityCardProps> = ({
         style={[
           styles.row,
           index < rows.length - 1 && {
-            borderBottomWidth: 1,
+            borderBottomWidth: 0.5,
             borderBottomColor: theme.colors.border,
           },
         ]}
@@ -84,9 +88,11 @@ export const RecentActivityCard: React.FC<RecentActivityCardProps> = ({
           </Text>
         </View>
         <View style={styles.rowEnd}>
-          <Text style={styles.points}>
-            +{row.totalPts} {t('ptsSuffix')}
-          </Text>
+          <View style={[styles.ptsBadge, { backgroundColor: positiveBg }]}>
+            <Text style={[styles.ptsBadgeText, { color: positiveText }]}>
+              +{row.totalPts} {t('ptsSuffix')}
+            </Text>
+          </View>
           <Text style={[styles.detail, { color: theme.colors.textSecondary }]}>
             {formatActivityTime(row.latestAt, t)}
           </Text>
@@ -99,7 +105,8 @@ export const RecentActivityCard: React.FC<RecentActivityCardProps> = ({
     <TouchableOpacity activeOpacity={0.85} accessibilityRole="button" onPress={onPress}>
       <SectionContainer
         title={t('recentActivity')}
-        icon={<MaterialDesignIcons name="list" size={14} color={theme.colors.primary} />}
+        accentColor="#059669"
+        icon={<MaterialDesignIcons name="list" size={14} color="#059669" />}
         rightElement={
           <MaterialDesignIcons name="chevron-right" size={15} color={theme.colors.textSecondary} />
         }
@@ -120,23 +127,23 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   row: {
+    gap: 10,
+    paddingVertical: 9,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingVertical: 7,
   },
   avatar: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 38,
+    height: 38,
+    borderRadius: 30,
+    marginTop: 2,
   },
   rowMain: {
     flex: 1,
-    gap: 2,
   },
   rowEnd: {
     alignItems: 'flex-end',
-    gap: 2,
+    gap: 3,
   },
   name: {
     fontFamily: FontFamily.bold,
@@ -144,12 +151,16 @@ const styles = StyleSheet.create({
   },
   detail: {
     fontFamily: FontFamily.medium,
-    fontSize: rfValue(11),
+    fontSize: rfValue(10.5),
   },
-  points: {
+  ptsBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  ptsBadgeText: {
     fontFamily: FontFamily.bold,
-    fontSize: rfValue(12),
-    color: '#059669',
+    fontSize: rfValue(9.5),
     fontVariant: ['tabular-nums'],
   },
 });

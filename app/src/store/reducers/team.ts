@@ -58,29 +58,29 @@ export interface CreatableRole {
   canCreateRoles: string[];
 }
 
-export interface TeamState {
-  members: TeamMember[];
-  creatableRoles: CreatableRole[];
-  loading: boolean;
-  loadingMore: boolean;
-  loadingCreatableRoles: boolean;
-  isSubmitting: boolean;
-  pagination: {
-    total: number;
-    page: number;
-    limit: number;
-    totalPages: number;
-    hasMore: boolean;
-  };
+export interface TeamPagination {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  hasMore: boolean;
 }
 
-const initialState: TeamState = {
+export interface TeamListBucket {
+  members: TeamMember[];
+  pagination: TeamPagination;
+  loading: boolean;
+  loadingMore: boolean;
+  loaded: boolean;
+  queryKey: string;
+  error: string | null;
+  lastFetchedAt?: number;
+}
+
+export const DEFAULT_TEAM_ROLE_KEY = "all";
+
+export const createEmptyTeamBucket = (): TeamListBucket => ({
   members: [],
-  loading: true,
-  loadingMore: false,
-  creatableRoles: [],
-  isSubmitting: false,
-  loadingCreatableRoles: false,
   pagination: {
     total: 0,
     page: 1,
@@ -88,58 +88,153 @@ const initialState: TeamState = {
     totalPages: 1,
     hasMore: false,
   },
+  loading: false,
+  loadingMore: false,
+  loaded: false,
+  queryKey: "",
+  error: null,
+});
+
+export const EMPTY_TEAM_BUCKET: TeamListBucket = Object.freeze(createEmptyTeamBucket());
+
+export const resolveTeamRoleKey = (role?: string): string => {
+  const trimmed = role?.trim();
+  return trimmed ? trimmed : DEFAULT_TEAM_ROLE_KEY;
+};
+
+export interface TeamState {
+  byRole: Record<string, TeamListBucket>;
+  creatableRoles: CreatableRole[];
+  loadingCreatableRoles: boolean;
+  isSubmitting: boolean;
+}
+
+const initialState: TeamState = {
+  byRole: {},
+  creatableRoles: [],
+  isSubmitting: false,
+  loadingCreatableRoles: false,
+};
+
+const normalizePagination = (
+  raw: Partial<TeamPagination> | undefined,
+  fallback: TeamPagination,
+  incomingLength: number
+): TeamPagination => {
+  const merged: TeamPagination = {
+    total: Number(raw?.total ?? fallback.total ?? 0),
+    page: Number(raw?.page ?? fallback.page ?? 1),
+    limit: Number(raw?.limit ?? fallback.limit ?? 25),
+    totalPages: Number(raw?.totalPages ?? fallback.totalPages ?? 1),
+    hasMore: false,
+  };
+  merged.hasMore =
+    raw?.hasMore !== undefined
+      ? Boolean(raw.hasMore)
+      : merged.page < merged.totalPages && incomingLength > 0;
+  return merged;
 };
 
 const teamReducer = (state = initialState, action: any): TeamState => {
   switch (action.type) {
-    case SET_TEAM_LOADING:
-      return { ...state, loading: action.payload };
-    case SET_TEAM_LOADING_MORE:
-      return { ...state, loadingMore: action.payload };
+    case SET_TEAM_LOADING: {
+      const roleKey = resolveTeamRoleKey(action.payload?.role);
+      const bucket = state.byRole[roleKey] ?? createEmptyTeamBucket();
+      const isLoading = Boolean(action.payload?.loading);
+      return {
+        ...state,
+        byRole: {
+          ...state.byRole,
+          [roleKey]: {
+            ...bucket,
+            loading: isLoading,
+            error: isLoading ? null : bucket.error,
+          },
+        },
+      };
+    }
+    case SET_TEAM_LOADING_MORE: {
+      const roleKey = resolveTeamRoleKey(action.payload?.role);
+      const bucket = state.byRole[roleKey] ?? createEmptyTeamBucket();
+      return {
+        ...state,
+        byRole: {
+          ...state.byRole,
+          [roleKey]: {
+            ...bucket,
+            loadingMore: Boolean(action.payload?.loadingMore),
+          },
+        },
+      };
+    }
     case SET_CREATABLE_ROLES_LOADING:
       return { ...state, loadingCreatableRoles: action.payload };
     case SET_TEAM_SUBMITTING:
       return { ...state, isSubmitting: action.payload };
     case SET_TEAM_MEMBERS: {
-      const nextPagination = action.payload.pagination || state.pagination;
-      const incoming: TeamMember[] = action.payload.members || [];
+      const roleKey = resolveTeamRoleKey(action.payload?.role);
+      const bucket = state.byRole[roleKey] ?? createEmptyTeamBucket();
+      const incoming: TeamMember[] = action.payload?.members || [];
+      const nextPagination = normalizePagination(
+        action.payload?.pagination,
+        bucket.pagination,
+        incoming.length
+      );
       return {
         ...state,
-        members: incoming,
-        pagination: {
-          ...nextPagination,
-          hasMore:
-            nextPagination.hasMore !== undefined
-              ? Boolean(nextPagination.hasMore)
-              : Number(nextPagination.page || 1) < Number(nextPagination.totalPages || 1) &&
-                incoming.length > 0,
+        byRole: {
+          ...state.byRole,
+          [roleKey]: {
+            ...bucket,
+            members: incoming,
+            pagination: nextPagination,
+            queryKey: action.payload?.queryKey ?? "",
+            loaded:
+              action.payload?.loaded !== undefined
+                ? Boolean(action.payload.loaded)
+                : true,
+            error: action.payload?.error ?? null,
+            loading: false,
+            loadingMore: false,
+            lastFetchedAt: action.payload?.error ? bucket.lastFetchedAt : Date.now(),
+          },
         },
-        loading: false,
-        loadingMore: false,
       };
     }
     case APPEND_TEAM_MEMBERS: {
-      const incoming: TeamMember[] = action.payload.members || [];
-      const seen = new Set(state.members.map((m) => String(m.id)));
+      const roleKey = resolveTeamRoleKey(action.payload?.role);
+      const bucket = state.byRole[roleKey] ?? createEmptyTeamBucket();
+      const incomingQueryKey: string | undefined = action.payload?.queryKey;
+      if (incomingQueryKey !== undefined && bucket.queryKey !== incomingQueryKey) {
+        return state;
+      }
+      const incoming: TeamMember[] = action.payload?.members || [];
+      const seen = new Set(bucket.members.map((m) => String(m.id)));
       const uniqueNext = incoming.filter((m) => {
         const key = String(m.id);
         if (seen.has(key)) return false;
         seen.add(key);
         return true;
       });
-      const nextPagination = action.payload.pagination || state.pagination;
+      const nextPagination = normalizePagination(
+        action.payload?.pagination,
+        bucket.pagination,
+        incoming.length
+      );
       return {
         ...state,
-        members: [...state.members, ...uniqueNext],
-        pagination: {
-          ...nextPagination,
-          hasMore:
-            nextPagination.hasMore !== undefined
-              ? Boolean(nextPagination.hasMore)
-              : Number(nextPagination.page || 1) < Number(nextPagination.totalPages || 1) &&
-                incoming.length > 0,
+        byRole: {
+          ...state.byRole,
+          [roleKey]: {
+            ...bucket,
+            members: [...bucket.members, ...uniqueNext],
+            pagination: nextPagination,
+            loaded: true,
+            error: null,
+            loadingMore: false,
+            lastFetchedAt: Date.now(),
+          },
         },
-        loadingMore: false,
       };
     }
     case SET_CREATABLE_ROLES:
@@ -148,32 +243,102 @@ const teamReducer = (state = initialState, action: any): TeamState => {
         creatableRoles: action.payload,
         loadingCreatableRoles: false,
       };
-    case ADD_TEAM_MEMBER:
-      return {
-        ...state,
-        members: [action.payload, ...state.members],
-        pagination: {
-          ...state.pagination,
-          total: state.pagination.total + 1,
-        },
-      };
-    case UPDATE_TEAM_MEMBER:
-      return {
-        ...state,
-        members: state.members.map((m) => (m.id === action.payload.id ? { ...m, ...action.payload } : m)),
-      };
-    case DELETE_TEAM_MEMBER:
-      return {
-        ...state,
-        members: state.members.filter((m) => m.id !== action.payload),
-        pagination: {
-          ...state.pagination,
-          total: Math.max(0, state.pagination.total - 1),
-        },
-      };
+    case ADD_TEAM_MEMBER: {
+      const created: TeamMember | undefined = action.payload;
+      if (!created?.id) return state;
+      const targetKeys = new Set([resolveTeamRoleKey(created.role), DEFAULT_TEAM_ROLE_KEY]);
+      let changed = false;
+      const nextByRole: Record<string, TeamListBucket> = { ...state.byRole };
+
+      targetKeys.forEach((key) => {
+        const bucket = state.byRole[key];
+        if (!bucket || !bucket.loaded || bucket.queryKey) return;
+        const alreadyExists = bucket.members.some((m) => String(m.id) === String(created.id));
+        if (alreadyExists) return;
+        nextByRole[key] = {
+          ...bucket,
+          members: [created, ...bucket.members],
+          pagination: {
+            ...bucket.pagination,
+            total: bucket.pagination.total + 1,
+          },
+        };
+        changed = true;
+      });
+
+      return changed ? { ...state, byRole: nextByRole } : state;
+    }
+    case UPDATE_TEAM_MEMBER: {
+      const updated: TeamMember | undefined = action.payload;
+      if (!updated?.id) return state;
+      const targetRoleKey = resolveTeamRoleKey(updated.role);
+      const bucketKeys = Object.keys(state.byRole);
+      let changed = false;
+      const nextByRole: Record<string, TeamListBucket> = { ...state.byRole };
+
+      bucketKeys.forEach((key) => {
+        const bucket = state.byRole[key];
+        const exists = bucket.members.some((m) => String(m.id) === String(updated.id));
+        const belongsHere = key === targetRoleKey || key === DEFAULT_TEAM_ROLE_KEY;
+
+        if (exists && belongsHere) {
+          nextByRole[key] = {
+            ...bucket,
+            members: bucket.members.map((m) =>
+              String(m.id) === String(updated.id) ? { ...m, ...updated } : m
+            ),
+          };
+          changed = true;
+        } else if (exists && !belongsHere) {
+          nextByRole[key] = {
+            ...bucket,
+            members: bucket.members.filter((m) => String(m.id) !== String(updated.id)),
+            pagination: {
+              ...bucket.pagination,
+              total: Math.max(0, bucket.pagination.total - 1),
+            },
+          };
+          changed = true;
+        } else if (!exists && belongsHere && bucket.loaded && !bucket.queryKey) {
+          nextByRole[key] = {
+            ...bucket,
+            members: [updated, ...bucket.members],
+            pagination: {
+              ...bucket.pagination,
+              total: bucket.pagination.total + 1,
+            },
+          };
+          changed = true;
+        }
+      });
+
+      return changed ? { ...state, byRole: nextByRole } : state;
+    }
+    case DELETE_TEAM_MEMBER: {
+      const memberId = String(action.payload);
+      const bucketKeys = Object.keys(state.byRole);
+      let changed = false;
+      const nextByRole: Record<string, TeamListBucket> = { ...state.byRole };
+
+      bucketKeys.forEach((key) => {
+        const bucket = state.byRole[key];
+        const exists = bucket.members.some((m) => String(m.id) === memberId);
+        if (!exists) return;
+        nextByRole[key] = {
+          ...bucket,
+          members: bucket.members.filter((m) => String(m.id) !== memberId),
+          pagination: {
+            ...bucket.pagination,
+            total: Math.max(0, bucket.pagination.total - 1),
+          },
+        };
+        changed = true;
+      });
+
+      return changed ? { ...state, byRole: nextByRole } : state;
+    }
     default:
       return state;
-
   }
 };
 

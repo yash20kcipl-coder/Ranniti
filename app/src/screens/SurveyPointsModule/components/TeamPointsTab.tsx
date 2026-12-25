@@ -1,10 +1,11 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { Users, Award, ChevronRight } from 'lucide-react-native';
+import { ChevronRight } from 'lucide-react-native';
+import NoData from '../../../components/NoData';
+import { darkColors } from '../../../constants/theme';
 import { SafeImage } from '../../../components/SafeImage';
 import { TeamSurveyScoreRow } from '../../../store/reducers/dashboard';
-import { FontFamily } from '../../../utils/typography';
-import { rfValue } from '../../../utils/responsive';
+import { listSize, listText } from '../../VoterModule/listTokens';
 
 interface TeamPointsTabProps {
   teamScores: TeamSurveyScoreRow[];
@@ -26,54 +27,49 @@ export const TeamPointsTab: React.FC<TeamPointsTabProps> = ({
   theme,
   t,
 }) => {
+  const isDark = theme.colors.background === darkColors.background;
+
   if (!teamScores || teamScores.length === 0) {
     return (
-      <View
-        style={[
-          styles.emptyCard,
-          { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
-        ]}
-      >
-        <Users size={36} color={theme.colors.textSecondary} />
-        <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
-          {t('noTeamSurveyData')}
-        </Text>
-      </View>
+      <NoData
+        text={t('noTeamSurveyData')}
+        icon="account-group-outline"
+      />
     );
   }
 
   return (
-    <View style={styles.container}>
-      <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>
-        {t('teamPointsSubtitle')} ({teamScores.length})
-      </Text>
-
-      {teamScores.map((member) => {
+    <View style={{ backgroundColor: theme.colors.surface }}>
+      {teamScores.map((member, idx) => {
+        const isLast = idx === teamScores.length - 1;
         const rankBg =
           member.rank === 1
-            ? '#FEF3C7'
+            ? (isDark ? 'rgba(217, 119, 6, 0.25)' : '#FEF3C7')
             : member.rank === 2
-              ? '#E2E8F0'
+              ? (isDark ? '#334155' : '#E2E8F0')
               : member.rank === 3
-                ? '#FFEDD5'
-                : theme.colors.background;
+                ? (isDark ? 'rgba(194, 65, 12, 0.25)' : '#FFEDD5')
+                : theme.colors.inputBackground;
         const rankText =
           member.rank === 1
-            ? '#B45309'
+            ? (isDark ? '#FCD34D' : '#B45309')
             : member.rank === 2
-              ? '#334155'
+              ? (isDark ? '#E2E8F0' : '#334155')
               : member.rank === 3
-                ? '#C2410C'
+                ? (isDark ? '#FDBA74' : '#C2410C')
                 : theme.colors.textSecondary;
 
         return (
           <TouchableOpacity
             key={member.volunteerId}
-            activeOpacity={0.75}
+            activeOpacity={0.7}
             onPress={() => onSelectMember(member.volunteerId)}
             style={[
-              styles.memberCard,
-              { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
+              styles.row,
+              !isLast && {
+                borderBottomWidth: 0.5,
+                borderBottomColor: theme.colors.border,
+              },
             ]}
           >
             <View style={[styles.rankBadge, { backgroundColor: rankBg }]}>
@@ -84,34 +80,27 @@ export const TeamPointsTab: React.FC<TeamPointsTabProps> = ({
               uri={member.avatar}
               name={member.name}
               placeholderType="avatar"
-              style={styles.memberAvatar}
-              containerStyles={styles.memberAvatar}
+              style={styles.avatar}
+              containerStyles={styles.avatar}
             />
 
-            <View style={styles.infoWrap}>
-              <View style={styles.nameRow}>
-                <Text style={[styles.memberName, { color: theme.colors.text }]} numberOfLines={1}>
-                  {member.name}
-                </Text>
-                <View style={[styles.rolePill, { backgroundColor: theme.colors.background }]}>
-                  <Text style={[styles.roleText, { color: theme.colors.textSecondary }]}>
-                    {ROLE_LABELS[member.role] || member.role}
-                  </Text>
-                </View>
-              </View>
-              <Text style={[styles.metaText, { color: theme.colors.textSecondary }]}>
-                {member.votersSurveyed} {t('votersSurveyed')} • {member.fieldsUpdated} {t('updatesCount')}
+            <View style={styles.infoCol}>
+              <Text style={[styles.name, { color: theme.colors.text }]} numberOfLines={1}>
+                {member.name}
+              </Text>
+              <Text style={[styles.roleText, { color: theme.colors.primary }]} numberOfLines={1}>
+                {ROLE_LABELS[member.role] || member.role}
+              </Text>
+              <Text style={[styles.meta, { color: theme.colors.textSecondary }]} numberOfLines={1}>
+                {member.votersSurveyed} {t('votersSurveyed')} · {member.fieldsUpdated} {t('updatesCount')}
               </Text>
             </View>
 
-            <View style={styles.rightWrap}>
-              <View style={styles.scorePill}>
-                <Award size={12} color="#4F46E5" />
-                <Text style={styles.scoreText}>
-                  {member.totalScore} {t('ptsSuffix')}
-                </Text>
-              </View>
-              <ChevronRight size={16} color={theme.colors.textSecondary} />
+            <View style={styles.rightCol}>
+              <Text style={[styles.scoreText, { color: theme.colors.primary }]}>
+                {member.totalScore.toLocaleString()} {t('ptsSuffix')}
+              </Text>
+              <ChevronRight {...({ size: listSize.icon, color: theme.colors.textSecondary } as any)} />
             </View>
           </TouchableOpacity>
         );
@@ -121,33 +110,12 @@ export const TeamPointsTab: React.FC<TeamPointsTabProps> = ({
 };
 
 const styles = StyleSheet.create({
-  container: {
-    gap: 10,
-  },
-  subtitle: {
-    fontSize: rfValue(11.5),
-    fontFamily: FontFamily.medium,
-    marginBottom: 2,
-  },
-  emptyCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 28,
-    alignItems: 'center',
-    gap: 10,
-  },
-  emptyText: {
-    fontSize: rfValue(12.5),
-    fontFamily: FontFamily.body,
-    textAlign: 'center',
-  },
-  memberCard: {
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 13,
-    borderRadius: 14,
-    borderWidth: 1,
     gap: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
   },
   rankBadge: {
     width: 30,
@@ -156,59 +124,36 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  memberAvatar: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-  },
   rankText: {
-    fontSize: rfValue(11.5),
-    fontFamily: FontFamily.bodyBold,
+    ...listText.captionStrong,
+    fontVariant: ['tabular-nums'],
   },
-  infoWrap: {
+  avatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+  },
+  infoCol: {
     flex: 1,
-    gap: 3,
+    gap: 1,
   },
-  nameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    flexWrap: 'wrap',
-  },
-  memberName: {
-    fontSize: rfValue(13),
-    fontFamily: FontFamily.bodyBold,
-  },
-  rolePill: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
+  name: {
+    ...listText.name,
   },
   roleText: {
-    fontSize: rfValue(9.5),
-    fontFamily: FontFamily.medium,
+    ...listText.captionStrong,
   },
-  metaText: {
-    fontSize: rfValue(11),
-    fontFamily: FontFamily.body,
+  meta: {
+    ...listText.caption,
+    fontVariant: ['tabular-nums'],
   },
-  rightWrap: {
+  rightCol: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-  },
-  scorePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(79, 70, 229, 0.10)',
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 9,
+    gap: 2,
   },
   scoreText: {
-    fontSize: rfValue(11.5),
-    fontFamily: FontFamily.bodyBold,
-    color: '#4F46E5',
+    ...listText.bodyStrong,
+    fontVariant: ['tabular-nums'],
   },
 });

@@ -57,6 +57,8 @@ export const TurnoutAnalyticsSection: React.FC<TurnoutAnalyticsProps> = memo(({
     <SectionContainer
       onPressHeader={onPressTurnout}
       title={electionName || t('turnoutAnalytics')}
+      rightElement={liveBadge}
+      accentColor="#059669"
       icon={<MaterialDesignIcons name="check-circle" size={14} color="#059669" />}
     >
       <TouchableOpacity
@@ -132,7 +134,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    borderWidth: 1,
+    borderWidth: 0.5,
     borderRadius: 999,
     paddingHorizontal: 7,
     paddingVertical: 2,

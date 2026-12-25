@@ -71,6 +71,52 @@ const CATEGORY_META: Record<
   },
 };
 
+const QUEUE_ELIGIBLE_FIELDS = new Set([
+  'mobile_no',
+  'party_id',
+  'email',
+  'caste_id',
+  'subcaste_name',
+  'religion_id',
+  'profession',
+  'dob',
+  'full_address',
+  'blood_group',
+  'aadhaar_no',
+  'pan_no',
+]);
+
+const DEFAULT_NEXT_QUEUE_FIELDS = new Set(['mobile_no', 'party_id']);
+
+const getHasExplicitQueueConfig = (config: SurveyFieldPointsConfig): boolean =>
+  Object.keys(config).some(
+    (key) =>
+      QUEUE_ELIGIBLE_FIELDS.has(key) &&
+      typeof config[key]?.includeInNextQueue === 'boolean'
+  );
+
+const resolveIncludeInNextQueue = (
+  fieldKey: string,
+  rule: SurveyFieldPointRule,
+  hasExplicit: boolean
+): boolean => {
+  if (typeof rule.includeInNextQueue === 'boolean') return rule.includeInNextQueue;
+  return !hasExplicit && DEFAULT_NEXT_QUEUE_FIELDS.has(fieldKey);
+};
+
+const normalizeNextQueueFlags = (config: SurveyFieldPointsConfig): SurveyFieldPointsConfig => {
+  const hasExplicit = getHasExplicitQueueConfig(config);
+  const next: SurveyFieldPointsConfig = { ...config };
+  Object.keys(next).forEach((key) => {
+    if (!QUEUE_ELIGIBLE_FIELDS.has(key)) return;
+    next[key] = {
+      ...next[key],
+      includeInNextQueue: resolveIncludeInNextQueue(key, next[key], hasExplicit),
+    };
+  });
+  return next;
+};
+
 interface SurveyPointsConfigSectionProps {
   mode?: 'super-admin' | 'tenant';
   readOnly?: boolean;
@@ -138,9 +184,23 @@ export const SurveyPointsConfigSection: React.FC<SurveyPointsConfigSectionProps>
     }));
   };
 
+  const handleToggleNextQueue = (fieldKey: string, includeInNextQueue: boolean) => {
+    if (readOnly || !QUEUE_ELIGIBLE_FIELDS.has(fieldKey)) return;
+    setFormConfig((prev) => {
+      const normalized = normalizeNextQueueFlags(prev);
+      return {
+        ...normalized,
+        [fieldKey]: {
+          ...normalized[fieldKey],
+          includeInNextQueue,
+        },
+      };
+    });
+  };
+
   const handleSave = async () => {
     if (readOnly) return;
-    await dispatch(updateSuperAdminSurveyFieldPoints(formConfig));
+    await dispatch(updateSuperAdminSurveyFieldPoints(normalizeNextQueueFlags(formConfig)));
     setSaveSuccessNotice(true);
     setTimeout(() => setSaveSuccessNotice(false), 4000);
   };
@@ -175,6 +235,13 @@ export const SurveyPointsConfigSection: React.FC<SurveyPointsConfigSectionProps>
   }, 0);
 
   const enabledCount = Object.values(formConfig).filter((r) => r.enabled).length;
+  const hasExplicitQueueConfig = getHasExplicitQueueConfig(formConfig);
+  const eligibleQueueKeys = Object.keys(formConfig).filter((k) => QUEUE_ELIGIBLE_FIELDS.has(k));
+  const nextQueueCount = eligibleQueueKeys.filter(
+    (key) =>
+      formConfig[key].enabled &&
+      resolveIncludeInNextQueue(key, formConfig[key], hasExplicitQueueConfig)
+  ).length;
 
   return (
     <div className="space-y-6">
@@ -288,7 +355,7 @@ export const SurveyPointsConfigSection: React.FC<SurveyPointsConfigSectionProps>
                             </span>
                           </div>
 
-                          <div className="mt-1 flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
+                          <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-500 dark:text-slate-400">
                             <label className={`inline-flex items-center gap-1.5 ${readOnly ? 'cursor-default' : 'cursor-pointer'}`}>
                               <input
                                 type="checkbox"
@@ -299,6 +366,18 @@ export const SurveyPointsConfigSection: React.FC<SurveyPointsConfigSectionProps>
                               />
                               <span>Reward only if previously blank (anti-farming)</span>
                             </label>
+                            {QUEUE_ELIGIBLE_FIELDS.has(fieldKey) && (
+                              <label className={`inline-flex items-center gap-1.5 ${readOnly || !rule.enabled ? 'cursor-default' : 'cursor-pointer'}`}>
+                                <input
+                                  type="checkbox"
+                                  checked={resolveIncludeInNextQueue(fieldKey, rule, hasExplicitQueueConfig)}
+                                  onChange={(e) => handleToggleNextQueue(fieldKey, e.target.checked)}
+                                  disabled={readOnly || !rule.enabled}
+                                  className="rounded border-slate-300 text-amber-600 focus:ring-amber-500 disabled:opacity-50"
+                                />
+                                <span>Include in mobile Next 10 queue</span>
+                              </label>
+                            )}
                           </div>
                         </div>
 
@@ -365,6 +444,20 @@ export const SurveyPointsConfigSection: React.FC<SurveyPointsConfigSectionProps>
                 <span className="text-[11px] text-indigo-600 dark:text-indigo-400 font-medium whitespace-nowrap">Max Profile Score</span>
                 <p className="text-xl font-bold text-indigo-700 dark:text-indigo-300 mt-0.5 font-mono">
                   {totalMaxPossibleScore} <span className="text-xs font-normal">pts</span>
+                </p>
+              </div>
+
+              <div className="col-span-2 p-3.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-100 dark:border-amber-900/70">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-medium text-amber-700 dark:text-amber-400">
+                    Next 10 Queue Fields
+                  </span>
+                  <span className="text-base font-bold text-amber-800 dark:text-amber-300 font-mono">
+                    {nextQueueCount} <span className="text-xs font-normal text-amber-600/80 dark:text-amber-400/70">/ {eligibleQueueKeys.length}</span>
+                  </span>
+                </div>
+                <p className="text-[11px] text-amber-700/80 dark:text-amber-300/70 mt-1">
+                  Voters missing any checked, enabled field appear in the mobile Next 10 tab.
                 </p>
               </div>
             </div>

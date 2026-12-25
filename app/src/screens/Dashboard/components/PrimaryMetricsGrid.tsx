@@ -3,7 +3,6 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import { rfValue } from '../../../utils/responsive';
 import { FontFamily } from '../../../utils/typography';
-import { CARD_BORDER_RADIUS } from '../../../constants/cardTheme';
 import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
 import { useLanguage } from '../../../languages';
 
@@ -23,12 +22,13 @@ export const PrimaryMetricsGrid: React.FC<PrimaryMetricsGridProps> = ({
   const { t } = useLanguage();
   const { theme } = useAppTheme(() => ({}));
   const isDark = theme.colors.background === '#0F172A';
-  const iconBg = isDark ? 'rgba(148, 163, 184, 0.12)' : '#F1F5F9';
+  const tintAlpha = isDark ? '22' : '14';
 
   const cards = [
     {
       key: 'booths',
       icon: 'building',
+      color: '#2563EB',
       label: t('assignedBooths'),
       value: assignedBoothsCount.toLocaleString(),
       onPress: onPressBooths,
@@ -36,6 +36,7 @@ export const PrimaryMetricsGrid: React.FC<PrimaryMetricsGridProps> = ({
     {
       key: 'voters',
       icon: 'users',
+      color: '#0D9488',
       label: t('totalVoters'),
       value: totalVotersCount ? totalVotersCount.toLocaleString() : '0',
       onPress: onPressVoters,
@@ -59,8 +60,8 @@ export const PrimaryMetricsGrid: React.FC<PrimaryMetricsGridProps> = ({
         >
           <View style={styles.cardTopRow}>
             <View style={styles.labelGroup}>
-              <View style={[styles.iconBox, { backgroundColor: iconBg }]}>
-                <MaterialDesignIcons name={card.icon} size={13} color={theme.colors.primary} />
+              <View style={[styles.iconBox, { backgroundColor: `${card.color}${tintAlpha}` }]}>
+                <MaterialDesignIcons name={card.icon} size={13} color={card.color} />
               </View>
               <Text
                 style={[styles.metricLabel, { color: theme.colors.textSecondary || '#64748B' }]}
@@ -88,15 +89,15 @@ export const PrimaryMetricsGrid: React.FC<PrimaryMetricsGridProps> = ({
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
-    gap: 8,
+    gap: 10,
   },
   metricCard: {
     flex: 1,
-    borderRadius: CARD_BORDER_RADIUS.sm,
-    paddingHorizontal: 11,
-    paddingVertical: 10,
-    borderWidth: .5,
-    gap: 6,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderWidth: 0.5,
+    gap: 8,
   },
   cardTopRow: {
     flexDirection: 'row',
@@ -126,8 +127,8 @@ const styles = StyleSheet.create({
   },
   metricValue: {
     fontFamily: FontFamily.bold,
-    fontSize: rfValue(18),
-    letterSpacing: -0.3,
+    fontSize: rfValue(22),
+    letterSpacing: -0.4,
     fontVariant: ['tabular-nums'],
   },
 });

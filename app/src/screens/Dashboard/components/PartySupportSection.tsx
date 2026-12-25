@@ -171,7 +171,8 @@ export const PartySupportSection: React.FC<PartySupportSectionProps> = memo(({
     return (
       <SectionContainer
         title={t('partySupportTitle')}
-        icon={<MaterialDesignIcons name="flag" size={13} color={theme.colors.primary} />}
+        accentColor="#4F46E5"
+        icon={<MaterialDesignIcons name="flag" size={13} color="#4F46E5" />}
         rightElement={<Skeleton width={68} height={20} borderRadius={6} />}
       >
         <View style={styles.sectionStack}>
@@ -218,7 +219,8 @@ export const PartySupportSection: React.FC<PartySupportSectionProps> = memo(({
     <SectionContainer
       rightElement={knownBadge}
       title={t('partySupportTitle')}
-      icon={<MaterialDesignIcons name="flag" size={13} color={theme.colors.primary} />}
+      accentColor="#4F46E5"
+      icon={<MaterialDesignIcons name="flag" size={13} color="#4F46E5" />}
     >
       <View style={styles.sectionStack}>
         {isEmptyState ? (

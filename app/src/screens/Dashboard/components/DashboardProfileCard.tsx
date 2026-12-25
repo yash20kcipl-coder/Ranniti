@@ -90,7 +90,7 @@ export const DashboardProfileCard: React.FC<DashboardProfileCardProps> = ({
             <Text
               style={[
                 styles.heroRole,
-                { color: isLight ? '#D97706' : '#FBBF24' },
+                { color: isLight ? '#475569' : '#D3DDFA' },
               ]}
               numberOfLines={1}
             >
@@ -99,7 +99,7 @@ export const DashboardProfileCard: React.FC<DashboardProfileCardProps> = ({
             <Text
               style={[
                 styles.dotSep,
-                { color: isLight ? '#94A3B8' : 'rgba(255,255,255,0.6)' },
+                { color: isLight ? '#94A3B8' : 'rgba(255,255,255,0.5)' },
               ]}
             >
               •
@@ -107,7 +107,7 @@ export const DashboardProfileCard: React.FC<DashboardProfileCardProps> = ({
             <Text
               style={[
                 styles.heroLocation,
-                { color: isLight ? '#475569' : 'rgba(255,255,255,0.85)' },
+                { color: isLight ? '#475569' : '#D3DDFA' },
               ]}
               numberOfLines={1}
             >
@@ -158,8 +158,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     paddingHorizontal: 16,
-    paddingTop: 4,
-    paddingBottom: 15,
+    paddingTop: 2,
+    paddingBottom: 12,
   },
   profileTapArea: {
     flex: 1,
@@ -175,7 +175,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 16,
-    borderWidth: 1,
+    borderWidth: 0.5,
   },
   switchPillText: {
     fontSize: rfValue(11),
@@ -219,7 +219,7 @@ const styles = StyleSheet.create({
   },
   heroRole: {
     fontSize: rfValue(12),
-    fontFamily: FontFamily.bold,
+    fontFamily: FontFamily.medium,
   },
   dotSep: {
     fontSize: rfValue(12),

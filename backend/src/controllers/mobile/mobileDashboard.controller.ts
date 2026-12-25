@@ -78,6 +78,68 @@ export class MobileDashboardController {
     const response = ApiResponse.success(result, 'Party support breakdown retrieved successfully');
     res.status(response.statusCode).json(response.body);
   });
+
+  getNextSurveyVoters = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const user = req.mobileUser!;
+    const boothId = typeof req.query.boothId === 'string' && req.query.boothId.trim()
+      ? req.query.boothId.trim()
+      : undefined;
+
+    if (boothId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(boothId)) {
+      res.status(400).json(ApiResponse.error('Invalid boothId format', 400).body);
+      return;
+    }
+
+    const excludeParam = typeof req.query.excludeIds === 'string' ? req.query.excludeIds : '';
+    const excludeIds = excludeParam
+      ? excludeParam.split(',').map((s) => s.trim()).filter(Boolean)
+      : [];
+    const limit = req.query.limit ? parseInt(String(req.query.limit), 10) : 10;
+
+    const result = await SurveyScoringService.getNextSurveyVoters({
+      userId: user.id,
+      role: user.role,
+      tenantDbName: user.tenantDbName,
+      assignedBoothIds: (user as any).assignedBoothIds,
+      assignedAcId: (user as any).assignedAcId,
+      assignedPcId: (user as any).assignedPcId,
+      boothId,
+      excludeIds,
+      limit,
+    });
+
+    const formattedVoters = attachFileUrls(result.voters, ['avatar', 'partySymbol'], req);
+    const response = ApiResponse.success(
+      { voters: formattedVoters },
+      'Next survey voters retrieved successfully'
+    );
+    res.status(response.statusCode).json(response.body);
+  });
+
+  getPendingFields = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const user = req.mobileUser!;
+    const boothId = typeof req.query.boothId === 'string' && req.query.boothId.trim()
+      ? req.query.boothId.trim()
+      : undefined;
+
+    if (boothId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(boothId)) {
+      res.status(400).json(ApiResponse.error('Invalid boothId format', 400).body);
+      return;
+    }
+
+    const result = await SurveyScoringService.getPendingFieldCounts({
+      userId: user.id,
+      role: user.role,
+      tenantDbName: user.tenantDbName,
+      assignedBoothIds: (user as any).assignedBoothIds,
+      assignedAcId: (user as any).assignedAcId,
+      assignedPcId: (user as any).assignedPcId,
+      boothId,
+    });
+
+    const response = ApiResponse.success(result, 'Pending update fields retrieved successfully');
+    res.status(response.statusCode).json(response.body);
+  });
 }
 
 export const mobileDashboardController = new MobileDashboardController();

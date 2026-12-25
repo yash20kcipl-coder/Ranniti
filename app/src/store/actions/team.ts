@@ -9,11 +9,17 @@ import {
   SET_CREATABLE_ROLES,
   SET_CREATABLE_ROLES_LOADING,
   SET_TEAM_SUBMITTING,
+  DEFAULT_TEAM_ROLE_KEY,
+  resolveTeamRoleKey,
   TeamMember,
 } from "../reducers/team";
 import { Dispatch } from "redux";
 import toast from "../../utils/toast";
 import apiClient from "../../api/apiClient";
+
+// Latest in-flight request id per role bucket so stale responses cannot overwrite newer ones
+const latestRequestByRole = new Map<string, number>();
+let nextTeamRequestId = 0;
 
 export const fetchTeamMembersAction = (params?: {
   role?: string;
@@ -26,19 +32,31 @@ export const fetchTeamMembersAction = (params?: {
     const requestedPage = Math.max(1, params?.page || 1);
     const limit = params?.limit || 25;
     const isAppend = Boolean(params?.append && requestedPage > 1);
+    const normalizedSearch = params?.search?.trim() || "";
+    const roleKey = resolveTeamRoleKey(params?.role);
+    const apiRole = roleKey === DEFAULT_TEAM_ROLE_KEY ? undefined : roleKey;
+
+    const requestId = ++nextTeamRequestId;
+    latestRequestByRole.set(roleKey, requestId);
+    const isSuperseded = () => latestRequestByRole.get(roleKey) !== requestId;
+
     dispatch({
       type: isAppend ? SET_TEAM_LOADING_MORE : SET_TEAM_LOADING,
-      payload: true,
+      payload: isAppend
+        ? { role: roleKey, loadingMore: true }
+        : { role: roleKey, loading: true },
     });
     try {
       const response = await apiClient.get('/mobile/team', {
         params: {
-          role: params?.role,
-          search: params?.search,
+          role: apiRole,
+          search: normalizedSearch || undefined,
           page: requestedPage,
           limit,
         },
       });
+      if (isSuperseded()) return;
+
       const data = response.data?.data;
       const members = data?.teamMembers || [];
       const rawPagination = data?.pagination || {
@@ -59,25 +77,41 @@ export const fetchTeamMembersAction = (params?: {
 
       dispatch({
         type: isAppend ? APPEND_TEAM_MEMBERS : SET_TEAM_MEMBERS,
-        payload: { members, pagination },
+        payload: {
+          role: roleKey,
+          members,
+          pagination,
+          queryKey: normalizedSearch,
+          loaded: true,
+          error: null,
+        },
       });
     } catch (error: any) {
+      if (isSuperseded()) return;
       const msg = error?.response?.data?.message || 'Failed to load team members';
       toast.error(msg);
       if (!isAppend) {
         dispatch({
           type: SET_TEAM_MEMBERS,
           payload: {
+            role: roleKey,
             members: [],
             pagination: { total: 0, page: 1, limit, totalPages: 1, hasMore: false },
+            queryKey: normalizedSearch,
+            loaded: false,
+            error: msg,
           },
         });
       }
     } finally {
-      dispatch({
-        type: isAppend ? SET_TEAM_LOADING_MORE : SET_TEAM_LOADING,
-        payload: false,
-      });
+      if (!isSuperseded()) {
+        dispatch({
+          type: isAppend ? SET_TEAM_LOADING_MORE : SET_TEAM_LOADING,
+          payload: isAppend
+            ? { role: roleKey, loadingMore: false }
+            : { role: roleKey, loading: false },
+        });
+      }
     }
   };
 };
@@ -119,7 +153,11 @@ export const onboardTeamMemberAction = (
     dispatch({ type: SET_TEAM_SUBMITTING, payload: true });
     try {
       const response = await apiClient.post('/mobile/team', memberData);
-      const createdMember: TeamMember = response.data?.data;
+      const rawCreated: TeamMember = response.data?.data;
+      const createdMember: TeamMember = {
+        ...rawCreated,
+        role: rawCreated?.role || memberData.role,
+      };
       dispatch({ type: ADD_TEAM_MEMBER, payload: createdMember });
       toast.success(`${createdMember.name || 'Member'} onboarded successfully!`);
       if (onSuccess) onSuccess(createdMember);
@@ -152,7 +190,12 @@ export const updateTeamMemberAction = (
     dispatch({ type: SET_TEAM_SUBMITTING, payload: true });
     try {
       const response = await apiClient.put(`/mobile/team/${memberId}`, memberData);
-      const updatedMember: TeamMember = response.data?.data;
+      const rawUpdated: TeamMember = response.data?.data;
+      const updatedMember: TeamMember = {
+        ...rawUpdated,
+        id: rawUpdated?.id || memberId,
+        role: rawUpdated?.role || memberData.role || '',
+      };
       dispatch({ type: UPDATE_TEAM_MEMBER, payload: updatedMember });
       toast.success(`${updatedMember.name || 'Member'} updated successfully!`);
       if (onSuccess) onSuccess(updatedMember);

@@ -6,7 +6,7 @@ import { SectionContainer } from './SectionContainer';
 import { FontFamily } from '../../../utils/typography';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
-import { View, Text, StyleSheet, Dimensions, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, useWindowDimensions } from 'react-native';
 
 export interface GenderDemographicsProps {
   genderData?: {
@@ -23,7 +23,6 @@ export interface GenderDemographicsProps {
   onPressAge?: () => void;
 }
 
-const CHART_WIDTH = Dimensions.get('window').width - 48;
 const CHART_HEIGHT = 136;
 const PADDING_LEFT = 15;
 const DONUT_HOLE_SIZE = 58;
@@ -36,6 +35,8 @@ export const GenderDemographicsSection: React.FC<GenderDemographicsProps> = memo
 }) => {
   const { t } = useLanguage();
   const { theme } = useAppTheme(() => ({}));
+  const { width: windowWidth } = useWindowDimensions();
+  const chartWidth = Math.max(240, windowWidth - 56);
   const isDark = theme.colors.background === '#0F172A';
   const [activeTab, setActiveTab] = useState<'gender' | 'age'>('gender');
 
@@ -92,7 +93,9 @@ export const GenderDemographicsSection: React.FC<GenderDemographicsProps> = memo
     },
   ];
 
+  const totalGenderVoters = genderData.male + genderData.female + genderData.other;
   const totalAgeVoters = ageData.youth + ageData.adult + ageData.senior;
+  const centerTotal = activeTab === 'gender' ? totalGenderVoters : totalAgeVoters;
   const chartConfig = {
     backgroundColor: theme.colors.surface,
     backgroundGradientFrom: theme.colors.surface,
@@ -149,7 +152,8 @@ export const GenderDemographicsSection: React.FC<GenderDemographicsProps> = memo
   return (
     <SectionContainer
       title={t('demographicsTitle')}
-      icon={<MaterialDesignIcons name="gender" size={14} color={theme.colors.primary} />}
+      accentColor="#DB2777"
+      icon={<MaterialDesignIcons name="gender" size={14} color="#DB2777" />}
       rightElement={tabToggle}
       contentStyle={styles.cardBody}
     >
@@ -160,7 +164,7 @@ export const GenderDemographicsSection: React.FC<GenderDemographicsProps> = memo
       >
         <PieChart
           data={activeTab === 'gender' ? genderChartData : ageChartData}
-          width={CHART_WIDTH}
+          width={chartWidth}
           height={CHART_HEIGHT}
           chartConfig={chartConfig}
           accessor="population"
@@ -168,23 +172,21 @@ export const GenderDemographicsSection: React.FC<GenderDemographicsProps> = memo
           paddingLeft={String(PADDING_LEFT)}
           absolute
         />
-        {activeTab === 'age' && (
-          <View
-            pointerEvents="none"
-            style={[
-              styles.donutCenter,
-              {
-                backgroundColor: theme.colors.surface,
-                left: CHART_WIDTH / 4 + PADDING_LEFT - DONUT_HOLE_SIZE / 2,
-                top: (CHART_HEIGHT - DONUT_HOLE_SIZE) / 2,
-              },
-            ]}
-          >
-            <Text style={[styles.donutCenterValue, { color: theme.colors.text }]}>
-              {totalAgeVoters.toLocaleString()}
-            </Text>
-          </View>
-        )}
+        <View
+          pointerEvents="none"
+          style={[
+            styles.donutCenter,
+            {
+              backgroundColor: theme.colors.surface,
+              left: chartWidth / 4 + PADDING_LEFT - DONUT_HOLE_SIZE / 2,
+              top: (CHART_HEIGHT - DONUT_HOLE_SIZE) / 2,
+            },
+          ]}
+        >
+          <Text style={[styles.donutCenterValue, { color: theme.colors.text }]}>
+            {centerTotal.toLocaleString()}
+          </Text>
+        </View>
       </TouchableOpacity>
     </SectionContainer>
   );
@@ -200,7 +202,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     borderRadius: 8,
     padding: 2,
-    borderWidth: 1,
+    borderWidth: 0.5,
     gap: 2,
   },
   toggleBtn: {

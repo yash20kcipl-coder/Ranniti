@@ -42,9 +42,10 @@ export const dashboardStyles = (theme: Theme) =>
       letterSpacing: 0.5,
     },
     contentContainer: {
-      gap: 5,
-      padding: 8,
-      paddingBottom: 40
+      gap: 10,
+      paddingHorizontal: 12,
+      paddingTop: 12,
+      paddingBottom: 32,
     },
     // Skeleton Placeholder Base
     skeletonPulse: {

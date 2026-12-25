@@ -69,7 +69,7 @@ export const OnboardTeamMemberScreen: React.FC = () => {
   const isEditing = Boolean(memberToEdit);
 
   const auth = useSelector((state: RootState) => state.auth);
-  const { creatableRoles, isSubmitting } = useSelector((state: RootState) => state.team);
+  const { creatableRoles, isSubmitting, byRole } = useSelector((state: RootState) => state.team);
   const { booths, wards, acs = [] } = useSelector((state: RootState) => state.master);
 
   const isPcLeader = auth.user?.role === 'pc_leader';
@@ -352,7 +352,15 @@ export const OnboardTeamMemberScreen: React.FC = () => {
       dispatch(
         updateTeamMemberAction(memberToEdit.id, updatePayload, () => {
           toast.success(`Successfully updated ${name.trim()}!`);
-          dispatch(fetchTeamMembersAction({ role: selectedRole }));
+          const targetBucket = byRole[selectedRole];
+          if (targetBucket?.loaded) {
+            dispatch(
+              fetchTeamMembersAction({
+                role: selectedRole,
+                search: targetBucket.queryKey || undefined,
+              })
+            );
+          }
           navigation.goBack();
         })
       );
@@ -374,7 +382,15 @@ export const OnboardTeamMemberScreen: React.FC = () => {
 
       dispatch(
         onboardTeamMemberAction(createPayload, () => {
-          dispatch(fetchTeamMembersAction({ role: selectedRole }));
+          const targetBucket = byRole[selectedRole];
+          if (targetBucket?.loaded) {
+            dispatch(
+              fetchTeamMembersAction({
+                role: selectedRole,
+                search: targetBucket.queryKey || undefined,
+              })
+            );
+          }
           toast.success(t('teamMemberSuccessOnboarded') || 'Volunteer Successfully Onboarded');
           navigation.goBack();
         })

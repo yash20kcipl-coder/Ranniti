@@ -1,80 +1,109 @@
 import React from 'react';
 import {
-  Plus,
-  Search,
-  X,
-  ChevronDown,
-  ChevronRight,
-  ChevronLeft,
-  ChevronUp,
-  Calendar,
-  Check,
-  Filter,
-  ArrowLeft,
+  Accessibility,
+  Activity,
   AlertCircle,
-  Info,
-  User,
-  FileText,
-  Trash2,
-  Edit,
-  Share2,
+  ArrowLeft,
+  ArrowLeftRight,
+  Award,
+  BadgeCheck,
+  BarChart3,
+  Bell,
+  BookOpen,
+  Briefcase,
+  Building2,
+  Calendar,
+  Camera,
+  Check,
+  CheckCircle,
+  CheckSquare,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  Church,
+  Clock,
+  CreditCard,
+  Crosshair,
+  Crown,
+  Delete,
   Download,
-  Upload,
-  Lock,
-  Mail,
-  Phone,
+  Droplet,
+  Edit,
+  ExternalLink,
   Eye,
   EyeOff,
-  Home,
-  CheckCircle,
-  HelpCircle,
-  Image as ImageIcon,
-  Paperclip,
-  CheckSquare,
-  Square,
-  Shield,
-  GraduationCap,
-  LogOut,
-  Sparkles,
-  Layers,
-  Settings,
-  List,
-  Users,
-  Sun,
-  Moon,
-  MapPin,
-  Activity,
-  Camera,
-  Building,
-  Building2,
-  Briefcase,
-  Church,
-  Landmark,
-  CreditCard,
-  IdCard,
-  Crosshair,
-  Target,
+  FileText,
+  Filter,
+  FilterX,
   Flag,
-  Crown,
-  Star,
-  Droplet,
-  Hash,
-  ListOrdered,
-  Languages,
-  Signpost,
-  Unlink,
-  Vote,
-  Venus,
-  Mars,
-  Transgender,
-  VenusAndMars,
-  Skull,
-  Heart,
-  MessageSquare,
-  RefreshCw,
-  UserStar,
-  UserCheck,
+  FlaskConical,
+  GraduationCap,
   Handshake,
+  Hash,
+  Heart,
+  HelpCircle,
+  History,
+  Home,
+  IdCard,
+  Image as ImageIcon,
+  ImageOff,
+  Info,
+  KeyRound,
+  Landmark,
+  Languages,
+  Layers,
+  List,
+  ListChecks,
+  ListOrdered,
+  Lock,
+  LogOut,
+  Mail,
+  MapPin,
+  Mars,
+  MessageSquare,
+  Mic,
+  Moon,
+  Palette,
+  Paperclip,
+  Phone,
+  Plane,
+  Play,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  Settings,
+  Share2,
+  Shield,
+  ShieldCheck,
+  Signpost,
+  Skull,
+  SlidersHorizontal,
+  Sparkles,
+  Square,
+  Star,
+  Sun,
+  Tags,
+  Target,
+  Transgender,
+  Trash2,
+  Trophy,
+  Unlink,
+  Upload,
+  User,
+  UserCheck,
+  UserPen,
+  UserPlus,
+  Users,
+  UserStar,
+  UserX,
+  Venus,
+  VenusAndMars,
+  Video,
+  Volleyball,
+  Vote,
+  X,
 } from 'lucide-react-native';
 import { Image } from 'react-native';
 import whatsappIcon from '../assets/images/icons/whatsapp.png';
@@ -86,23 +115,113 @@ interface IconProps {
   style?: any;
 }
 
-export const MaterialDesignIcons: React.FC<IconProps> = ({ name, size = 24, color = '#000000', style }) => {
+export const MaterialDesignIcons: React.FC<IconProps> = ({
+  name,
+  size = 24,
+  color = '#000000',
+  style,
+}) => {
   const iconName = name ? name.toLowerCase() : '';
   const iconProps = { size, color, style } as any;
+
+  // WhatsApp brand icon
+  if (iconName.includes('whatsapp')) {
+    return <Image source={whatsappIcon} style={{ height: size, width: size, tintColor: color }} />;
+  }
+
+  // Compound / collision-prone icons (must precede generic substring matches)
+  if (iconName.includes('backspace')) {
+    return <Delete {...iconProps} />;
+  }
+  if (iconName.includes('clock')) {
+    return <Clock {...iconProps} />;
+  }
+  if (iconName.includes('microphone') || iconName === 'mic') {
+    return <Mic {...iconProps} />;
+  }
+  if (iconName.includes('gender-male-female')) {
+    return <VenusAndMars {...iconProps} />;
+  }
+  if (iconName.includes('gender-trans') || iconName.includes('transgender')) {
+    return <Transgender {...iconProps} />;
+  }
+  if (iconName.includes('image-off') || iconName.includes('photo-off')) {
+    return <ImageOff {...iconProps} />;
+  }
+  if (iconName.includes('filter-off')) {
+    return <FilterX {...iconProps} />;
+  }
+  if (iconName.includes('format-list-checks') || iconName.includes('list-checks')) {
+    return <ListChecks {...iconProps} />;
+  }
+  if (iconName.includes('check-decagram') || iconName.includes('verified')) {
+    return <BadgeCheck {...iconProps} />;
+  }
+  if (iconName.includes('shield-key')) {
+    return <KeyRound {...iconProps} />;
+  }
+  if (iconName.includes('shield-check')) {
+    return <ShieldCheck {...iconProps} />;
+  }
+  if (iconName.includes('shield-account')) {
+    return <Shield {...iconProps} />;
+  }
+  if (iconName.includes('lock-reset')) {
+    return <RotateCcw {...iconProps} />;
+  }
+  if (iconName.includes('lock-check')) {
+    return <Lock {...iconProps} />;
+  }
+  if (iconName.includes('home-account')) {
+    return <Home {...iconProps} />;
+  }
+  if (iconName.includes('account-switch')) {
+    return <ArrowLeftRight {...iconProps} />;
+  }
+  if (iconName.includes('account-edit')) {
+    return <UserPen {...iconProps} />;
+  }
+  if (iconName.includes('account-plus') || iconName.includes('user-plus')) {
+    return <UserPlus {...iconProps} />;
+  }
+  if (
+    iconName.includes('account-cancel') ||
+    iconName.includes('account-off') ||
+    iconName.includes('user-x')
+  ) {
+    return <UserX {...iconProps} />;
+  }
+  if (
+    iconName.includes('user-check') ||
+    iconName.includes('account-check') ||
+    iconName.includes('account-arrow-up')
+  ) {
+    return <UserCheck {...iconProps} />;
+  }
+  if (
+    iconName.includes('user-star') ||
+    iconName.includes('account-star') ||
+    iconName.includes('star-circle')
+  ) {
+    return <UserStar {...iconProps} />;
+  }
+  if (iconName.includes('account-multiple') || iconName.includes('account-group')) {
+    return <Users {...iconProps} />;
+  }
 
   // Camera
   if (iconName.includes('camera')) {
     return <Camera {...iconProps} />;
   }
 
+  // Search (must precede generic account check for account-search-outline)
+  if (iconName.includes('search') || iconName.includes('magnify') || iconName.includes('find')) {
+    return <Search {...iconProps} />;
+  }
+
   // Add / Plus
   if (iconName.includes('plus') || iconName.includes('add')) {
     return <Plus {...iconProps} />;
-  }
-
-  // Search
-  if (iconName.includes('search') || iconName.includes('magnify') || iconName.includes('find')) {
-    return <Search {...iconProps} />;
   }
 
   // Close / Cancel / Cross
@@ -127,7 +246,10 @@ export const MaterialDesignIcons: React.FC<IconProps> = ({ name, size = 24, colo
     return <ArrowLeft {...iconProps} />;
   }
 
-  // Refresh / Reload / Sync
+  // Refresh / Reload / Sync / History
+  if (iconName.includes('history')) {
+    return <History {...iconProps} />;
+  }
   if (iconName.includes('refresh') || iconName.includes('reload') || iconName.includes('sync')) {
     return <RefreshCw {...iconProps} />;
   }
@@ -135,6 +257,17 @@ export const MaterialDesignIcons: React.FC<IconProps> = ({ name, size = 24, colo
   // Calendar / Date
   if (iconName.includes('calendar') || iconName.includes('date')) {
     return <Calendar {...iconProps} />;
+  }
+
+  // Awards, Trophies & Sports
+  if (iconName.includes('award')) {
+    return <Award {...iconProps} />;
+  }
+  if (iconName.includes('trophy')) {
+    return <Trophy {...iconProps} />;
+  }
+  if (iconName.includes('soccer')) {
+    return <Volleyball {...iconProps} />;
   }
 
   // Checks & Squares
@@ -151,12 +284,18 @@ export const MaterialDesignIcons: React.FC<IconProps> = ({ name, size = 24, colo
     return <Check {...iconProps} />;
   }
 
-  // Filters
+  // Filters & Tune/Sliders
+  if (iconName.includes('tune') || iconName.includes('slider')) {
+    return <SlidersHorizontal {...iconProps} />;
+  }
   if (iconName.includes('filter')) {
     return <Filter {...iconProps} />;
   }
 
-  // Alerts & Info
+  // Alerts, Notifications & Info
+  if (iconName.includes('bell')) {
+    return <Bell {...iconProps} />;
+  }
   if (iconName.includes('alert') || iconName.includes('warning')) {
     return <AlertCircle {...iconProps} />;
   }
@@ -167,15 +306,17 @@ export const MaterialDesignIcons: React.FC<IconProps> = ({ name, size = 24, colo
     return <HelpCircle {...iconProps} />;
   }
 
+  // Charts
+  if (iconName.includes('chart')) {
+    return <BarChart3 {...iconProps} />;
+  }
+
   // Gender icons
   if (iconName.includes('female') || iconName.includes('venus')) {
     return <Venus {...iconProps} />;
   }
   if (iconName.includes('male') || iconName.includes('mars')) {
     return <Mars {...iconProps} />;
-  }
-  if (iconName.includes('transgender')) {
-    return <Transgender {...iconProps} />;
   }
   if (iconName.includes('gender')) {
     return <VenusAndMars {...iconProps} />;
@@ -204,34 +345,52 @@ export const MaterialDesignIcons: React.FC<IconProps> = ({ name, size = 24, colo
     return <CreditCard {...iconProps} />;
   }
 
-  // Specific user roles (must precede general user checks)
-  if (
-    iconName.includes('user-star') ||
-    iconName.includes('account-star') ||
-    iconName.includes('star-circle')
-  ) {
-    return <UserStar {...iconProps} />;
-  }
-  if (iconName.includes('user-check') || iconName.includes('account-check')) {
-    return <UserCheck {...iconProps} />;
-  }
-
   // Users & Groups
-  if (
-    iconName.includes('users') ||
-    iconName.includes('group') ||
-    iconName.includes('family') ||
-    iconName.includes('account-group')
-  ) {
+  if (iconName.includes('users') || iconName.includes('group') || iconName.includes('family')) {
     return <Users {...iconProps} />;
   }
   if (iconName.includes('user') || iconName.includes('account') || iconName.includes('person')) {
     return <User {...iconProps} />;
   }
 
-  // Files & Documents
+  // Files, Books & Science
+  if (iconName.includes('book')) {
+    return <BookOpen {...iconProps} />;
+  }
+  if (iconName.includes('flask')) {
+    return <FlaskConical {...iconProps} />;
+  }
   if (iconName.includes('file') || iconName.includes('document')) {
     return <FileText {...iconProps} />;
+  }
+
+  // Media: Video, Play, Palette
+  if (iconName.includes('video')) {
+    return <Video {...iconProps} />;
+  }
+  if (iconName.includes('play')) {
+    return <Play {...iconProps} />;
+  }
+  if (iconName.includes('palette')) {
+    return <Palette {...iconProps} />;
+  }
+
+  // Tags
+  if (iconName.includes('tag')) {
+    return <Tags {...iconProps} />;
+  }
+
+  // Travel & Accessibility
+  if (iconName.includes('airplane') || iconName.includes('plane') || iconName.includes('flight')) {
+    return <Plane {...iconProps} />;
+  }
+  if (iconName.includes('human-cane') || iconName.includes('senior') || iconName.includes('accessibility')) {
+    return <Accessibility {...iconProps} />;
+  }
+
+  // External link / open-in-app
+  if (iconName.includes('open-in-app') || iconName.includes('external')) {
+    return <ExternalLink {...iconProps} />;
   }
 
   // Editing & Deletion
@@ -280,9 +439,10 @@ export const MaterialDesignIcons: React.FC<IconProps> = ({ name, size = 24, colo
     return <Eye {...iconProps} />;
   }
 
-  // Buildings, Cities, Offices, Booths, Societies
+  // Buildings, Cities, Offices, Booths, Societies, Domains
   if (
     iconName.includes('building') ||
+    iconName.includes('domain') ||
     iconName.includes('city') ||
     iconName.includes('office') ||
     iconName.includes('booth') ||
@@ -441,11 +601,6 @@ export const MaterialDesignIcons: React.FC<IconProps> = ({ name, size = 24, colo
   }
   if (iconName.includes('activity') || iconName.includes('stats')) {
     return <Activity {...iconProps} />;
-  }
-
-  // WhatsApp brand icon
-  if (iconName.includes('whatsapp')) {
-    return <Image source={whatsappIcon} style={{ height: size, width: size, tintColor: color }} />;
   }
 
   // Default Fallback Icon

@@ -1,7 +1,38 @@
 import moment from 'moment';
 import { formatShortDate } from './dateUtils';
 import type { TranslationKeys } from '../languages/en';
-import type { SurveyRecentUpdate } from '../store/reducers/dashboard';
+import type { SurveyFieldRule, SurveyRecentUpdate } from '../store/reducers/dashboard';
+
+export const MISSING_FIELD_SHORT_LABEL_KEYS: Record<string, TranslationKeys> = {
+  mobile_no: 'missingMobile',
+  party_id: 'missingParty',
+  email: 'missingEmail',
+  caste_id: 'missingCaste',
+  subcaste_name: 'missingSubCaste',
+  religion_id: 'missingReligion',
+  profession: 'missingProfession',
+  dob: 'missingDob',
+  full_address: 'missingAddress',
+  blood_group: 'missingBloodGroup',
+  aadhaar_no: 'missingAadhaar',
+  pan_no: 'missingPan',
+};
+
+export const getMissingFieldLabel = (
+  field: string,
+  t: (key: any) => string,
+  rules?: Record<string, SurveyFieldRule>,
+  fallbackLabel?: string
+): string => {
+  const key = MISSING_FIELD_SHORT_LABEL_KEYS[field];
+  if (key) return t(key);
+  if (fallbackLabel) return fallbackLabel;
+  if (rules?.[field]?.label) return rules[field].label;
+  return field
+    .replace(/_id$/, '')
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+};
 
 export interface SurveyActivityGroup {
   voterId: string;

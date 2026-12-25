@@ -2,7 +2,6 @@ import React from 'react';
 import { View, ScrollView, StyleSheet } from 'react-native';
 import { Skeleton } from '../../../components';
 import { useAppTheme } from '../../../hooks/useAppTheme';
-import { CARD_BORDER_RADIUS } from '../../../constants/cardTheme';
 
 const CardHeaderSkeleton: React.FC<{
   dividerColor: string;
@@ -79,7 +78,7 @@ export const DashboardSkeleton: React.FC = () => {
               style={[
                 styles.stripCell,
                 idx < 2 && {
-                  borderRightWidth: 1,
+                  borderRightWidth: 0.5,
                   borderRightColor: dividerColor,
                 },
               ]}
@@ -105,7 +104,7 @@ export const DashboardSkeleton: React.FC = () => {
               style={[
                 styles.activityRow,
                 idx < 2 && {
-                  borderBottomWidth: 1,
+                  borderBottomWidth: 0.5,
                   borderBottomColor: dividerColor,
                 },
               ]}
@@ -157,11 +156,11 @@ const styles = StyleSheet.create({
   },
   metricCard: {
     flex: 1,
-    borderRadius: CARD_BORDER_RADIUS.sm,
-    borderWidth: 1,
-    paddingHorizontal: 11,
-    paddingVertical: 10,
-    gap: 6,
+    borderRadius: 14,
+    borderWidth: 0.5,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 8,
   },
   metricTopRow: {
     flexDirection: 'row',
@@ -176,17 +175,17 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   sectionCard: {
-    borderRadius: CARD_BORDER_RADIUS.sm,
-    borderWidth: 1,
+    borderRadius: 14,
+    borderWidth: 0.5,
     overflow: 'hidden',
   },
   cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderBottomWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderBottomWidth: 0.5,
   },
   cardHeaderLeft: {
     flexDirection: 'row',

@@ -4,6 +4,7 @@ export interface SurveyFieldPointRule {
   category: 'contact' | 'political' | 'demographic' | 'status' | 'address' | 'profile' | 'identification';
   enabled: boolean;
   requirePreviouslyEmpty?: boolean;
+  includeInNextQueue?: boolean;
 }
 
 export type SurveyFieldPointsConfig = Record<string, SurveyFieldPointRule>;
@@ -15,6 +16,7 @@ export const DEFAULT_SURVEY_FIELD_POINTS: SurveyFieldPointsConfig = {
     category: 'contact',
     enabled: true,
     requirePreviouslyEmpty: true,
+    includeInNextQueue: true,
   },
   party_id: {
     label: 'Party Leaning',
@@ -22,6 +24,7 @@ export const DEFAULT_SURVEY_FIELD_POINTS: SurveyFieldPointsConfig = {
     category: 'political',
     enabled: true,
     requirePreviouslyEmpty: false,
+    includeInNextQueue: true,
   },
   is_family_influencer: {
     label: 'Family Influencer Tag',

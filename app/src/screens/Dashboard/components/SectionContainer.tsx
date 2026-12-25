@@ -2,7 +2,6 @@ import React from 'react';
 import { rfValue } from '../../../utils/responsive';
 import { FontFamily } from '../../../utils/typography';
 import { useAppTheme } from '../../../hooks/useAppTheme';
-import { CARD_BORDER_RADIUS } from '../../../constants/cardTheme';
 import { View, Text, StyleSheet, StyleProp, ViewStyle, TouchableOpacity } from 'react-native';
 
 export interface SectionContainerProps {
@@ -104,17 +103,17 @@ export const SectionContainer: React.FC<SectionContainerProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    borderWidth: .5,
+    borderWidth: 0.5,
     overflow: 'hidden',
-    borderRadius: CARD_BORDER_RADIUS.sm,
+    borderRadius: 14,
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderBottomWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderBottomWidth: 0.5,
   },
   headerLeft: {
     flexDirection: 'row',
@@ -152,7 +151,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   contentBody: {
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
   },
 });

@@ -1,12 +1,26 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Modal as RNModal, TouchableWithoutFeedback, ScrollView } from 'react-native';
-import { Phone, Vote, Users, MapPin, History, Award, ArrowRight, ChevronRight, X } from 'lucide-react-native';
-import { VolunteerSurveyStatsPayload } from '../../../store/reducers/dashboard';
+import {
+  View,
+  Text,
+  Platform,
+  UIManager,
+  StyleSheet,
+  LayoutAnimation,
+  TouchableOpacity,
+} from 'react-native';
+import { Award, ArrowRight, ChevronRight, ChevronDown, ChevronUp } from 'lucide-react-native';
+import NoData from '../../../components/NoData';
+import { darkColors } from '../../../constants/theme';
 import { SafeImage } from '../../../components/SafeImage';
-import { groupUpdatesByVoter } from '../../../utils/surveyActivity';
-import { getShadow } from '../../../utils/shadow';
-import { FontFamily } from '../../../utils/typography';
+import { listSize, listText } from '../../VoterModule/listTokens';
+import { VolunteerSurveyStatsPayload } from '../../../store/reducers/dashboard';
+import { formatActivityTime, groupUpdatesByVoter } from '../../../utils/surveyActivity';
 import { rfValue } from '../../../utils/responsive';
+import { FieldBreakdownModal } from './FieldBreakdownModal';
+
+if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
 
 interface MyPointsTabProps {
   stats: VolunteerSurveyStatsPayload | null;
@@ -14,27 +28,17 @@ interface MyPointsTabProps {
   t: (key: any) => string;
 }
 
-const FIELD_LABELS: Record<string, string> = {
-  mobile_no: 'Mobile Number',
-  email: 'Email Address',
-  party_id: 'Party Leaning',
-  is_family_influencer: 'Family Influencer',
-  is_social_influencer: 'Social Influencer',
-  caste_id: 'Caste',
-  subcaste_name: 'Sub-Caste',
-  religion_id: 'Religion',
-  profession: 'Profession',
-  dob: 'Date of Birth',
-  status: 'Voter Status',
-  is_dead: 'Deceased Flag',
-  full_address: 'Full Address',
-  blood_group: 'Blood Group',
-  aadhaar_no: 'Aadhaar No',
-  pan_no: 'PAN No',
-};
-
 export const MyPointsTab: React.FC<MyPointsTabProps> = ({ stats, theme, t }) => {
   const [breakdownVisible, setBreakdownVisible] = useState(false);
+  const [expandedVoterIds, setExpandedVoterIds] = useState<Record<string, boolean>>({});
+  const isDark = theme.colors.background === darkColors.background;
+  const positiveBg = isDark ? 'rgba(16, 185, 129, 0.18)' : '#E3F6EA';
+  const positiveText = isDark ? '#6EE7B7' : '#157A3C';
+
+  const handleToggleVoter = (voterId: string) => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setExpandedVoterIds((prev) => ({ ...prev, [voterId]: !prev[voterId] }));
+  };
 
   const summary = stats?.summary || {
     totalScore: 0,
@@ -45,537 +49,367 @@ export const MyPointsTab: React.FC<MyPointsTabProps> = ({ stats, theme, t }) => 
     demographicPoints: 0,
     statusPoints: 0,
   };
-  const fieldEntries = Object.entries(stats?.fieldCounts || {}).sort(([, a], [, b]) => b - a);
+  const fieldEntries = useMemo(
+    () => Object.entries(stats?.fieldCounts || {}).sort(([, a], [, b]) => b - a),
+    [stats?.fieldCounts]
+  );
+  const totalFieldUpdates = useMemo(
+    () => fieldEntries.reduce((sum, [, count]) => sum + Number(count || 0), 0),
+    [fieldEntries]
+  );
   const recentUpdates = stats?.recentUpdates || [];
-
   const groupedRecent = useMemo(() => groupUpdatesByVoter(recentUpdates), [recentUpdates]);
 
   const categories = [
-    { key: 'contact', label: t('contactPoints'), pts: summary.contactPoints, color: '#10B981', Icon: Phone },
-    { key: 'political', label: t('politicalPoints'), pts: summary.politicalPoints, color: '#F59E0B', Icon: Vote },
-    { key: 'demographic', label: t('demographicPoints'), pts: summary.demographicPoints, color: '#6366F1', Icon: Users },
-    { key: 'status', label: t('statusPoints'), pts: summary.statusPoints, color: '#F43F5E', Icon: MapPin },
+    { key: 'contact', label: t('contactPoints'), pts: summary.contactPoints, color: '#10B981' },
+    { key: 'political', label: t('politicalPoints'), pts: summary.politicalPoints, color: '#F59E0B' },
+    { key: 'demographic', label: t('demographicPoints'), pts: summary.demographicPoints, color: '#6366F1' },
+    { key: 'status', label: t('statusPoints'), pts: summary.statusPoints, color: '#F43F5E' },
   ];
 
-  const totalCatPts = categories.reduce((sum, c) => sum + c.pts, 0);
-
   return (
-    <View style={styles.container}>
-      {/* Tappable Score Breakdown Card (opens Field Breakdown bottom sheet) */}
-      <TouchableOpacity
-        activeOpacity={0.85}
-        onPress={() => setBreakdownVisible(true)}
-        style={[
-          styles.card,
-          {
-            backgroundColor: theme.colors.surface,
-            borderColor: theme.colors.border,
-            ...getShadow(2, theme.colors.shadowColor, 0.05),
-          },
-        ]}
-      >
-        <View style={styles.cardHeaderRow}>
-          <Text style={[styles.cardTitle, { color: theme.colors.text }]}>
-            {t('totalScore')}
-          </Text>
-          <View style={styles.headerRightTap}>
-            <Text style={[styles.totalValueText, { color: theme.colors.primary }]}>
-              {summary.totalScore} {t('ptsSuffix')}
-            </Text>
-            <ChevronRight size={15} color={theme.colors.textSecondary} />
-          </View>
-        </View>
-
-        {/* Stacked Proportional Bar */}
-        <View style={[styles.stackedBarTrack, { backgroundColor: theme.colors.border }]}>
-          {totalCatPts > 0 &&
-            categories.map((cat) => {
-              if (cat.pts <= 0) return null;
-              const pct = (cat.pts / totalCatPts) * 100;
-              return (
-                <View
-                  key={cat.key}
-                  style={{
-                    width: `${pct}%`,
-                    height: '100%',
-                    backgroundColor: cat.color,
-                  }}
-                />
-              );
-            })}
-        </View>
-
-        {/* Clean 2x2 Legend Grid */}
-        <View style={styles.catGrid}>
-          {categories.map((cat) => {
-            const IconComp = cat.Icon;
-            return (
-              <View key={cat.key} style={styles.catItem}>
-                <View style={[styles.dotIndicator, { backgroundColor: cat.color }]} />
-                <IconComp size={13} color={cat.color} />
-                <Text style={[styles.catLabel, { color: theme.colors.textSecondary }]} numberOfLines={1}>
-                  {cat.label}
-                </Text>
+    <View style={{ backgroundColor: theme.colors.surface }}>
+      {/* Compact Category Summary Strip (no bars, no boxes) */}
+      <View style={[styles.section, { borderBottomColor: theme.colors.border }]}>
+        <View style={styles.catStrip}>
+          {categories.map((cat, idx) => (
+            <React.Fragment key={cat.key}>
+              {idx > 0 && (
+                <View style={[styles.catDivider, { backgroundColor: theme.colors.border }]} />
+              )}
+              <View style={styles.catCell}>
                 <Text
                   style={[
                     styles.catPts,
                     { color: cat.pts > 0 ? theme.colors.text : theme.colors.textSecondary },
                   ]}
+                  numberOfLines={1}
                 >
                   {cat.pts > 0 ? `+${cat.pts}` : '0'}
                 </Text>
-              </View>
-            );
-          })}
-        </View>
-
-        {/* Subtle Breakdown Hint */}
-        <View style={[styles.breakdownHintRow, { paddingTop: 12, borderTopColor: theme.colors.border }]}>
-          <View style={styles.breakdownHintLeft}>
-            <Award size={13} color={theme.colors.primary} />
-            <Text style={[styles.breakdownHintText, { color: theme.colors.primary }]}>
-              {t('fieldBreakdown')} ({fieldEntries.length})
-            </Text>
-          </View>
-          <ChevronRight size={14} color={theme.colors.primary} />
-        </View>
-      </TouchableOpacity>
-
-      {/* Recent Updates (Flat single-level cards, no double border nesting) */}
-      <View style={styles.recentSection}>
-        <View style={styles.sectionHeader}>
-          <History size={16} color={theme.colors.primary} />
-          <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
-            {t('recentUpdates')}
-          </Text>
-        </View>
-
-        {groupedRecent.length === 0 ? (
-          <View
-            style={[
-              styles.emptyCard,
-              { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
-            ]}
-          >
-            <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
-              {t('noSurveyUpdatesYet')}
-            </Text>
-          </View>
-        ) : (
-          groupedRecent.map((group) => (
-            <View
-              key={group.voterId}
-              style={[
-                styles.voterGroupCard,
-                {
-                  backgroundColor: theme.colors.surface,
-                  borderColor: theme.colors.border,
-                  ...getShadow(1, theme.colors.shadowColor, 0.04),
-                },
-              ]}
-            >
-              <View
-                style={[
-                  styles.voterGroupHeader,
-                  { borderBottomColor: theme.colors.border },
-                ]}
-              >
-                <View style={styles.voterTitleWrap}>
-                  <SafeImage
-                    uri={group.voterAvatar}
-                    name={group.voterName}
-                    placeholderType="avatar"
-                    style={styles.voterAvatar}
-                    containerStyles={styles.voterAvatar}
-                  />
-                  <Text style={[styles.voterName, { color: theme.colors.text }]} numberOfLines={1}>
-                    {group.voterName}
-                  </Text>
-                  {Boolean(group.voterEpicNo) && (
-                    <View style={[styles.epicPill, { backgroundColor: theme.colors.background }]}>
-                      <Text style={[styles.epicText, { color: theme.colors.textSecondary }]}>
-                        {group.voterEpicNo}
-                      </Text>
-                    </View>
-                  )}
-                </View>
-
-                <View style={styles.ptsBadge}>
-                  <Text style={styles.ptsBadgeText}>
-                    +{group.totalPts} {t('ptsSuffix')}
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.groupItemsWrap}>
-                {group.items.map((item, idx) => (
-                  <View
-                    key={item.id}
-                    style={[
-                      styles.groupItemRow,
-                      idx < group.items.length - 1 && {
-                        borderBottomWidth: 1,
-                        borderBottomColor: theme.colors.border,
-                      },
-                    ]}
+                <View style={styles.catLabelWrap}>
+                  <View style={[styles.catDot, { backgroundColor: cat.color }]} />
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.75}
+                    style={[styles.catLabel, { color: theme.colors.textSecondary }]}
                   >
-                    <View style={styles.changeRow}>
-                      <Text style={[styles.fieldLabelText, { color: theme.colors.textSecondary }]}>
-                        {item.fieldLabel}
-                      </Text>
-                      <View style={styles.valPair}>
-                        <Text style={[styles.oldValText, { color: theme.colors.textSecondary }]} numberOfLines={1}>
-                          {item.oldValue || '—'}
-                        </Text>
-                        <ArrowRight size={11} color={theme.colors.textSecondary} />
-                        <Text style={styles.newValText} numberOfLines={1}>
-                          {item.newValue || '—'}
-                        </Text>
-                      </View>
-                    </View>
-                    <Text style={styles.itemPtsText}>+{item.pointsAwarded}</Text>
-                  </View>
-                ))}
+                    {cat.label}
+                  </Text>
+                </View>
               </View>
-            </View>
-          ))
+            </React.Fragment>
+          ))}
+        </View>
+
+        <TouchableOpacity
+          activeOpacity={0.7}
+          onPress={() => setBreakdownVisible(true)}
+          accessibilityRole="button"
+          style={[styles.breakdownBtn, { borderTopColor: theme.colors.border }]}
+        >
+          <Award {...({ size: listSize.icon, color: theme.colors.primary } as any)} />
+          <Text style={[styles.breakdownText, { color: theme.colors.primary }]}>
+            {t('fieldBreakdown')}
+          </Text>
+          <Text style={[styles.breakdownCount, { color: theme.colors.textSecondary }]}>
+            {summary.fieldsUpdated.toLocaleString()}
+          </Text>
+          <ChevronRight {...({ size: listSize.icon, color: theme.colors.primary } as any)} />
+        </TouchableOpacity>
+      </View>
+
+      {/* Recent Updates */}
+      <View style={styles.recentHeader}>
+        <Text style={[styles.sectionLabel, { color: theme.colors.textSecondary }]}>
+          {t('recentUpdates')}
+        </Text>
+        {groupedRecent.length > 0 && (
+          <Text style={[styles.recentCount, { color: theme.colors.textSecondary }]}>
+            {groupedRecent.length}
+          </Text>
         )}
       </View>
 
-      {/* Field Breakdown Bottom Sheet Popup */}
-      <RNModal
-        visible={breakdownVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setBreakdownVisible(false)}
-      >
-        <TouchableWithoutFeedback onPress={() => setBreakdownVisible(false)}>
-          <View style={styles.sheetBackdrop}>
-            <TouchableWithoutFeedback>
-              <View
-                style={[
-                  styles.sheetContainer,
-                  { backgroundColor: theme.colors.surface },
-                ]}
-              >
-                <View style={styles.sheetHandle} />
-                <View style={styles.sheetHeader}>
-                  <View style={styles.sectionHeader}>
-                    <Award size={17} color={theme.colors.primary} />
-                    <Text style={[styles.sheetTitle, { color: theme.colors.text }]}>
-                      {t('fieldBreakdown')}
-                    </Text>
-                  </View>
-                  <TouchableOpacity
-                    onPress={() => setBreakdownVisible(false)}
-                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                  >
-                    <X size={20} color={theme.colors.textSecondary} />
-                  </TouchableOpacity>
-                </View>
+      {groupedRecent.length === 0 ? (
+        <NoData text={t('noSurveyUpdatesYet')} icon="history" />
+      ) : (
+        groupedRecent.map((group, gIdx) => {
+          const isLastGroup = gIdx === groupedRecent.length - 1;
+          const isExpanded = Boolean(expandedVoterIds[group.voterId]);
+          const timeAgo = formatActivityTime(group.latestAt, t);
+          const metaLine = [
+            group.voterEpicNo,
+            `${group.items.length} ${t('updatesCount')}`,
+            timeAgo,
+          ]
+            .filter(Boolean)
+            .join(' · ');
 
-                <ScrollView
-                  showsVerticalScrollIndicator={false}
-                  style={styles.sheetScroll}
-                  contentContainerStyle={styles.sheetContent}
-                >
-                  {fieldEntries.length === 0 ? (
-                    <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
-                      {t('noSurveyUpdatesYet')}
+          return (
+            <View
+              key={group.voterId}
+              style={[
+                styles.voterBlock,
+                !isLastGroup && {
+                  borderBottomWidth: 0.5,
+                  borderBottomColor: theme.colors.border,
+                },
+              ]}
+            >
+              <TouchableOpacity
+                activeOpacity={0.7}
+                onPress={() => handleToggleVoter(group.voterId)}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: isExpanded }}
+                style={styles.voterHead}
+              >
+                <SafeImage
+                  uri={group.voterAvatar}
+                  name={group.voterName}
+                  placeholderType="avatar"
+                  style={styles.voterAvatar}
+                  containerStyles={styles.voterAvatar}
+                />
+                <View style={styles.voterMeta}>
+                  <Text style={[styles.voterName, { color: theme.colors.text }]} numberOfLines={1}>
+                    {group.voterName}
+                  </Text>
+                  {Boolean(metaLine) && (
+                    <Text
+                      style={[styles.metaText, { color: theme.colors.textSecondary }]}
+                      numberOfLines={1}
+                    >
+                      {metaLine}
                     </Text>
-                  ) : (
-                    <View style={styles.fieldChipGrid}>
-                      {fieldEntries.map(([fieldKey, count]) => {
-                        const label = FIELD_LABELS[fieldKey] || fieldKey.replace(/_/g, ' ');
-                        return (
-                          <View
-                            key={fieldKey}
-                            style={[
-                              styles.fieldChip,
-                              { backgroundColor: theme.colors.background, borderColor: theme.colors.border },
-                            ]}
-                          >
-                            <Text style={[styles.fieldName, { color: theme.colors.text }]} numberOfLines={1}>
-                              {label}
-                            </Text>
-                            <View style={[styles.countPill, { backgroundColor: theme.colors.primary + '14' }]}>
-                              <Text style={[styles.fieldCount, { color: theme.colors.primary }]}>
-                                {count}
-                              </Text>
-                            </View>
-                          </View>
-                        );
-                      })}
-                    </View>
                   )}
-                </ScrollView>
-              </View>
-            </TouchableWithoutFeedback>
-          </View>
-        </TouchableWithoutFeedback>
-      </RNModal>
+                </View>
+                <View style={[styles.ptsBadge, { backgroundColor: positiveBg }]}>
+                  <Text style={[styles.ptsBadgeText, { color: positiveText }]}>
+                    +{group.totalPts} {t('ptsSuffix')}
+                  </Text>
+                </View>
+                {isExpanded ? (
+                  <ChevronUp {...({ size: listSize.icon, color: theme.colors.textSecondary } as any)} />
+                ) : (
+                  <ChevronDown {...({ size: listSize.icon, color: theme.colors.textSecondary } as any)} />
+                )}
+              </TouchableOpacity>
+
+              {isExpanded && (
+                <View style={[styles.changesRail, { borderLeftColor: theme.colors.border }]}>
+                  {group.items.map((item, cIdx) => {
+                    const isLastChange = cIdx === group.items.length - 1;
+                    return (
+                      <View
+                        key={item.id}
+                        style={[
+                          styles.changeRow,
+                          !isLastChange && {
+                            paddingBottom: 6,
+                            borderBottomWidth: 0.5,
+                            borderBottomColor: theme.colors.border,
+                          },
+                        ]}
+                      >
+                        <View style={styles.changeInfo}>
+                          <Text
+                            style={[styles.fieldLabel, { color: theme.colors.textSecondary }]}
+                            numberOfLines={1}
+                          >
+                            {item.fieldLabel}
+                          </Text>
+                          <View style={styles.valPair}>
+                            <Text
+                              style={[styles.oldVal, { color: theme.colors.textSecondary }]}
+                              numberOfLines={1}
+                            >
+                              {item.oldValue || '—'}
+                            </Text>
+                            <ArrowRight size={11} color={theme.colors.textSecondary} />
+                            <Text
+                              style={[styles.newVal, { color: positiveText }]}
+                              numberOfLines={1}
+                            >
+                              {item.newValue || '—'}
+                            </Text>
+                          </View>
+                        </View>
+                        <Text style={[styles.itemPts, { color: positiveText }]}>
+                          +{item.pointsAwarded}
+                        </Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
+            </View>
+          );
+        })
+      )}
+
+      <FieldBreakdownModal
+        visible={breakdownVisible}
+        onClose={() => setBreakdownVisible(false)}
+        fieldEntries={fieldEntries}
+        totalUpdates={totalFieldUpdates}
+        theme={theme}
+        t={t}
+      />
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    gap: 14,
+  section: {
+    borderBottomWidth: 1,
   },
-  card: {
-    borderRadius: 18,
-    borderWidth: 1,
-    padding: 15,
-    gap: 12,
-  },
-  cardHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  cardTitle: {
-    fontSize: rfValue(13.5),
-    fontFamily: FontFamily.bodyBold,
-  },
-  totalValueText: {
-    fontSize: rfValue(14),
-    fontFamily: FontFamily.bold,
-  },
-  headerRightTap: {
+  catStrip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    paddingVertical: 14,
+    paddingHorizontal: 8,
   },
-  breakdownHintRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 10,
-    borderTopWidth: 1,
-  },
-  breakdownHintLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  breakdownHintText: {
-    fontSize: rfValue(11.5),
-    fontFamily: FontFamily.bodyBold,
-  },
-  sheetBackdrop: {
+  catCell: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.5)',
-    justifyContent: 'flex-end',
-  },
-  sheetContainer: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingHorizontal: 18,
-    paddingTop: 10,
-    paddingBottom: 28,
-    maxHeight: '70%',
-  },
-  sheetHandle: {
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: '#CBD5E1',
-    alignSelf: 'center',
-    marginBottom: 14,
-  },
-  sheetHeader: {
-    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 14,
+    paddingHorizontal: 4,
   },
-  sheetTitle: {
-    fontSize: rfValue(15),
-    fontFamily: FontFamily.bodyBold,
-  },
-  sheetScroll: {
-    maxHeight: 340,
-  },
-  sheetContent: {
-    paddingBottom: 8,
-  },
-  stackedBarTrack: {
-    height: 8,
-    borderRadius: 99,
-    flexDirection: 'row',
-    overflow: 'hidden',
-    gap: 1.5,
-  },
-  catGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    rowGap: 10,
-  },
-  catItem: {
-    width: '48%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  dotIndicator: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-  },
-  catLabel: {
-    flex: 1,
-    fontSize: rfValue(11.5),
-    fontFamily: FontFamily.medium,
+  catDivider: {
+    width: 0.5,
+    height: 28,
   },
   catPts: {
-    fontSize: rfValue(12),
-    fontFamily: FontFamily.bodyBold,
+    ...listText.name,
+    fontVariant: ['tabular-nums'],
   },
-  sectionHeader: {
+  catLabelWrap: {
+    gap: 3,
+    maxWidth: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  catDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  catLabel: {
+    ...listText.caption,
+    flexShrink: 1,
+    fontSize: rfValue(10),
+  },
+  breakdownBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 44,
+    borderTopWidth: 0.5,
+    paddingHorizontal: 16,
+  },
+  breakdownLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
-  sectionTitle: {
-    fontSize: rfValue(13.5),
-    fontFamily: FontFamily.bodyBold,
-  },
-  emptyCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 20,
-  },
-  emptyText: {
-    fontSize: rfValue(12),
-    fontFamily: FontFamily.body,
-    textAlign: 'center',
-    paddingVertical: 6,
-  },
-  fieldChipGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  fieldChip: {
-    width: '48.5%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 10,
-    paddingVertical: 12,
-    borderRadius: 12,
-    borderWidth: .5,
-    gap: 6,
-  },
-  fieldName: {
+  breakdownText: {
+    ...listText.bodyStrong,
     flex: 1,
-    fontSize: rfValue(11.5),
-    fontFamily: FontFamily.medium,
-    textTransform: 'capitalize',
   },
-  countPill: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 8,
+  breakdownCount: {
+    ...listText.bodyStrong,
+    fontVariant: ['tabular-nums'],
   },
-  fieldCount: {
-    fontSize: rfValue(11),
-    fontFamily: FontFamily.bodyBold,
+  recentHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 4,
   },
-  recentSection: {
+  sectionLabel: {
+    ...listText.captionStrong,
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
+  recentCount: {
+    ...listText.captionStrong,
+    fontVariant: ['tabular-nums'],
+  },
+  voterBlock: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     gap: 10,
   },
-  voterGroupCard: {
-    borderWidth: .5,
-    borderRadius: 18,
-    overflow: 'hidden',
-  },
-  voterGroupHeader: {
+  voterHead: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    gap: 8,
-  },
-  voterTitleWrap: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    minWidth: 0,
+    gap: 10,
   },
   voterAvatar: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+  },
+  voterMeta: {
+    flex: 1,
   },
   voterName: {
-    fontSize: rfValue(12.5),
-    fontFamily: FontFamily.bodyBold,
-    flexShrink: 1,
+    ...listText.name,
   },
-  epicPill: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
+  metaText: {
+    ...listText.caption,
+    fontSize: rfValue(11),
+    fontVariant: ['tabular-nums'],
   },
-  epicText: {
-    fontSize: rfValue(9.5),
-    fontFamily: FontFamily.medium,
+  ptsBadge: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
   },
-  groupItemsWrap: {
-    paddingHorizontal: 14,
+  ptsBadgeText: {
+    ...listText.captionStrong,
+    fontVariant: ['tabular-nums'],
+    fontSize: rfValue(10),
   },
-  groupItemRow: {
+  changesRail: {
+    marginLeft: 18,
+    paddingLeft: 14,
+    borderLeftWidth: 2,
+    gap: 6,
+  },
+  changeRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 9,
     gap: 8,
   },
-  changeRow: {
+  changeInfo: {
     flex: 1,
-    gap: 2,
   },
-  fieldLabelText: {
-    fontSize: rfValue(10.5),
-    fontFamily: FontFamily.medium,
+  fieldLabel: {
+    ...listText.captionStrong,
+    fontSize: rfValue(12),
   },
   valPair: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    flexWrap: 'wrap',
+    gap: 4,
   },
-  oldValText: {
-    fontSize: rfValue(11.5),
-    fontFamily: FontFamily.body,
-    maxWidth: 110,
-  },
-  newValText: {
-    fontSize: rfValue(11.5),
-    fontFamily: FontFamily.bodyBold,
-    color: '#059669',
-    maxWidth: 150,
-  },
-  itemPtsText: {
+  oldVal: {
+    ...listText.caption,
+    flexShrink: 1,
     fontSize: rfValue(11),
-    fontFamily: FontFamily.bodyBold,
-    color: '#059669',
   },
-  ptsBadge: {
-    backgroundColor: 'rgba(5, 150, 105, 0.12)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
+  newVal: {
+    ...listText.captionStrong,
+    flexShrink: 1,
+    fontSize: rfValue(11),
   },
-  ptsBadgeText: {
-    fontSize: rfValue(10.5),
-    fontFamily: FontFamily.bodyBold,
-    color: '#059669',
+  itemPts: {
+    ...listText.captionStrong,
+    fontVariant: ['tabular-nums'],
   },
 });

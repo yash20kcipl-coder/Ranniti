@@ -4,6 +4,7 @@ export * from './PrimaryMetricsGrid';
 export * from './DashboardProfileCard';
 export * from './DashboardBoothFilter';
 export * from './RecentActivityCard';
+export * from './SurveyQueueCard';
 export * from './RoleHierarchySection';
 export * from './PartySupportSection';
 export * from './PoliticalViewsSection';
