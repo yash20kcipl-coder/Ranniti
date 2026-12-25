@@ -1,9 +1,21 @@
-type VoterPermission =
+export type VoterPermission =
   | 'canEditContact'
   | 'canEditDemographics'
   | 'canEditInclination'
   | 'canEditVoterStatus'
   | 'canManageFamily';
+
+const VOTER_EDIT_PERMISSIONS: VoterPermission[] = [
+  'canEditContact',
+  'canEditDemographics',
+  'canEditInclination',
+  'canEditVoterStatus',
+  'canManageFamily',
+];
+
+export const canEditAnyVoterField = (
+  hasPermission: (permission: VoterPermission) => boolean
+): boolean => VOTER_EDIT_PERMISSIONS.some((permission) => hasPermission(permission));
 
 export type VoterFormSection =
   | 'party'

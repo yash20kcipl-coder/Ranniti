@@ -150,12 +150,15 @@ export class VoterProvisionService {
       },
       // 2. GIN Trigram Search Indexes
       { name: 'idx_voters_eng_fname_trgm', sql: `CREATE INDEX IF NOT EXISTS idx_voters_eng_fname_trgm ON voters USING gin(eng_first_name gin_trgm_ops);` },
+      { name: 'idx_voters_eng_mname_trgm', sql: `CREATE INDEX IF NOT EXISTS idx_voters_eng_mname_trgm ON voters USING gin(eng_middle_name gin_trgm_ops);` },
       { name: 'idx_voters_eng_sname_trgm', sql: `CREATE INDEX IF NOT EXISTS idx_voters_eng_sname_trgm ON voters USING gin(eng_surname gin_trgm_ops);` },
       { name: 'idx_voters_epic_no_trgm', sql: `CREATE INDEX IF NOT EXISTS idx_voters_epic_no_trgm ON voters USING gin(epic_no gin_trgm_ops);` },
       { name: 'idx_voters_mobile_no_trgm', sql: `CREATE INDEX IF NOT EXISTS idx_voters_mobile_no_trgm ON voters USING gin(mobile_no gin_trgm_ops);` },
       { name: 'idx_voters_house_no_trgm', sql: `CREATE INDEX IF NOT EXISTS idx_voters_house_no_trgm ON voters USING gin(house_no gin_trgm_ops);` },
       { name: 'idx_voters_first_name_trgm', sql: `CREATE INDEX IF NOT EXISTS idx_voters_first_name_trgm ON voters USING gin(first_name gin_trgm_ops);` },
+      { name: 'idx_voters_middle_name_trgm', sql: `CREATE INDEX IF NOT EXISTS idx_voters_middle_name_trgm ON voters USING gin(middle_name gin_trgm_ops);` },
       { name: 'idx_voters_surname_trgm', sql: `CREATE INDEX IF NOT EXISTS idx_voters_surname_trgm ON voters USING gin(surname gin_trgm_ops);` },
+      { name: 'idx_voters_guardian_name_trgm', sql: `CREATE INDEX IF NOT EXISTS idx_voters_guardian_name_trgm ON voters USING gin(guardian_name gin_trgm_ops);` },
     ];
 
     const client = await tenantPool.connect();
@@ -208,13 +211,45 @@ export class VoterProvisionService {
     // Drop secondary and GIN indexes before bulk copying to maximize write throughput (10x-15x faster)
     await this.dropSecondaryAndSearchIndexes(tenantPool);
 
-    // Fetch valid column names in the tenant's voters table to prevent column mismatch errors
-    const [targetColsRes, validWardsRes] = await Promise.all([
-      tenantPool.query(`SELECT column_name FROM information_schema.columns WHERE table_name = 'voters'`),
+    // Fetch valid column names and referenced FK IDs in the tenant DB to prevent mismatch/FK errors
+    const [
+      targetColsRes,
+      validStatesRes,
+      validDistrictsRes,
+      validPcsRes,
+      validWardsRes,
+      validVillagesRes,
+      validBoothsRes,
+      validReligionsRes,
+      validCastesRes,
+      validPartiesRes,
+      validExternalInfRes,
+    ] = await Promise.all([
+      tenantPool.query(`SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'voters'`),
+      tenantPool.query(`SELECT id FROM states`),
+      tenantPool.query(`SELECT id FROM districts`),
+      tenantPool.query(`SELECT id FROM parliamentary_constituencies`),
       tenantPool.query(`SELECT id FROM wards`),
+      tenantPool.query(`SELECT id FROM villages`),
+      tenantPool.query(`SELECT id FROM booths`),
+      tenantPool.query(`SELECT id FROM religions`),
+      tenantPool.query(`SELECT id FROM castes`),
+      tenantPool.query(`SELECT id FROM parties`),
+      tenantPool.query(`SELECT id FROM external_influencers`),
     ]);
     const targetCols = new Set(targetColsRes.rows.map((r: any) => r.column_name));
-    const validWardIds = new Set<string>(validWardsRes.rows.map((w: any) => w.id));
+    const toIdSet = (res: any) => new Set<string>((res.rows || []).map((r: any) => r.id));
+    const validStateIds = toIdSet(validStatesRes);
+    const validDistrictIds = toIdSet(validDistrictsRes);
+    const validPcIds = toIdSet(validPcsRes);
+    const validWardIds = toIdSet(validWardsRes);
+    const validVillageIds = toIdSet(validVillagesRes);
+    const validBoothIds = toIdSet(validBoothsRes);
+    const validReligionIds = toIdSet(validReligionsRes);
+    const validCasteIds = toIdSet(validCastesRes);
+    const validPartyIds = toIdSet(validPartiesRes);
+    const validExternalInfIds = toIdSet(validExternalInfRes);
+    const safeFk = (val: any, valid: Set<string>) => (val && valid.has(val) ? val : null);
 
     // Connect to master with relaxed statement timeout to prevent 15s timeout aborts on large ACs
     const masterClient = await dbPool.connect();
@@ -266,10 +301,18 @@ export class VoterProvisionService {
               for (const v of subChunk) {
                 const rowData: Record<string, any> = {
                   ...v,
-                  ward_id: v.ward_id && validWardIds.has(v.ward_id) ? v.ward_id : null,
+                  state_id: safeFk(v.state_id, validStateIds),
+                  district_id: safeFk(v.district_id, validDistrictIds),
+                  pc_id: safeFk(v.pc_id, validPcIds),
+                  ward_id: safeFk(v.ward_id, validWardIds),
+                  village_id: safeFk(v.village_id, validVillageIds),
+                  booth_id: safeFk(v.booth_id, validBoothIds),
+                  religion_id: safeFk(v.religion_id, validReligionIds),
+                  caste_id: safeFk(v.caste_id, validCasteIds),
+                  party_id: safeFk(v.party_id, validPartyIds),
                   family_influencer_id: null,
                   social_influencer_id: null,
-                  external_social_influencer_id: null,
+                  external_social_influencer_id: safeFk(v.external_social_influencer_id, validExternalInfIds),
                 };
                 const rowPlaceholders: string[] = [];
                 for (const col of columns) {

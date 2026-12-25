@@ -2,38 +2,37 @@ import React, { memo } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { Skeleton } from '../../../components/Skeleton';
 import { useAppTheme } from '../../../hooks/useAppTheme';
+import { listSize } from '../../VoterModule/listTokens';
 
 export const FamilyCardSkeleton: React.FC = memo(() => {
   const { theme } = useAppTheme();
 
   return (
-    <View
-      style={[
-        styles.card,
-        {
-          backgroundColor: theme.colors.surface || '#FFFFFF',
-          borderColor: theme.colors.border || '#E2E8F0',
-        },
-      ]}
-    >
-      {/* Head Header Row */}
-      <View style={styles.headRow}>
-        <Skeleton width={50} height={50} borderRadius={25} />
-        <View style={styles.headInfo}>
-          <View style={styles.badgeRow}>
-            <Skeleton width={72} height={18} borderRadius={6} />
-            <Skeleton width={60} height={18} borderRadius={6} />
-          </View>
-          <Skeleton width={140} height={15} borderRadius={4} style={styles.mt4} />
-          <Skeleton width={110} height={12} borderRadius={4} style={styles.mt3} />
+    <View style={[styles.row, { borderBottomColor: theme.colors.border }]}>
+      <View style={styles.line}>
+        <Skeleton width={listSize.avatar} height={listSize.avatar} borderRadius={listSize.avatar / 2} />
+        <View style={styles.info}>
+          <Skeleton width={140} height={15} borderRadius={4} />
+          <Skeleton width={110} height={13} borderRadius={4} />
+          <Skeleton width={160} height={11} borderRadius={4} />
         </View>
-        <Skeleton width={22} height={22} borderRadius={11} />
+        <Skeleton width={52} height={28} borderRadius={6} />
       </View>
 
-      {/* Address Row */}
-      <View style={styles.addressRow}>
-        <Skeleton width={16} height={16} borderRadius={4} />
-        <Skeleton width={180} height={11} borderRadius={4} />
+      <View style={styles.line}>
+        <View style={styles.actions}>
+          {[0, 1].map((key) => (
+            <Skeleton
+              key={key}
+              width={listSize.rowControl}
+              height={listSize.rowControl}
+              borderRadius={listSize.radius}
+            />
+          ))}
+        </View>
+        <View style={styles.rightMeta}>
+          <Skeleton width={84} height={13} borderRadius={4} />
+        </View>
       </View>
     </View>
   );
@@ -42,30 +41,27 @@ export const FamilyCardSkeleton: React.FC = memo(() => {
 export default FamilyCardSkeleton;
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 14,
-    gap: 10,
+  row: {
+    gap: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderBottomWidth: 0.5,
   },
-  headRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  line: {
     gap: 12,
-  },
-  headInfo: {
-    flex: 1,
-    gap: 2,
-  },
-  badgeRow: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  addressRow: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  info: {
+    flex: 1,
     gap: 6,
   },
-  mt4: { marginTop: 4 },
-  mt3: { marginTop: 3 },
+  actions: {
+    gap: 8,
+    flexDirection: 'row',
+  },
+  rightMeta: {
+    flex: 1,
+    alignItems: 'flex-end',
+  },
 });

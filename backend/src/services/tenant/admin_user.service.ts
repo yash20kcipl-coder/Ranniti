@@ -3,8 +3,8 @@ import { ApiError } from '../../utils/apiError';
 import { AuthQueries } from '../../queries/auth.queries';
 import { AdminUser } from '../../models/admin_user.model';
 import { TenantPoolManager } from '../pool/tenantPoolManager';
-import { hashPassword, generateTenantPassword } from '../../utils/password';
 import { resolveVolunteerVoterLink } from '../../utils/volunteerVoterLink';
+import { hashPassword, generateTenantPassword } from '../../utils/password';
 
 export class AdminUserService {
   async getAllAdminUsers(tenantDbName?: string | null): Promise<AdminUser[]> {
@@ -449,17 +449,6 @@ export class AdminUserService {
       masterSubTabs: data.accessibleTabs?.masterSubTabs || ['acs', 'wards', 'booths'],
     };
 
-    // Self-healing: ensure restrictive role check constraint is dropped in tenant DB
-    try {
-      await TenantPoolManager.query(
-        tenantDbName,
-        `ALTER TABLE tenant_users DROP CONSTRAINT IF EXISTS tenant_users_role_check;
-         ALTER TABLE tenant_users ALTER COLUMN role TYPE VARCHAR(50);`
-      );
-    } catch {
-      // Ignore if already dropped or column already widened
-    }
-
     const assignedRole = (data as any).role || 'tenant_user';
 
     const res = await TenantPoolManager.query(
@@ -500,17 +489,6 @@ export class AdminUserService {
     );
     if (!existing.rows[0]) {
       throw ApiError.notFound('Web user not found');
-    }
-
-    // Self-healing: ensure restrictive role check constraint is dropped in tenant DB
-    try {
-      await TenantPoolManager.query(
-        tenantDbName,
-        `ALTER TABLE tenant_users DROP CONSTRAINT IF EXISTS tenant_users_role_check;
-         ALTER TABLE tenant_users ALTER COLUMN role TYPE VARCHAR(50);`
-      );
-    } catch {
-      // Ignore if already dropped or column already widened
     }
 
     let passwordHash: string | undefined = undefined;

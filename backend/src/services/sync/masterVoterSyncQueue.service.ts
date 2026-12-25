@@ -257,8 +257,9 @@ export class MasterVoterSyncQueueService {
         validReligionsRes,
         validCastesRes,
         validPartiesRes,
+        validExternalInfRes,
       ] = await Promise.all([
-        tenantPool.query(`SELECT column_name FROM information_schema.columns WHERE table_name = 'voters'`),
+        tenantPool.query(`SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'voters'`),
         tenantPool.query(`SELECT id FROM states`),
         tenantPool.query(`SELECT id FROM districts`),
         tenantPool.query(`SELECT id FROM parliamentary_constituencies`),
@@ -268,6 +269,7 @@ export class MasterVoterSyncQueueService {
         tenantPool.query(`SELECT id FROM religions`),
         tenantPool.query(`SELECT id FROM castes`),
         tenantPool.query(`SELECT id FROM parties`),
+        tenantPool.query(`SELECT id FROM external_influencers`),
       ]);
       const targetCols = new Set<string>((colRes.rows || []).map((r: any) => r.column_name));
       const toIdSet = (res: any) => new Set<string>((res.rows || []).map((r: any) => r.id));
@@ -280,6 +282,7 @@ export class MasterVoterSyncQueueService {
       const validReligionIds = toIdSet(validReligionsRes);
       const validCasteIds = toIdSet(validCastesRes);
       const validPartyIds = toIdSet(validPartiesRes);
+      const validExternalInfIds = toIdSet(validExternalInfRes);
       const safeFk = (val: any, valid: Set<string>) => (val && valid.has(val) ? val : null);
 
       const CHUNK_SIZE = 2500;
@@ -341,6 +344,7 @@ export class MasterVoterSyncQueueService {
                 religion_id: safeFk(v.religion_id, validReligionIds),
                 caste_id: safeFk(v.caste_id, validCasteIds),
                 party_id: safeFk(v.party_id, validPartyIds),
+                external_social_influencer_id: safeFk(v.external_social_influencer_id, validExternalInfIds),
                 family_influencer_id: null,
                 social_influencer_id: null,
               };

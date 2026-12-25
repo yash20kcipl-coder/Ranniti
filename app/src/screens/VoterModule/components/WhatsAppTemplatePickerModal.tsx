@@ -4,7 +4,7 @@ import {
   StyleSheet,
   TouchableOpacity,
   FlatList,
-  ListRenderItem
+  ListRenderItem,
 } from 'react-native';
 import { useDispatch } from 'react-redux';
 import toast from '../../../utils/toast';
@@ -37,7 +37,6 @@ export interface WhatsAppTemplatePickerModalProps {
 }
 
 export type MessageChannel = 'whatsapp' | 'sms';
-export type TemplateCategory = 'UTILITY' | 'MARKETING' | 'AUTHENTICATION' | string;
 
 export interface ElectionContext {
   id?: string | null;
@@ -48,35 +47,6 @@ export interface ElectionContext {
 export interface CampaignContext {
   candidateName?: string | null;
   partyName?: string | null;
-}
-
-export interface CategoryBadgeTheme {
-  backgroundColor: string;
-  borderColor: string;
-  textColor: string;
-}
-
-export function getCategoryBadgeTheme(category: TemplateCategory): CategoryBadgeTheme {
-  switch (category) {
-    case 'MARKETING':
-      return {
-        backgroundColor: '#F59E0B18',
-        borderColor: '#F59E0B40',
-        textColor: '#D97706',
-      };
-    case 'AUTHENTICATION':
-      return {
-        backgroundColor: '#6366F118',
-        borderColor: '#6366F140',
-        textColor: '#4F46E5',
-      };
-    default:
-      return {
-        backgroundColor: '#10B98118',
-        borderColor: '#10B98140',
-        textColor: '#059669',
-      };
-  }
 }
 
 /**
@@ -132,9 +102,6 @@ function interpolateTemplateBody(
   return text;
 }
 
-/**
- * Builds the full formatted WhatsApp payload with header and footer
- */
 function buildFullWhatsAppMessage(
   template: MobileWhatsAppTemplate,
   voter: Voter,
@@ -163,9 +130,6 @@ function buildFullWhatsAppMessage(
   return parts.join('\n');
 }
 
-/**
- * Builds the plain-text SMS payload with header, body, footer, and button links
- */
 function buildFullSmsMessage(
   template: MobileWhatsAppTemplate,
   voter: Voter,
@@ -191,7 +155,6 @@ function buildFullSmsMessage(
     parts.push(`\n- ${template.footerText.trim()}`);
   }
 
-  // Include button links in SMS body if present
   if (template.buttons && template.buttons.length > 0) {
     const urlBtns = template.buttons.filter(
       (b: WhatsAppButton): b is WhatsAppButton & { url: string } => Boolean(b.url)
@@ -214,13 +177,11 @@ export const WhatsAppTemplatePickerModal: React.FC<WhatsAppTemplatePickerModalPr
   const { t } = useLanguage();
   const dispatch = useDispatch<AppDispatch>();
   const { theme, styles } = useAppTheme(templateModalStyles);
-  const isDark = theme.colors.background === '#0F172A';
 
   const [loading, setLoading] = useState<boolean>(false);
   const [data, setData] = useState<MobileWhatsAppTemplatesData | null>(null);
   const activeChannel: MessageChannel = initialChannel;
 
-  // Load templates whenever modal opens
   useEffect(() => {
     if (visible) {
       setLoading(true);
@@ -248,7 +209,6 @@ export const WhatsAppTemplatePickerModal: React.FC<WhatsAppTemplatePickerModalPr
         return;
       }
 
-      // 1. Dispatch volunteer outreach logging telemetry
       dispatch(
         logVolunteerInteractionAction({
           voterId: voter.id,
@@ -264,7 +224,6 @@ export const WhatsAppTemplatePickerModal: React.FC<WhatsAppTemplatePickerModalPr
         })
       );
 
-      // 2. Format & dispatch to selected channel
       if (channel === 'whatsapp') {
         const fullMessage = buildFullWhatsAppMessage(
           template,
@@ -285,289 +244,164 @@ export const WhatsAppTemplatePickerModal: React.FC<WhatsAppTemplatePickerModalPr
         toast.success(t('smsSentSuccess'));
       }
 
-      // 3. Close modal
       onClose();
       if (onSuccess) onSuccess();
     },
     [voter, data, dispatch, t, onClose, onSuccess]
   );
 
-  const renderTemplateItem: ListRenderItem<MobileWhatsAppTemplate> = ({ item }) => {
-    if (!voter) return null;
+  const renderTemplateItem: ListRenderItem<MobileWhatsAppTemplate> = useCallback(
+    ({ item, index }) => {
+      if (!voter) return null;
 
-    const interpolatedBody = interpolateTemplateBody(
-      item.bodyText,
-      voter,
-      data?.election,
-      data?.campaign,
-      item.language
-    );
+      const isLast = index === templates.length - 1;
+      const isWhatsApp = activeChannel === 'whatsapp';
+      const friendlyName = item.name
+        .replace(/_/g, ' ')
+        .replace(/\b\w/g, (c) => c.toUpperCase());
 
-    const friendlyName = item.name
-      .replace(/_/g, ' ')
-      .replace(/\b\w/g, (c) => c.toUpperCase());
+      const interpolatedBody = interpolateTemplateBody(
+        item.bodyText,
+        voter,
+        data?.election,
+        data?.campaign,
+        item.language
+      );
 
-    const categoryTheme = getCategoryBadgeTheme(item.category);
-    const isWhatsApp = activeChannel === 'whatsapp';
+      const fullSmsMessage = buildFullSmsMessage(
+        item,
+        voter,
+        data?.election,
+        data?.campaign
+      );
 
-    const fullSmsMessage = buildFullSmsMessage(
-      item,
-      voter,
-      data?.election,
-      data?.campaign
-    );
-
-    return (
-      <View
-        style={[
-          styles.templateCard,
-          {
-            backgroundColor: theme.colors.surface,
-            borderColor: theme.colors.border,
-          },
-        ]}
-      >
-        {/* Card Header: Category & Language badge */}
-        <View style={styles.cardHeader}>
-          <View style={styles.cardHeaderLeft}>
-            <View
-              style={[
-                styles.categoryBadge,
-                {
-                  backgroundColor: categoryTheme.backgroundColor,
-                  borderColor: categoryTheme.borderColor,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.categoryBadgeText,
-                  { color: categoryTheme.textColor },
-                ]}
-              >
-                {item.category}
-              </Text>
-            </View>
-            <View
-              style={[
-                styles.langBadge,
-                { backgroundColor: theme.colors.border + '60' },
-              ]}
-            >
-              <Text
-                style={[styles.langBadgeText, { color: theme.colors.textSecondary }]}
-              >
-                {item.language === 'hi' ? 'हिन्दी' : item.language === 'gu' ? 'ગુજરાતી' : item.language.toUpperCase()}
-              </Text>
-            </View>
-          </View>
-
-          <Text style={[styles.templateName, { color: theme.colors.text }]}>
-            {friendlyName}
-          </Text>
-        </View>
-
-        {/* Message Preview Bubble (Dynamic WhatsApp vs SMS Chat Style) */}
+      return (
         <View
           style={[
-            styles.messageBubble,
-            isWhatsApp
-              ? {
-                backgroundColor: isDark ? '#0B201A' : '#E7FCE8',
-                borderColor: isDark ? '#134E35' : '#BBF7D0',
-              }
-              : {
-                backgroundColor: isDark ? '#1F172B' : '#FAF5FF',
-                borderColor: isDark ? '#581C87' : '#E9D5FF',
-              },
+            styles.templateRow,
+            {
+              borderBottomWidth: isLast ? 0 : 1,
+              borderBottomColor: theme.colors.border,
+            },
           ]}
         >
-          {/* Preview Channel Header Tag */}
-          <View style={styles.previewChannelBadge}>
-            <MaterialDesignIcons
-              name={isWhatsApp ? 'whatsapp' : 'message-text-outline'}
-              size={13}
-              color={
-                isWhatsApp
-                  ? isDark ? '#86EFAC' : '#15803D'
-                  : isDark ? '#D8B4FE' : '#7E22CE'
-              }
-            />
-            <Text
-              style={[
-                styles.previewChannelText,
-                {
-                  color: isWhatsApp
-                    ? isDark ? '#86EFAC' : '#15803D'
-                    : isDark ? '#D8B4FE' : '#7E22CE',
-                },
-              ]}
-            >
-              {isWhatsApp ? t('whatsAppPreview') : t('smsPreview')}
-            </Text>
-            {!isWhatsApp && (
-              <Text
-                style={[
-                  styles.charCountText,
-                  { color: isDark ? '#C4B5FD' : '#9333EA' },
-                ]}
-              >
-                {`${fullSmsMessage.length} chars`}
+          <Text style={[styles.templateName, { color: theme.colors.text }]} numberOfLines={1}>
+            {friendlyName}
+          </Text>
+
+          <View style={[styles.previewBox, { backgroundColor: theme.colors.inputBackground }]}>
+            {isWhatsApp ? (
+              <>
+                {item.headerType === 'TEXT' && item.headerContent ? (
+                  <Text style={[styles.previewHeader, { color: theme.colors.text }]}>
+                    {item.headerContent}
+                  </Text>
+                ) : null}
+
+                <Text style={[styles.previewBody, { color: theme.colors.text }]}>
+                  {interpolatedBody}
+                </Text>
+
+                {item.footerText ? (
+                  <Text style={[styles.previewFooter, { color: theme.colors.textSecondary }]}>
+                    {item.footerText}
+                  </Text>
+                ) : null}
+
+                {item.buttons && item.buttons.length > 0 ? (
+                  <View style={styles.buttonsRow}>
+                    {item.buttons.map((btn: WhatsAppButton, idx: number) => (
+                      <View
+                        key={idx}
+                        style={[styles.buttonChip, { backgroundColor: theme.colors.surface }]}
+                      >
+                        <Text style={[styles.buttonChipText, { color: theme.colors.primary }]}>
+                          {btn.text || btn.url || t('quickReply')}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
+              </>
+            ) : (
+              <Text style={[styles.previewBody, { color: theme.colors.text }]}>
+                {fullSmsMessage}
               </Text>
             )}
           </View>
 
-          {isWhatsApp ? (
-            <>
-              {item.headerType === 'TEXT' && item.headerContent ? (
-                <Text
-                  style={[
-                    styles.previewHeader,
-                    { color: isDark ? '#86EFAC' : '#15803D' },
-                  ]}
+          <View style={styles.actionButtonsRow}>
+            {isWhatsApp ? (
+              <>
+                <TouchableOpacity
+                  style={[styles.actionButton, styles.whatsappButton, styles.primaryFlex]}
+                  activeOpacity={0.8}
+                  onPress={() => handleSendTemplate(item, 'whatsapp')}
                 >
-                  {item.headerContent}
-                </Text>
-              ) : null}
+                  <MaterialDesignIcons name="whatsapp" size={16} color="#FFFFFF" />
+                  <Text style={styles.actionButtonText}>{t('sendViaWhatsApp')}</Text>
+                </TouchableOpacity>
 
-              <Text
-                style={[
-                  styles.previewBody,
-                  { color: isDark ? '#DCFCE7' : '#14532D' },
-                ]}
-              >
-                {interpolatedBody}
-              </Text>
-
-              {item.footerText ? (
-                <Text
+                <TouchableOpacity
                   style={[
-                    styles.previewFooter,
-                    { color: isDark ? '#86EFAC' : '#16A34A' },
+                    styles.actionButton,
+                    { backgroundColor: theme.colors.inputBackground, flex: 1 },
                   ]}
+                  activeOpacity={0.8}
+                  onPress={() => handleSendTemplate(item, 'sms')}
                 >
-                  {item.footerText}
-                </Text>
-              ) : null}
+                  <MaterialDesignIcons name="message-text-outline" size={15} color="#7E22CE" />
+                  <Text style={[styles.secondaryButtonText, { color: '#7E22CE' }]}>
+                    {t('sms')}
+                  </Text>
+                </TouchableOpacity>
+              </>
+            ) : (
+              <>
+                <TouchableOpacity
+                  style={[styles.actionButton, styles.smsButton, styles.primaryFlex]}
+                  activeOpacity={0.8}
+                  onPress={() => handleSendTemplate(item, 'sms')}
+                >
+                  <MaterialDesignIcons name="message-text-outline" size={16} color="#FFFFFF" />
+                  <Text style={styles.actionButtonText}>{t('sendViaSms')}</Text>
+                </TouchableOpacity>
 
-              {/* Quick reply buttons preview */}
-              {item.buttons && item.buttons.length > 0 ? (
-                <View style={styles.buttonsRow}>
-                  {item.buttons.map((btn: WhatsAppButton, idx: number) => (
-                    <View
-                      key={idx}
-                      style={[
-                        styles.buttonChip,
-                        {
-                          backgroundColor: isDark ? '#134E35' : '#DCFCE7',
-                          borderColor: isDark ? '#22C55E' : '#86EFAC',
-                        },
-                      ]}
-                    >
-                      <MaterialDesignIcons
-                        name="reply"
-                        size={11}
-                        color={isDark ? '#86EFAC' : '#15803D'}
-                      />
-                      <Text
-                        style={[
-                          styles.buttonChipText,
-                          { color: isDark ? '#86EFAC' : '#15803D' },
-                        ]}
-                      >
-                        {btn.text || btn.url || t('quickReply')}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-              ) : null}
-            </>
-          ) : (
-            <Text
-              style={[
-                styles.previewBody,
-                { color: isDark ? '#F3E8FF' : '#581C87' },
-              ]}
-            >
-              {fullSmsMessage}
-            </Text>
-          )}
+                <TouchableOpacity
+                  style={[
+                    styles.actionButton,
+                    { backgroundColor: theme.colors.inputBackground, flex: 1 },
+                  ]}
+                  activeOpacity={0.8}
+                  onPress={() => handleSendTemplate(item, 'whatsapp')}
+                >
+                  <MaterialDesignIcons name="whatsapp" size={15} color="#15803D" />
+                  <Text style={[styles.secondaryButtonText, { color: '#15803D' }]}>
+                    {t('whatsApp')}
+                  </Text>
+                </TouchableOpacity>
+              </>
+            )}
+          </View>
         </View>
-
-        {/* Dynamic Action Buttons: Tailored to activeChannel */}
-        <View style={styles.actionButtonsRow}>
-          {isWhatsApp ? (
-            <>
-              <TouchableOpacity
-                style={[styles.actionButton, styles.whatsappButton, { flex: 2 }]}
-                activeOpacity={0.8}
-                onPress={() => handleSendTemplate(item, 'whatsapp')}
-              >
-                <MaterialDesignIcons name="whatsapp" size={16} color="#FFFFFF" />
-                <Text style={styles.actionButtonText}>{t('sendViaWhatsApp')}</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[
-                  styles.actionButton,
-                  styles.outlineButton,
-                  { borderColor: isDark ? '#7E22CE' : '#E9D5FF', flex: 1 },
-                ]}
-                activeOpacity={0.8}
-                onPress={() => handleSendTemplate(item, 'sms')}
-              >
-                <MaterialDesignIcons name="message-text-outline" size={15} color="#7E22CE" />
-                <Text style={[styles.secondaryButtonText, { color: '#7E22CE' }]}>{t('sms')}</Text>
-              </TouchableOpacity>
-            </>
-          ) : (
-            <>
-              <TouchableOpacity
-                style={[styles.actionButton, styles.smsButton, { flex: 2 }]}
-                activeOpacity={0.8}
-                onPress={() => handleSendTemplate(item, 'sms')}
-              >
-                <MaterialDesignIcons name="message-text-outline" size={16} color="#FFFFFF" />
-                <Text style={styles.actionButtonText}>{t('sendViaSms')}</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[
-                  styles.actionButton,
-                  styles.outlineButton,
-                  { borderColor: isDark ? '#16A34A' : '#BBF7D0', flex: 1 },
-                ]}
-                activeOpacity={0.8}
-                onPress={() => handleSendTemplate(item, 'whatsapp')}
-              >
-                <MaterialDesignIcons name="whatsapp" size={15} color="#16A34A" />
-                <Text style={[styles.secondaryButtonText, { color: '#16A34A' }]}>{t('whatsApp')}</Text>
-              </TouchableOpacity>
-            </>
-          )}
-        </View>
-      </View>
-    );
-  };
+      );
+    },
+    [voter, templates.length, activeChannel, data, theme, styles, t, handleSendTemplate]
+  );
 
   return (
-    <Modal
-      visible={visible}
-      onDismiss={onClose}
-      contentContainerStyle={[
-        styles.sheetContainer,
-        { backgroundColor: theme.colors.background },
-      ]}
-    >
-      {/* Content: Skeleton Loader or List */}
+    <Modal visible={visible} position="bottom" onDismiss={onClose}>
+      <View style={styles.sheetHandleWrap}>
+        <View style={[styles.sheetHandle, { backgroundColor: theme.colors.border }]} />
+      </View>
+
       {loading ? (
         <View style={styles.loadingContainer}>
-          <Skeleton width="100%" height={120} borderRadius={16} />
-          <Skeleton width="100%" height={120} borderRadius={16} />
+          <Skeleton width="100%" height={116} borderRadius={10} />
+          <Skeleton width="100%" height={116} borderRadius={10} />
         </View>
       ) : templates.length === 0 ? (
         <View style={styles.emptyContainer}>
-          <MaterialDesignIcons name="message-alert-outline" size={36} color={theme.colors.textSecondary} />
           <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
             {t('noTemplatesFound')}
           </Text>
@@ -577,9 +411,10 @@ export const WhatsAppTemplatePickerModal: React.FC<WhatsAppTemplatePickerModalPr
           data={templates}
           keyExtractor={(item) => item.id}
           renderItem={renderTemplateItem}
-          contentContainerStyle={styles.listContent}
+          removeClippedSubviews={false}
           showsVerticalScrollIndicator={false}
-          ItemSeparatorComponent={() => <View style={styles.cardSeparator} />}
+          style={styles.flatList}
+          contentContainerStyle={styles.listContent}
         />
       )}
     </Modal>
@@ -588,94 +423,47 @@ export const WhatsAppTemplatePickerModal: React.FC<WhatsAppTemplatePickerModalPr
 
 const templateModalStyles = (_theme: Theme) =>
   StyleSheet.create({
-    sheetContainer: {
-      borderTopLeftRadius: 24,
-      borderTopRightRadius: 24,
-      maxHeight: '88%',
-      paddingTop: 16,
-      paddingBottom: 24,
-      paddingHorizontal: 16,
-      position: 'absolute',
-      bottom: 0,
-      left: 0,
-      right: 0,
+    sheetHandleWrap: {
+      alignItems: 'center',
+      paddingTop: 10,
+      paddingBottom: 6,
+    },
+    sheetHandle: {
+      width: 36,
+      height: 4,
+      borderRadius: 2,
+    },
+    flatList: {
+      flexGrow: 0,
     },
     listContent: {
-      paddingBottom: 20,
+      paddingBottom: 12,
     },
-    cardSeparator: {
-      height: 12,
-    },
-    templateCard: {
-      borderWidth: 1,
-      borderRadius: 16,
-      padding: 14,
-      gap: 10,
-    },
-    cardHeader: {
-      gap: 4,
-    },
-    cardHeaderLeft: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-    },
-    categoryBadge: {
-      paddingHorizontal: 7,
-      paddingVertical: 2,
-      borderRadius: 6,
-      borderWidth: 1,
-    },
-    categoryBadgeText: {
-      fontSize: rfValue(9.5),
-      fontFamily: FontFamily.bodyBold,
-    },
-    langBadge: {
-      paddingHorizontal: 7,
-      paddingVertical: 2,
-      borderRadius: 6,
-    },
-    langBadgeText: {
-      fontSize: rfValue(9.5),
-      fontFamily: FontFamily.medium,
+    templateRow: {
+      paddingHorizontal: 16,
+      paddingVertical: 14,
+      gap: 9,
     },
     templateName: {
       fontSize: rfValue(13.5),
-      fontFamily: FontFamily.bodyBold,
-      marginTop: 2,
+      fontFamily: FontFamily.bold,
     },
-    messageBubble: {
-      borderRadius: 12,
-      borderWidth: 1,
+    previewBox: {
+      borderRadius: 10,
       padding: 12,
-      gap: 6,
-    },
-    previewChannelBadge: {
-      flexDirection: 'row',
-      alignItems: 'center',
       gap: 5,
-      marginBottom: 2,
-    },
-    previewChannelText: {
-      fontSize: rfValue(11),
-      fontFamily: FontFamily.bodyBold,
-    },
-    charCountText: {
-      fontSize: rfValue(10),
-      fontFamily: FontFamily.medium,
-      marginLeft: 'auto',
     },
     previewHeader: {
       fontSize: rfValue(12),
-      fontFamily: FontFamily.bodyBold,
+      fontFamily: FontFamily.bold,
     },
     previewBody: {
       fontSize: rfValue(12),
       fontFamily: FontFamily.body,
-      lineHeight: 18,
+      lineHeight: rfValue(18),
     },
     previewFooter: {
-      fontSize: rfValue(10.5),
+      fontSize: rfValue(11),
       fontFamily: FontFamily.medium,
       marginTop: 2,
     },
@@ -686,31 +474,29 @@ const templateModalStyles = (_theme: Theme) =>
       marginTop: 4,
     },
     buttonChip: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-      borderWidth: 1,
       borderRadius: 6,
       paddingHorizontal: 8,
       paddingVertical: 4,
     },
     buttonChipText: {
-      fontSize: rfValue(10),
-      fontFamily: FontFamily.bodyBold,
+      fontSize: rfValue(11),
+      fontFamily: FontFamily.bold,
     },
     actionButtonsRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
-      marginTop: 4,
+    },
+    primaryFlex: {
+      flex: 2,
     },
     actionButton: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
       gap: 6,
-      paddingVertical: 10,
-      borderRadius: 12,
+      height: 40,
+      borderRadius: 9,
     },
     whatsappButton: {
       backgroundColor: '#16A34A',
@@ -718,32 +504,30 @@ const templateModalStyles = (_theme: Theme) =>
     smsButton: {
       backgroundColor: '#7E22CE',
     },
-    outlineButton: {
-      backgroundColor: 'transparent',
-      borderWidth: 1,
-    },
     actionButtonText: {
       color: '#FFFFFF',
-      fontFamily: FontFamily.bodyBold,
-      fontSize: rfValue(12.5),
+      fontFamily: FontFamily.bold,
+      fontSize: rfValue(12),
     },
     secondaryButtonText: {
-      fontFamily: FontFamily.bodyBold,
+      fontFamily: FontFamily.bold,
       fontSize: rfValue(12),
     },
     loadingContainer: {
-      paddingVertical: 20,
+      paddingHorizontal: 16,
+      paddingVertical: 14,
       gap: 12,
     },
     emptyContainer: {
-      paddingVertical: 40,
+      paddingVertical: 36,
+      paddingHorizontal: 24,
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 10,
     },
     emptyText: {
       fontSize: rfValue(12.5),
       fontFamily: FontFamily.medium,
+      textAlign: 'center',
     },
   });
 

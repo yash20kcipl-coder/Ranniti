@@ -1,10 +1,10 @@
 import React from 'react';
-import { Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import ImagePicker from 'react-native-image-crop-picker';
-import { listSize } from '../listTokens';
 import toast from '../../../utils/toast';
-import { detailText } from '../detailTokens';
-import { Theme } from '../../../constants/theme';
+import { rfValue } from '../../../utils/responsive';
+import { FontFamily } from '../../../utils/typography';
+import { Theme, darkColors } from '../../../constants/theme';
 import { Modal } from '../../../components/Modal';
 import { TranslationKeys } from '../../../languages/en';
 import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
@@ -20,6 +20,8 @@ interface VoterPhotoModalProps {
 }
 
 export const VoterPhotoModal: React.FC<VoterPhotoModalProps> = ({ visible, hasPhoto, t, theme, onClose, onChange }) => {
+  const isDark = theme.colors.background === darkColors.background;
+
   const pickPhoto = async (source: 'camera' | 'gallery') => {
     const options = {
       width: 800,
@@ -42,49 +44,142 @@ export const VoterPhotoModal: React.FC<VoterPhotoModalProps> = ({ visible, hasPh
     }
   };
 
-  const renderAction = (icon: string, label: string, onPress: () => void, color = theme.colors.text) => (
-    <TouchableOpacity activeOpacity={0.7} accessibilityRole="button" onPress={onPress} style={styles.action}>
-      <MaterialDesignIcons name={icon} size={22} color={color} />
-      <Text style={[styles.actionText, { color }]}>{label}</Text>
-    </TouchableOpacity>
-  );
+  const galleryIconBg = isDark ? 'rgba(16, 185, 129, 0.16)' : '#ECFDF5';
+  const galleryIconColor = isDark ? '#34D399' : '#059669';
+  const removeBg = isDark ? 'rgba(248, 113, 113, 0.14)' : '#FEF2F2';
+  const removeBorder = isDark ? 'rgba(248, 113, 113, 0.28)' : '#FECACA';
 
   return (
-    <Modal visible={visible} onDismiss={onClose} contentContainerStyle={styles.card}>
-      <Text style={[styles.title, { color: theme.colors.text }]}>{t('changePhoto')}</Text>
-      {renderAction('camera-outline', t('takePhoto'), () => pickPhoto('camera'))}
-      {renderAction('image-outline', t('chooseFromGallery'), () => pickPhoto('gallery'))}
-      {hasPhoto &&
-        renderAction(
-          'trash-can-outline',
-          t('removePhoto'),
-          () => {
-            onChange('');
-            onClose();
-          },
-          theme.colors.error
+    <Modal visible={visible} position="bottom" onDismiss={onClose}>
+      <View style={styles.handleWrap}>
+        <View style={[styles.handle, { backgroundColor: theme.colors.border }]} />
+      </View>
+
+      <View style={styles.content}>
+        <View style={styles.tileRow}>
+          <TouchableOpacity
+            activeOpacity={0.75}
+            accessibilityRole="button"
+            onPress={() => pickPhoto('camera')}
+            style={[
+              styles.tile,
+              {
+                backgroundColor: theme.colors.background,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            <View style={[styles.iconWrap, { backgroundColor: theme.colors.vegBackground }]}>
+              <MaterialDesignIcons name="camera-outline" size={22} color={theme.colors.primary} />
+            </View>
+            <Text style={[styles.tileLabel, { color: theme.colors.text }]} numberOfLines={2}>
+              {t('takePhoto')}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.75}
+            accessibilityRole="button"
+            onPress={() => pickPhoto('gallery')}
+            style={[
+              styles.tile,
+              {
+                backgroundColor: theme.colors.background,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            <View style={[styles.iconWrap, { backgroundColor: galleryIconBg }]}>
+              <MaterialDesignIcons name="image-outline" size={22} color={galleryIconColor} />
+            </View>
+            <Text style={[styles.tileLabel, { color: theme.colors.text }]} numberOfLines={2}>
+              {t('chooseFromGallery')}
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {hasPhoto && (
+          <TouchableOpacity
+            activeOpacity={0.75}
+            accessibilityRole="button"
+            onPress={() => {
+              onChange('');
+              onClose();
+            }}
+            style={[
+              styles.removeBtn,
+              {
+                backgroundColor: removeBg,
+                borderColor: removeBorder,
+              },
+            ]}
+          >
+            <MaterialDesignIcons name="trash-can-outline" size={18} color={theme.colors.error} />
+            <Text style={[styles.removeLabel, { color: theme.colors.error }]}>
+              {t('removePhoto')}
+            </Text>
+          </TouchableOpacity>
         )}
-      {renderAction('close', t('cancel'), onClose, theme.colors.textSecondary)}
+      </View>
     </Modal>
   );
 };
 
 const styles = StyleSheet.create({
-  card: {
-    width: '88%',
-    maxWidth: 380,
-    padding: 16,
-    borderRadius: listSize.radius,
-  },
-  title: {
-    ...detailText.title,
-    marginBottom: 8,
-  },
-  action: {
-    gap: 12,
-    minHeight: 48,
+  handleWrap: {
     alignItems: 'center',
-    flexDirection: 'row',
+    paddingTop: 10,
+    paddingBottom: 14,
   },
-  actionText: detailText.name,
+  handle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+  },
+  content: {
+    paddingHorizontal: 16,
+    paddingBottom: 16,
+    gap: 10,
+  },
+  tileRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  tile: {
+    flex: 1,
+    minHeight: 102,
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  iconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tileLabel: {
+    fontFamily: FontFamily.bold,
+    fontSize: rfValue(12),
+    textAlign: 'center',
+  },
+  removeBtn: {
+    minHeight: 44,
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  removeLabel: {
+    fontFamily: FontFamily.bold,
+    fontSize: rfValue(12.5),
+  },
 });

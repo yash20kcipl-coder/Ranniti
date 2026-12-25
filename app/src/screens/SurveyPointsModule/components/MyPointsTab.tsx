@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Modal as RNModal, TouchableWithoutFeedback, ScrollView } from 'react-native';
 import { Phone, Vote, Users, MapPin, History, Award, ArrowRight, ChevronRight, X } from 'lucide-react-native';
 import { VolunteerSurveyStatsPayload } from '../../../store/reducers/dashboard';
+import { SafeImage } from '../../../components/SafeImage';
 import { groupUpdatesByVoter } from '../../../utils/surveyActivity';
 import { getShadow } from '../../../utils/shadow';
 import { FontFamily } from '../../../utils/typography';
@@ -180,6 +181,13 @@ export const MyPointsTab: React.FC<MyPointsTabProps> = ({ stats, theme, t }) => 
                 ]}
               >
                 <View style={styles.voterTitleWrap}>
+                  <SafeImage
+                    uri={group.voterAvatar}
+                    name={group.voterName}
+                    placeholderType="avatar"
+                    style={styles.voterAvatar}
+                    containerStyles={styles.voterAvatar}
+                  />
                   <Text style={[styles.voterName, { color: theme.colors.text }]} numberOfLines={1}>
                     {group.voterName}
                   </Text>
@@ -497,8 +505,13 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 8,
     minWidth: 0,
+  },
+  voterAvatar: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
   },
   voterName: {
     fontSize: rfValue(12.5),

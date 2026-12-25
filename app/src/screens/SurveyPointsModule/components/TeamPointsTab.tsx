@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Users, Award, ChevronRight } from 'lucide-react-native';
+import { SafeImage } from '../../../components/SafeImage';
 import { TeamSurveyScoreRow } from '../../../store/reducers/dashboard';
 import { FontFamily } from '../../../utils/typography';
 import { rfValue } from '../../../utils/responsive';
@@ -79,6 +80,14 @@ export const TeamPointsTab: React.FC<TeamPointsTabProps> = ({
               <Text style={[styles.rankText, { color: rankText }]}>#{member.rank}</Text>
             </View>
 
+            <SafeImage
+              uri={member.avatar}
+              name={member.name}
+              placeholderType="avatar"
+              style={styles.memberAvatar}
+              containerStyles={styles.memberAvatar}
+            />
+
             <View style={styles.infoWrap}>
               <View style={styles.nameRow}>
                 <Text style={[styles.memberName, { color: theme.colors.text }]} numberOfLines={1}>
@@ -141,11 +150,16 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   rankBadge: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  memberAvatar: {
     width: 34,
     height: 34,
     borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   rankText: {
     fontSize: rfValue(11.5),

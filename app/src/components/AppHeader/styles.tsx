@@ -45,7 +45,7 @@ export const appHeaderStyles = (theme: Theme) =>
     actionBtn: {
       width: 38,
       height: 38,
-      borderWidth: .5,
+      borderWidth: 0.5,
       borderRadius: 14,
       alignItems: 'center',
       justifyContent: 'center',

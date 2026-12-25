@@ -17,6 +17,9 @@ export class BoothProvisionService {
     'name',
     'location_building',
     'total_voters',
+    'male_count',
+    'female_count',
+    'other_count',
     'created_at',
     'updated_at',
   ];
@@ -30,9 +33,9 @@ export class BoothProvisionService {
     }
 
     const res = await masterQuery(
-      `SELECT id, ac_id, ward_id, village_id, booth_number, name, location_building, total_voters, created_at, updated_at 
-       FROM ${this.TABLE_NAME} 
-       WHERE ac_id = ANY($1::uuid[])`,
+      `SELECT id, ac_id, ward_id, village_id, booth_number, name, location_building, total_voters, male_count, female_count, other_count, created_at, updated_at
+       FROM ${this.TABLE_NAME}
+       WHERE ac_id = ANY($1:: uuid[])`,
       [acIds]
     );
     const rows = res.rows;
@@ -94,7 +97,7 @@ export class BoothProvisionService {
   static async removeBoothRecords(tenantPool: Pool, removedAcIds: string[]): Promise<{ deleted: number }> {
     if (!removedAcIds.length) return { deleted: 0 };
     const res = await tenantPool.query(
-      `DELETE FROM ${this.TABLE_NAME} WHERE ac_id = ANY($1::uuid[])`,
+      `DELETE FROM ${this.TABLE_NAME} WHERE ac_id = ANY($1:: uuid[])`,
       [removedAcIds]
     );
     return { deleted: res.rowCount || 0 };
@@ -107,13 +110,13 @@ export class BoothProvisionService {
     let masterCount = 0;
     if (acIds.length > 0) {
       const mRes = await masterQuery(
-        `SELECT COUNT(*)::int AS total FROM ${this.TABLE_NAME} WHERE ac_id = ANY($1::uuid[])`,
+        `SELECT COUNT(*)::int AS total FROM ${this.TABLE_NAME} WHERE ac_id = ANY($1:: uuid[])`,
         [acIds]
       );
       masterCount = mRes.rows[0]?.total || 0;
     }
 
-    const tRes = await tenantPool.query(`SELECT COUNT(*)::int AS total FROM ${this.TABLE_NAME}`);
+    const tRes = await tenantPool.query(`SELECT COUNT(*)::int AS total FROM ${this.TABLE_NAME} `);
     const tenantCount = tRes.rows[0]?.total || 0;
 
     return {

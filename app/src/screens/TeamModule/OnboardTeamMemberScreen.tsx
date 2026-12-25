@@ -39,7 +39,7 @@ import { SafeImage } from '../../components/SafeImage';
 import React, { useState, useEffect, useMemo } from 'react';
 import { AppTextInput } from '../../components/AppTextInput';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import { BoothSelectorModal } from './components/BoothSelectorModal';
+import { BoothSelectModal } from '../../components/BoothSelectModal';
 import { MaterialDesignIcons } from '../../components/MaterialDesignIcons';
 import { getVolunteerPasswordPreview } from '../../utils/volunteerPassword';
 import { AttachmentPickerModal } from '../../components/AttachmentPickerModal';
@@ -787,7 +787,7 @@ export const OnboardTeamMemberScreen: React.FC = () => {
       </ScrollView>
 
       {/* Interactive Booth Selector Modal with Ward Filters */}
-      <BoothSelectorModal
+      <BoothSelectModal
         wards={wards}
         booths={availableBooths}
         visible={isBoothModalOpen}
@@ -795,49 +795,56 @@ export const OnboardTeamMemberScreen: React.FC = () => {
         singleSelect={selectedRole === 'supporter'}
         onDismiss={() => setIsBoothModalOpen(false)}
         onSelectBooths={(boothIds) => setSelectedBoothIds(boothIds)}
-        title={selectedRole === 'supporter' ? (t('selectBooths') || 'Select Polling Booth') : (t('assignPollingBooths') || 'Assign Polling Booths')}
       />
 
       {/* Reporting Leader Picker Modal */}
       <Modal
         visible={isParentPickerOpen}
+        position="bottom"
         onDismiss={() => setIsParentPickerOpen(false)}
-        position="center"
-        contentContainerStyle={styles.parentPickerModalContent}
       >
-        <View style={styles.modalHeader}>
-          <View style={styles.modalHeaderTitleRow}>
-            <MaterialDesignIcons name="account-tie" size={20} color={theme.colors.primary} />
-            <Text style={styles.modalHeaderTitle}>{t('selectReportingLeader') || 'Select Reporting Leader'}</Text>
-          </View>
-          <TouchableOpacity onPress={() => setIsParentPickerOpen(false)}>
-            <MaterialDesignIcons name="close" size={20} color={theme.colors.textSecondary} />
-          </TouchableOpacity>
+        <View style={styles.sheetHandleWrap}>
+          <View style={styles.sheetHandle} />
         </View>
 
-        <View style={styles.parentSearchBox}>
-          <MaterialDesignIcons name="search" size={18} color={theme.colors.textSecondary} />
-          <TextInput
-            style={styles.parentSearchInput}
-            placeholder={t('search')}
-            placeholderTextColor={theme.colors.textSecondary}
-            value={parentSearch}
-            onChangeText={setParentSearch}
-          />
+        <View style={styles.parentSearchWrap}>
+          <View style={styles.parentSearchBox}>
+            <MaterialDesignIcons name="search" size={16} color={theme.colors.textSecondary} />
+            <TextInput
+              style={styles.parentSearchInput}
+              placeholder={t('search')}
+              placeholderTextColor={theme.colors.textSecondary}
+              value={parentSearch}
+              onChangeText={setParentSearch}
+              autoCorrect={false}
+            />
+            {Boolean(parentSearch) && (
+              <TouchableOpacity
+                onPress={() => setParentSearch('')}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <MaterialDesignIcons name="close-circle" size={16} color={theme.colors.textSecondary} />
+              </TouchableOpacity>
+            )}
+          </View>
         </View>
 
         <FlatList
           data={filteredParentLeaders}
           keyExtractor={(item) => item.id}
+          removeClippedSubviews={false}
+          keyboardShouldPersistTaps="handled"
           style={styles.parentList}
-          showsVerticalScrollIndicator={true}
-          renderItem={({ item }: { item: any }) => {
+          showsVerticalScrollIndicator={false}
+          renderItem={({ item, index }: { item: any; index: number }) => {
             const isSelected = parentLeaderId === item.id;
+            const isLast = index === filteredParentLeaders.length - 1;
             return (
               <TouchableOpacity
                 style={[
                   styles.parentItem,
                   isSelected && styles.parentItemSelected,
+                  { borderBottomWidth: isLast ? 0 : 1 },
                 ]}
                 onPress={() => {
                   setParentLeaderId(item.id);
@@ -855,18 +862,25 @@ export const OnboardTeamMemberScreen: React.FC = () => {
                   containerStyles={styles.parentItemAvatar}
                 />
                 <View style={styles.parentItemTextCol}>
-                  <Text style={styles.parentItemName}>{item.name}</Text>
-                  <Text style={styles.parentItemRole}>{formatRoleLabel(item.role, item.roleName, t('acLeader'))} • {item.mobile ? formatPhoneNumber(item.mobile) : '—'}</Text>
+                  <Text
+                    style={[styles.parentItemName, isSelected && { color: theme.colors.primary }]}
+                    numberOfLines={1}
+                  >
+                    {item.name}
+                  </Text>
+                  <Text style={styles.parentItemRole} numberOfLines={1}>
+                    {formatRoleLabel(item.role, item.roleName, t('acLeader'))} · {item.mobile ? formatPhoneNumber(item.mobile) : '—'}
+                  </Text>
                 </View>
                 {isSelected && (
-                  <MaterialDesignIcons name="check-circle" size={20} color={theme.colors.primary} />
+                  <MaterialDesignIcons name="check-circle" size={18} color={theme.colors.primary} />
                 )}
               </TouchableOpacity>
             );
           }}
           ListEmptyComponent={
             <View style={styles.parentEmptyBox}>
-              <MaterialDesignIcons name="account-off" size={28} color={theme.colors.textSecondary} />
+              <MaterialDesignIcons name="account-off" size={26} color={theme.colors.textSecondary} />
               <Text style={styles.parentEmptyText}>{t('noMatchingSupervisors')}</Text>
             </View>
           }
@@ -876,43 +890,51 @@ export const OnboardTeamMemberScreen: React.FC = () => {
       {/* Assembly Constituency Picker Modal (for PC Leader) */}
       <Modal
         visible={isAcPickerOpen}
+        position="bottom"
         onDismiss={() => setIsAcPickerOpen(false)}
-        position="center"
-        contentContainerStyle={styles.parentPickerModalContent}
       >
-        <View style={styles.modalHeader}>
-          <View style={styles.modalHeaderTitleRow}>
-            <MaterialDesignIcons name="domain" size={20} color={theme.colors.primary} />
-            <Text style={styles.modalHeaderTitle}>{t('selectAssemblyConstituency') || 'Select Assembly Constituency'}</Text>
-          </View>
-          <TouchableOpacity onPress={() => setIsAcPickerOpen(false)}>
-            <MaterialDesignIcons name="close" size={20} color={theme.colors.textSecondary} />
-          </TouchableOpacity>
+        <View style={styles.sheetHandleWrap}>
+          <View style={styles.sheetHandle} />
         </View>
 
-        <View style={styles.parentSearchBox}>
-          <MaterialDesignIcons name="search" size={18} color={theme.colors.textSecondary} />
-          <TextInput
-            style={styles.parentSearchInput}
-            placeholder={t('search')}
-            placeholderTextColor={theme.colors.textSecondary}
-            value={acSearch}
-            onChangeText={setAcSearch}
-          />
+        <View style={styles.parentSearchWrap}>
+          <View style={styles.parentSearchBox}>
+            <MaterialDesignIcons name="search" size={16} color={theme.colors.textSecondary} />
+            <TextInput
+              style={styles.parentSearchInput}
+              placeholder={t('search')}
+              placeholderTextColor={theme.colors.textSecondary}
+              value={acSearch}
+              onChangeText={setAcSearch}
+              autoCorrect={false}
+            />
+            {Boolean(acSearch) && (
+              <TouchableOpacity
+                onPress={() => setAcSearch('')}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <MaterialDesignIcons name="close-circle" size={16} color={theme.colors.textSecondary} />
+              </TouchableOpacity>
+            )}
+          </View>
         </View>
 
         <FlatList
           data={filteredAcs}
           keyExtractor={(item) => item.id}
+          removeClippedSubviews={false}
+          keyboardShouldPersistTaps="handled"
           style={styles.parentList}
-          showsVerticalScrollIndicator={true}
-          renderItem={({ item }: { item: any }) => {
+          showsVerticalScrollIndicator={false}
+          renderItem={({ item, index }: { item: any; index: number }) => {
             const isSelected = selectedAcId === item.id;
+            const isLast = index === filteredAcs.length - 1;
             return (
               <TouchableOpacity
                 style={[
                   styles.parentItem,
                   isSelected && styles.parentItemSelected,
+                  { borderBottomWidth: isLast ? 0 : 1 },
                 ]}
                 onPress={() => {
                   setSelectedAcId(item.id);
@@ -921,24 +943,29 @@ export const OnboardTeamMemberScreen: React.FC = () => {
                 }}
                 activeOpacity={0.7}
               >
-                <View style={styles.parentItemAvatar}>
+                <View style={styles.acIconWrap}>
                   <MaterialDesignIcons name="domain" size={18} color={theme.colors.primary} />
                 </View>
                 <View style={styles.parentItemTextCol}>
-                  <Text style={styles.parentItemName}>{item.name}</Text>
+                  <Text
+                    style={[styles.parentItemName, isSelected && { color: theme.colors.primary }]}
+                    numberOfLines={1}
+                  >
+                    {item.name}
+                  </Text>
                   {item.acNumber !== undefined && (
                     <Text style={styles.parentItemRole}>AC #{item.acNumber}</Text>
                   )}
                 </View>
                 {isSelected && (
-                  <MaterialDesignIcons name="check-circle" size={20} color={theme.colors.primary} />
+                  <MaterialDesignIcons name="check-circle" size={18} color={theme.colors.primary} />
                 )}
               </TouchableOpacity>
             );
           }}
           ListEmptyComponent={
             <View style={styles.parentEmptyBox}>
-              <MaterialDesignIcons name="alert-circle-outline" size={28} color={theme.colors.textSecondary} />
+              <MaterialDesignIcons name="alert-circle-outline" size={26} color={theme.colors.textSecondary} />
               <Text style={styles.parentEmptyText}>{t('noAcsFound') || 'No Assembly Constituencies Found'}</Text>
             </View>
           }
@@ -1239,80 +1266,74 @@ const createStyles = (theme: Theme) =>
       color: '#FFFFFF',
     },
 
-    // Parent Picker Modal Styles
-    parentPickerModalContent: {
-      width: '90%',
-      maxHeight: '75%',
-      backgroundColor: theme.colors.surface,
-      borderRadius: 20,
-      padding: 16,
-      alignSelf: 'center',
-      ...getShadow(8, '#0F172A', 0.2),
-    },
-    modalHeader: {
-      flexDirection: 'row',
+    // Picker Bottom Sheet Styles
+    sheetHandleWrap: {
       alignItems: 'center',
-      justifyContent: 'space-between',
-      marginBottom: 12,
+      paddingTop: 10,
+      paddingBottom: 10,
     },
-    modalHeaderTitleRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
+    sheetHandle: {
+      width: 36,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: theme.colors.border,
     },
-    modalHeaderTitle: {
-      fontFamily: FontFamily.bold,
-      fontSize: rfValue(15),
-      color: theme.colors.text,
+    parentSearchWrap: {
+      paddingHorizontal: 16,
+      paddingBottom: 10,
     },
     parentSearchBox: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: theme.colors.subtleSurface,
-      borderRadius: 12,
-      paddingHorizontal: 10,
-      paddingVertical: 8,
+      backgroundColor: theme.colors.inputBackground,
+      borderRadius: 10,
+      height: 40,
+      paddingHorizontal: 12,
       gap: 8,
-      marginBottom: 12,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
     },
     parentSearchInput: {
       flex: 1,
       fontFamily: FontFamily.body,
-      fontSize: rfValue(12.5),
+      fontSize: rfValue(13),
       color: theme.colors.text,
-      padding: 0,
+      paddingVertical: 0,
     },
     parentList: {
-      maxHeight: 320,
+      flexGrow: 0,
     },
     parentItem: {
       flexDirection: 'row',
       alignItems: 'center',
-      padding: 10,
-      borderRadius: 12,
-      backgroundColor: theme.colors.subtleSurface,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-      marginBottom: 8,
-      gap: 10,
+      paddingHorizontal: 16,
+      paddingVertical: 11,
+      borderRadius: 0,
+      backgroundColor: theme.colors.surface,
+      borderBottomColor: theme.colors.border,
+      gap: 12,
     },
     parentItemSelected: {
-      borderColor: `${theme.colors.primary}20`,
-      backgroundColor: `${theme.colors.primary}09`,
+      backgroundColor: theme.colors.vegBackground,
     },
     parentItemAvatar: {
       width: 36,
       height: 36,
       borderRadius: 18,
-      backgroundColor: `${theme.colors.primary}20`,
+      backgroundColor: theme.colors.vegBackground,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    acIconWrap: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      backgroundColor: theme.colors.vegBackground,
       alignItems: 'center',
       justifyContent: 'center',
     },
     parentItemTextCol: {
       flex: 1,
-      gap: 2,
+      minWidth: 0,
+      gap: 1,
     },
     parentItemName: {
       fontFamily: FontFamily.bold,
@@ -1326,13 +1347,15 @@ const createStyles = (theme: Theme) =>
     },
     parentEmptyBox: {
       alignItems: 'center',
-      paddingVertical: 24,
+      paddingVertical: 32,
+      paddingHorizontal: 24,
       gap: 6,
     },
     parentEmptyText: {
       fontFamily: FontFamily.medium,
       fontSize: rfValue(12),
       color: theme.colors.textSecondary,
+      textAlign: 'center',
     },
 
     // Avatar Photo & Status Styles
@@ -1413,12 +1436,12 @@ const createStyles = (theme: Theme) =>
       marginBottom: 6,
     },
     voterLinkTitle: {
-      fontFamily: FontFamily.semiBold,
+      fontFamily: FontFamily.bold,
       fontSize: rfValue(12),
       color: theme.colors.text || '#0F172A',
     },
     unlinkText: {
-      fontFamily: FontFamily.semiBold,
+      fontFamily: FontFamily.bold,
       fontSize: rfValue(11),
       color: '#DC2626',
     },
@@ -1442,7 +1465,7 @@ const createStyles = (theme: Theme) =>
       color: '#FFFFFF',
     },
     linkedVoterSuccess: {
-      fontFamily: FontFamily.semiBold,
+      fontFamily: FontFamily.bold,
       fontSize: rfValue(11),
       color: '#15803D',
       marginTop: 2,
@@ -1460,12 +1483,12 @@ const createStyles = (theme: Theme) =>
       marginBottom: 8,
     },
     accessToggleTitle: {
-      fontFamily: FontFamily.semiBold,
+      fontFamily: FontFamily.bold,
       fontSize: rfValue(12.5),
       color: theme.colors.text || '#0F172A',
     },
     accessToggleHint: {
-      fontFamily: FontFamily.regular,
+      fontFamily: FontFamily.bold,
       fontSize: rfValue(10.5),
       color: theme.colors.textSecondary || '#64748B',
       marginTop: 2,

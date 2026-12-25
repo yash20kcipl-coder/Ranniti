@@ -1,5 +1,6 @@
 import {
   View,
+  Keyboard,
   TextInput,
   Pressable,
   StyleSheet,
@@ -14,13 +15,17 @@ import Animated, {
   withTiming,
   interpolateColor,
 } from 'react-native-reanimated';
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { rfValue } from '../utils/responsive';
 import { FontFamily } from '../utils/typography';
+import { useAppTheme } from '../hooks/useAppTheme';
+import { useLanguage } from '../languages';
 import { MaterialDesignIcons } from './MaterialDesignIcons';
 
 interface MdSearchBarProps extends TextInputProps {
   showFilter?: boolean;
+  submitOnly?: boolean;
+  onSearch?: (text: string) => void;
   onFilterPress?: () => void;
   containerStyle?: StyleProp<ViewStyle>;
 }
@@ -29,19 +34,36 @@ const MdSearchBar: React.FC<MdSearchBarProps> = ({
   onFilterPress,
   containerStyle,
   showFilter = true,
+  submitOnly = false,
+  onSearch,
   onFocus,
   onBlur,
   value,
   onChangeText,
+  onSubmitEditing,
+  returnKeyType,
   ...rest
 }) => {
   const inputRef = useRef<TextInput | any>(null);
+  const { theme } = useAppTheme();
+  const { t } = useLanguage();
+  const [draft, setDraft] = useState(value ?? '');
+
+  // Keep local draft synced when applied value changes externally (e.g. reset / clear)
+  useEffect(() => {
+    if (submitOnly) {
+      setDraft(value ?? '');
+    }
+  }, [submitOnly, value]);
+
+  const displayedValue = submitOnly ? draft : value;
 
   // Focus animation shared values
   const focusProgress = useSharedValue(0);
 
   // Micro-interactions shared values for buttons
   const clearPressed = useSharedValue(1);
+  const searchPressed = useSharedValue(1);
   const filterPressed = useSharedValue(1);
 
   // Handle focus
@@ -56,8 +78,37 @@ const MdSearchBar: React.FC<MdSearchBarProps> = ({
     if (onBlur) onBlur(e);
   };
 
+  const handleTextChange = (text: string) => {
+    if (submitOnly) {
+      setDraft(text);
+    } else {
+      onChangeText?.(text);
+    }
+  };
+
+  // Submit handler (used by Search button and keyboard search key)
+  const handleSubmit = (e?: any) => {
+    Keyboard.dismiss();
+    const cleaned = (submitOnly ? draft : (value ?? '')).trim();
+    if (submitOnly) {
+      setDraft(cleaned);
+      onChangeText?.(cleaned);
+    }
+    onSearch?.(cleaned);
+    if (e && onSubmitEditing) onSubmitEditing(e);
+  };
+
   // Clear handler
   const handleClear = () => {
+    if (submitOnly) {
+      setDraft('');
+      inputRef.current?.clear();
+      if (value) {
+        onChangeText?.('');
+        onSearch?.('');
+      }
+      return;
+    }
     onChangeText?.('');
     inputRef.current?.clear();
   };
@@ -92,7 +143,7 @@ const MdSearchBar: React.FC<MdSearchBarProps> = ({
   });
 
   // Clear button entry/exit transition
-  const hasText = !!value;
+  const hasText = Boolean(displayedValue);
   const clearProgress = useSharedValue(0);
 
   useEffect(() => {
@@ -116,6 +167,12 @@ const MdSearchBar: React.FC<MdSearchBarProps> = ({
     };
   });
 
+  const searchAnimatedStyle = useAnimatedStyle(() => {
+    return {
+      transform: [{ scale: searchPressed.value }],
+    };
+  });
+
   // Filter button press animated style
   const filterAnimatedStyle = useAnimatedStyle(() => {
     return {
@@ -126,24 +183,31 @@ const MdSearchBar: React.FC<MdSearchBarProps> = ({
   return (
     <View style={[styles.searchSection, containerStyle]}>
       <Animated.View style={[styles.searchContainer, containerAnimatedStyle]}>
-        <Animated.View style={iconAnimatedStyle}>
-          <MaterialDesignIcons name="magnify" size={15} color="#FFFFFF" />
-        </Animated.View>
+        {!submitOnly && (
+          <Animated.View style={iconAnimatedStyle}>
+            <MaterialDesignIcons name="magnify" size={15} color="#FFFFFF" />
+          </Animated.View>
+        )}
         <TextInput
-          value={value}
+          value={displayedValue}
           onBlur={handleBlur}
           onFocus={handleFocus}
           ref={inputRef as any}
           cursorColor="#FFFFFF"
-          style={styles.searchInput}
-          onChangeText={onChangeText}
-          placeholderTextColor="rgba(255, 255, 255, 1)"
+          autoCorrect={false}
+          returnKeyType={returnKeyType ?? 'search'}
+          onSubmitEditing={handleSubmit}
+          style={[styles.searchInput, submitOnly && styles.searchInputNoLeadingIcon]}
+          onChangeText={handleTextChange}
+          placeholderTextColor="rgba(255, 255, 255, 0.85)"
           {...rest}
         />
         <Animated.View style={[clearAnimatedStyle, { marginLeft: 6 }]} pointerEvents={hasText ? 'auto' : 'none'}>
           <Pressable
             onPress={handleClear}
             hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={t('clearSearch')}
           >
             <Animated.View style={clearPressStyle}>
               <MaterialDesignIcons
@@ -156,9 +220,29 @@ const MdSearchBar: React.FC<MdSearchBarProps> = ({
         </Animated.View>
       </Animated.View>
 
+      {submitOnly && (
+        <Pressable
+          onPress={() => handleSubmit()}
+          onPressIn={() => {
+            searchPressed.value = withSpring(0.94, { damping: 15 });
+          }}
+          onPressOut={() => {
+            searchPressed.value = withSpring(1, { damping: 15 });
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={t('searchButton')}
+        >
+          <Animated.View style={[styles.searchButton, searchAnimatedStyle]}>
+            <MaterialDesignIcons name="magnify" size={18} color={theme.colors.primary || '#1E40AF'} />
+          </Animated.View>
+        </Pressable>
+      )}
+
       {showFilter && (
         <Pressable
           onPress={onFilterPress}
+          accessibilityRole="button"
+          accessibilityLabel={t('filter')}
         >
           <Animated.View style={[styles.filterButton, filterAnimatedStyle]}>
             <MaterialDesignIcons name="filter-variant" size={15} color="#FFFFFF" />
@@ -192,6 +276,17 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.medium,
     color: '#FFFFFF',
     padding: 0,
+  },
+  searchInputNoLeadingIcon: {
+    marginLeft: 0,
+  },
+  searchButton: {
+    width: 42,
+    height: 42,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   filterButton: {
     width: 42,

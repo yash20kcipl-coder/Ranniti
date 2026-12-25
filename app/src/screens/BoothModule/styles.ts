@@ -5,10 +5,12 @@ export const boothStyles = (theme: Theme) =>
   StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: theme.colors.background || '#F8FAFC',
+      backgroundColor: theme.colors.surface,
     },
-    listPadding: {
-      padding: 14,
-      paddingBottom: 40,
+    listContent: {
+      flexGrow: 1,
+      paddingBottom: 32,
     },
   });
+
+export default boothStyles;

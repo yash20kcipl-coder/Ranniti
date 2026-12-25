@@ -43,9 +43,39 @@ export class MobileDashboardController {
     if (result.myStats?.volunteer) {
       result.myStats.volunteer = attachFileUrls(result.myStats.volunteer, ['avatar'], req);
     }
+    if (result.myStats?.recentUpdates) {
+      result.myStats.recentUpdates = attachFileUrls(result.myStats.recentUpdates, ['voterAvatar'], req);
+    }
     result.teamScores = result.teamScores.map((m) => attachFileUrls(m, ['avatar'], req));
 
     const response = ApiResponse.success(result, 'Volunteer survey score retrieved successfully');
+    res.status(response.statusCode).json(response.body);
+  });
+
+  getPartySupport = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const user = req.mobileUser!;
+    const boothId = typeof req.query.boothId === 'string' && req.query.boothId.trim()
+      ? req.query.boothId.trim()
+      : undefined;
+
+    if (boothId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(boothId)) {
+      res.status(400).json(ApiResponse.error('Invalid boothId format', 400).body);
+      return;
+    }
+
+    const result = await mobileDashboardService.getPartySupport({
+      userId: user.id,
+      role: user.role,
+      tenantDbName: user.tenantDbName,
+      assignedAcId: (user as any).assignedAcId,
+      assignedPcId: (user as any).assignedPcId,
+      assignedBoothIds: (user as any).assignedBoothIds,
+      boothId,
+    });
+
+    result.partyBreakdown = attachFileUrls(result.partyBreakdown, ['symbolLogo'], req);
+
+    const response = ApiResponse.success(result, 'Party support breakdown retrieved successfully');
     res.status(response.statusCode).json(response.body);
   });
 }

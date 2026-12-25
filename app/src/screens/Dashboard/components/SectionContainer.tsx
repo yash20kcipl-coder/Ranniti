@@ -1,8 +1,8 @@
 import React from 'react';
-import { getShadow } from '../../../utils/shadow';
 import { rfValue } from '../../../utils/responsive';
 import { FontFamily } from '../../../utils/typography';
 import { useAppTheme } from '../../../hooks/useAppTheme';
+import { CARD_BORDER_RADIUS } from '../../../constants/cardTheme';
 import { View, Text, StyleSheet, StyleProp, ViewStyle, TouchableOpacity } from 'react-native';
 
 export interface SectionContainerProps {
@@ -31,8 +31,9 @@ export const SectionContainer: React.FC<SectionContainerProps> = ({
   onPressHeader,
 }) => {
   const { theme } = useAppTheme(() => ({}));
-
+  const isDark = theme.colors.background === '#0F172A';
   const HeaderWrapper = onPressHeader ? TouchableOpacity : View;
+  const dividerColor = isDark ? 'rgba(148, 163, 184, 0.14)' : '#F1F5F9';
 
   return (
     <View
@@ -41,8 +42,6 @@ export const SectionContainer: React.FC<SectionContainerProps> = ({
         {
           backgroundColor: theme.colors.surface || '#FFFFFF',
           borderColor: theme.colors.border || '#E2E8F0',
-          borderTopWidth: 4,
-          borderTopColor: accentColor
         },
         style,
       ]}
@@ -50,7 +49,7 @@ export const SectionContainer: React.FC<SectionContainerProps> = ({
       {(title || icon || rightElement) && (
         <HeaderWrapper
           {...(onPressHeader ? { activeOpacity: 0.7, onPress: onPressHeader } : {})}
-          style={[styles.headerRow, headerStyle]}
+          style={[styles.headerRow, { borderBottomColor: dividerColor }, headerStyle]}
         >
           <View style={styles.headerLeft}>
             {icon && (
@@ -59,8 +58,10 @@ export const SectionContainer: React.FC<SectionContainerProps> = ({
                   styles.iconContainer,
                   {
                     backgroundColor: accentColor
-                      ? `${accentColor}15`
-                      : theme.colors.vegBackground || '#EFF6FF',
+                      ? `${accentColor}${isDark ? '22' : '12'}`
+                      : isDark
+                        ? 'rgba(148, 163, 184, 0.12)'
+                        : '#F1F5F9',
                   },
                 ]}
               >
@@ -81,6 +82,7 @@ export const SectionContainer: React.FC<SectionContainerProps> = ({
               )}
               {subtitle && (
                 <Text
+                  numberOfLines={1}
                   style={[
                     styles.subtitle,
                     { color: theme.colors.textSecondary || '#64748B' },
@@ -102,57 +104,55 @@ export const SectionContainer: React.FC<SectionContainerProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    borderRadius: 18,
-    borderWidth: 1,
+    borderWidth: .5,
     overflow: 'hidden',
-    ...getShadow(3, '#0F172A', 0.05),
-  },
-  topAccentBar: {
-    height: 3,
-    width: '100%',
+    borderRadius: CARD_BORDER_RADIUS.sm,
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
   },
   headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
     flex: 1,
+    minWidth: 0,
   },
   iconContainer: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
+    width: 24,
+    height: 24,
+    borderRadius: 6,
     justifyContent: 'center',
     alignItems: 'center',
+    flexShrink: 0,
   },
   titleTextColumn: {
     flex: 1,
-    gap: 2,
+    gap: 1,
+    minWidth: 0,
   },
   title: {
     fontFamily: FontFamily.bold,
-    fontSize: rfValue(16),
-    letterSpacing: -0.2,
+    fontSize: rfValue(13.5),
+    letterSpacing: -0.1,
   },
   subtitle: {
     fontFamily: FontFamily.medium,
-    fontSize: rfValue(10),
+    fontSize: rfValue(11),
   },
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
     marginLeft: 8,
+    flexShrink: 0,
   },
   contentBody: {
-    paddingHorizontal: 16,
-    paddingBottom: 16,
-    paddingTop: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
 });

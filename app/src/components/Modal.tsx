@@ -1,7 +1,8 @@
 import React from 'react';
 import { SafeView } from './SafeView';
-import { useTheme } from 'react-native-paper';
-import Animated, { FadeIn, FadeOut, SlideInRight, SlideOutRight } from 'react-native-reanimated';
+import { useAppTheme } from '../hooks/useAppTheme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, { FadeIn, SlideInRight, SlideInDown } from 'react-native-reanimated';
 import { StyleSheet, ViewStyle, Modal as RNModal, View, TouchableWithoutFeedback, Platform } from 'react-native';
 
 interface ModalProps {
@@ -9,7 +10,7 @@ interface ModalProps {
   onDismiss: () => void;
   children: React.ReactNode;
   contentContainerStyle?: ViewStyle | ViewStyle[];
-  position?: 'center' | 'right';
+  position?: 'center' | 'right' | 'bottom';
   entering?: any;
   exiting?: any;
 }
@@ -21,13 +22,43 @@ export const Modal = ({
   contentContainerStyle,
   position = 'center',
   entering,
-  exiting,
 }: ModalProps) => {
-  const theme = useTheme();
+  const { theme } = useAppTheme();
+  const insets = useSafeAreaInsets();
   const isRight = position === 'right';
+  const isBottom = position === 'bottom';
 
-  const defaultEntering = isRight ? SlideInRight.duration(300) : FadeIn;
-  const defaultExiting = isRight ? SlideOutRight.duration(250) : FadeOut;
+  const defaultEntering = isRight
+    ? SlideInRight.duration(260)
+    : isBottom
+      ? SlideInDown.duration(220)
+      : FadeIn;
+
+  const overlayContent = (
+    <View
+      style={[
+        styles.modalOverlay,
+        isRight && styles.modalOverlayRight,
+        isBottom && [styles.modalOverlayBottom, { paddingTop: insets.top }],
+      ]}
+    >
+      <TouchableWithoutFeedback onPress={onDismiss}>
+        <View style={StyleSheet.absoluteFill} />
+      </TouchableWithoutFeedback>
+      <Animated.View
+        entering={entering || defaultEntering}
+        style={[
+          styles.modalContainer,
+          isRight && styles.modalContainerRight,
+          isBottom && [styles.modalContainerBottom, { paddingBottom: insets.bottom }],
+          { backgroundColor: theme.colors.surface },
+          contentContainerStyle,
+        ]}
+      >
+        {children}
+      </Animated.View>
+    </View>
+  );
 
   return (
     <RNModal
@@ -37,25 +68,14 @@ export const Modal = ({
       onRequestClose={onDismiss}
       statusBarTranslucent={Platform.OS === 'android'}
     >
-      <SafeView hideTop={false} style={styles.safeArea}>
-        <View style={[styles.modalOverlay, isRight && styles.modalOverlayRight]}>
-          <TouchableWithoutFeedback onPress={onDismiss}>
-            <View style={StyleSheet.absoluteFill} />
-          </TouchableWithoutFeedback>
-          <Animated.View
-            entering={entering || defaultEntering}
-            exiting={exiting || defaultExiting}
-            style={[
-              styles.modalContainer,
-              isRight && styles.modalContainerRight,
-              { backgroundColor: theme.colors.surface },
-              contentContainerStyle,
-            ]}
-          >
-            {children}
-          </Animated.View>
-        </View>
-      </SafeView>
+      {isBottom ? (
+        // Keep backdrop & sheet flush to the physical bottom edge; apply bottom inset inside the sheet
+        <View style={styles.safeArea}>{overlayContent}</View>
+      ) : (
+        <SafeView hideTop={false} style={styles.safeArea}>
+          {overlayContent}
+        </SafeView>
+      )}
     </RNModal>
   );
 };
@@ -73,6 +93,10 @@ const styles = StyleSheet.create({
   },
   modalOverlayRight: {
     flexDirection: 'row',
+    justifyContent: 'flex-end',
+    alignItems: 'stretch',
+  },
+  modalOverlayBottom: {
     justifyContent: 'flex-end',
     alignItems: 'stretch',
   },
@@ -94,5 +118,16 @@ const styles = StyleSheet.create({
     elevation: 10,
     flexShrink: 0,
   },
+  modalContainerBottom: {
+    width: '100%',
+    padding: 0,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
+    maxHeight: '90%',
+    elevation: 10,
+    shadowOffset: { width: 0, height: -2 },
+    flexShrink: 1,
+  },
 });
-

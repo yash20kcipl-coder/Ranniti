@@ -6,30 +6,37 @@ import { FamilyCard } from './components/FamilyCard';
 import { useNavigation } from '@react-navigation/native';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { useSelector, useDispatch } from 'react-redux';
-import { FamilyKpiCards } from './components/FamilyKpiCards';
 import { BoothMasterItem } from '../../store/reducers/master';
 import { FamilyGroup } from '../../store/reducers/familyMapping';
-import { FamilyFilterBar } from './components/FamilyFilterBar';
+import { FamilyListHeader } from './components/FamilyListHeader';
 import { useDebouncedEffect } from '../../hooks/useDebouncedEffect';
 import { FamilyCardSkeleton } from './components/FamilyCardSkeleton';
-import { View, FlatList } from 'react-native';
+import { View, FlatList, RefreshControl } from 'react-native';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { fetchFilterMasterDataAction } from '../../store/actions/master';
 import { fetchFamilyHeadsAction } from '../../store/actions/familyMapping';
-import { SearchHeaderWithFilter } from '../../components/SearchHeaderWithFilter';
-import { BoothSelectorModal } from '../TeamModule/components/BoothSelectorModal';
+import { BoothSelectModal } from '../../components/BoothSelectModal';
 
 export const FamilyMappingScreen: React.FC = () => {
   const { t } = useLanguage();
   const dispatch = useDispatch<any>();
   const navigation = useNavigation<any>();
-  const { styles } = useAppTheme<ReturnType<typeof familyMappingStyles>>(familyMappingStyles);
+  const { theme, styles } = useAppTheme<ReturnType<typeof familyMappingStyles>>(familyMappingStyles);
 
   // Redux state
   const user = useSelector((state: RootState) => state.auth?.user);
   const masterWards = useSelector((state: RootState) => state.master?.wards || []);
   const masterBooths = useSelector((state: RootState) => state.master?.booths || []);
-  const { families, totalFamilies, totalMembers, loading } = useSelector((state: RootState) => state.familyMapping);
+  const {
+    families,
+    totalFamilies,
+    totalMembers,
+    page,
+    totalPages,
+    hasMore,
+    loading,
+    loadingMore,
+  } = useSelector((state: RootState) => state.familyMapping);
 
   const assignedBoothIds: string[] = user?.assignedBoothIds || [];
   const isVolunteer = user?.role === 'supporter' || user?.role === 'sub_leader' || user?.role === 'volunteer';
@@ -39,6 +46,7 @@ export const FamilyMappingScreen: React.FC = () => {
   const [isBoothModalOpen, setIsBoothModalOpen] = useState(false);
   const [selectedBoothIds, setSelectedBoothIds] = useState<string[]>([]);
   const [expandedFamilyIds, setExpandedFamilyIds] = useState<Record<string, boolean>>({});
+  const [refreshing, setRefreshing] = useState(false);
 
   // Fetch master booth/ward data on mount
   useEffect(() => {
@@ -52,18 +60,48 @@ export const FamilyMappingScreen: React.FC = () => {
         fetchFamilyHeadsAction({
           search,
           boothIds: selectedBoothIds.length > 0 ? selectedBoothIds : undefined,
+          page: 1,
+          append: false,
         })
       );
     },
     [dispatch, search, selectedBoothIds],
-    250
+    150
   );
+
+  const handleRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await dispatch(
+        fetchFamilyHeadsAction({
+          search,
+          boothIds: selectedBoothIds.length > 0 ? selectedBoothIds : undefined,
+          page: 1,
+          append: false,
+        })
+      );
+    } finally {
+      setRefreshing(false);
+    }
+  }, [dispatch, search, selectedBoothIds]);
+
+  const handleLoadMore = useCallback(() => {
+    if (!loading && !loadingMore && hasMore && families.length > 0 && page < totalPages) {
+      dispatch(
+        fetchFamilyHeadsAction({
+          search,
+          boothIds: selectedBoothIds.length > 0 ? selectedBoothIds : undefined,
+          page: page + 1,
+          append: true,
+        })
+      );
+    }
+  }, [dispatch, loading, loadingMore, hasMore, families.length, page, totalPages, search, selectedBoothIds]);
 
   const handleToggle = useCallback((familyId: string) => {
     setExpandedFamilyIds((prev) => ({ ...prev, [familyId]: !prev[familyId] }));
   }, []);
 
-  // Filter booths available for volunteer scoping
   const selectableBooths = useMemo(() => {
     if (isVolunteer && assignedBoothIds.length > 0) {
       return masterBooths.filter((b: any) =>
@@ -73,15 +111,14 @@ export const FamilyMappingScreen: React.FC = () => {
     return masterBooths;
   }, [masterBooths, isVolunteer, assignedBoothIds]);
 
-  // Display label for selected booth button
   const selectedBoothName = useMemo(() => {
     if (selectedBoothIds.length === 0) return undefined;
     if (selectedBoothIds.length === 1) {
       const found = masterBooths.find((b: BoothMasterItem) => String(b.id) === String(selectedBoothIds[0]));
-      return found ? (found.name || `Booth #${found.boothNumber}`) : `1 Booth`;
+      return found ? (found.name || `${t('booth')} #${found.boothNumber}`) : `1 ${t('booth')}`;
     }
-    return `${selectedBoothIds.length} Booths`;
-  }, [selectedBoothIds, masterBooths]);
+    return `${selectedBoothIds.length} ${t('booths')}`;
+  }, [selectedBoothIds, masterBooths, t]);
 
   const canGoBack = Boolean(navigation?.canGoBack && navigation.canGoBack());
   const handleBackPress = () => {
@@ -94,43 +131,34 @@ export const FamilyMappingScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      {/* Header with Search & Booth Filter Button */}
-      <SearchHeaderWithFilter
-        showBackButton
+      <FamilyListHeader
+        search={search}
+        onSearch={setSearch}
         onBackPress={handleBackPress}
-        value={search}
-        loadingCount={loading}
-        onChangeText={setSearch}
-        showFilter
         onFilterPress={() => setIsBoothModalOpen(true)}
-        currentCount={totalFamilies || families.length}
-        isFiltered={selectedBoothIds.length > 0}
-        countLabel={t('familyMapping') || 'Family Mapping'}
-        placeholder={t('search')}
+        totalFamilies={totalFamilies || families.length}
+        totalMembers={totalMembers}
+        selectedBoothName={selectedBoothName}
+        onClearBoothFilter={() => setSelectedBoothIds([])}
+        isVolunteer={isVolunteer}
+        loading={loading && families.length === 0}
       />
 
       <FlatList<FamilyGroup>
         data={families}
         keyExtractor={(item) => String(item.familyId)}
-        contentContainerStyle={styles.listPadding}
+        contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
-        ListHeaderComponent={
-          <View style={styles.headerContainer}>
-            {/* KPI Summary Cards */}
-            <FamilyKpiCards
-              totalFamilies={totalFamilies || families.length}
-              totalMembers={totalMembers}
-            />
-
-            {/* Subheader & Booth Selector Bar */}
-            <FamilyFilterBar
-              selectedBoothName={selectedBoothName}
-              onOpenBoothModal={() => setIsBoothModalOpen(true)}
-              onClearBoothFilter={() => setSelectedBoothIds([])}
-              isVolunteer={isVolunteer}
-              totalFamilies={totalFamilies || families.length}
-            />
-          </View>
+        onEndReached={handleLoadMore}
+        onEndReachedThreshold={0.4}
+        ListFooterComponent={loadingMore ? <FamilyCardSkeleton /> : undefined}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            colors={[theme.colors.primary]}
+            tintColor={theme.colors.primary}
+          />
         }
         renderItem={({ item }: { item: FamilyGroup }) => (
           <FamilyCard
@@ -139,26 +167,26 @@ export const FamilyMappingScreen: React.FC = () => {
             onToggle={handleToggle}
           />
         )}
-        ItemSeparatorComponent={() => <View style={styles.separator} />}
         ListEmptyComponent={
           loading ? (
-            <View style={styles.loadingShimmerBox}>
+            <View>
+              <FamilyCardSkeleton />
+              <FamilyCardSkeleton />
               <FamilyCardSkeleton />
               <FamilyCardSkeleton />
               <FamilyCardSkeleton />
             </View>
           ) : (
             <NoData
-              text={t('noFamiliesFound') || 'No Families Found'}
-              description={t('tryAdjustingFilters') || 'Try adjusting your search query or booth filters.'}
+              text={t('noFamiliesFound')}
+              description={t('tryAdjustingFilters')}
               icon="home-search-outline"
             />
           )
         }
       />
 
-      {/* Territory / Booth Filter Modal */}
-      <BoothSelectorModal
+      <BoothSelectModal
         visible={isBoothModalOpen}
         onDismiss={() => setIsBoothModalOpen(false)}
         selectedBoothIds={selectedBoothIds}
@@ -169,7 +197,6 @@ export const FamilyMappingScreen: React.FC = () => {
         booths={selectableBooths}
         wards={masterWards}
         singleSelect={false}
-        title={t('selectBooths') || 'Filter Booths'}
       />
     </View>
   );

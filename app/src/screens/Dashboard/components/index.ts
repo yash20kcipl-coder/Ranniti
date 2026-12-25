@@ -5,6 +5,7 @@ export * from './DashboardProfileCard';
 export * from './DashboardBoothFilter';
 export * from './RecentActivityCard';
 export * from './RoleHierarchySection';
+export * from './PartySupportSection';
 export * from './PoliticalViewsSection';
 export * from './TurnoutAnalyticsSection';
 export * from './InfluencerOverviewSection';

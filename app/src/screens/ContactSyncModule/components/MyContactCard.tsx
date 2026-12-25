@@ -1,12 +1,10 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { SafeImage } from '../../../components/SafeImage';
+import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
+import { listSize, listText } from '../../VoterModule/listTokens';
 import { useLanguage } from '../../../languages';
 import { Theme } from '../../../constants/theme';
-import { getShadow } from '../../../utils/shadow';
-import { rfValue } from '../../../utils/responsive';
-import { FontFamily } from '../../../utils/typography';
-import { Phone, MessageCircle, CheckCircle2, MinusCircle } from 'lucide-react-native';
 import { openPhoneDialer, openWhatsAppChat } from '../../../utils/linkingUtils';
 import { formatPhoneNumber } from '../../../utils/phoneUtils';
 
@@ -21,19 +19,29 @@ export interface DeviceContactItem {
 interface MyContactCardProps {
   item: DeviceContactItem;
   theme: Theme;
+  onPress?: (item: DeviceContactItem) => void;
 }
 
-export const MyContactCard: React.FC<MyContactCardProps> = ({ item, theme }) => {
+export const MyContactCard: React.FC<MyContactCardProps> = memo(({ item, theme, onPress }) => {
   const { t } = useLanguage();
-  const styles = getStyles(theme);
+  const isDark = theme.colors.background === '#0F172A';
+  const styles = getStyles(theme, isDark);
+  const canOpen = Boolean(item.isMatched && onPress);
 
   return (
-    <View style={styles.card}>
-      <View style={styles.cardHeader}>
+    <View style={styles.row}>
+      <TouchableOpacity
+        style={styles.infoPressable}
+        onPress={() => onPress?.(item)}
+        disabled={!canOpen}
+        activeOpacity={0.7}
+        accessibilityRole={canOpen ? 'button' : undefined}
+      >
         <SafeImage
           name={item.name}
           placeholderType="avatar"
           style={styles.avatar}
+          containerStyles={styles.avatar}
         />
 
         <View style={styles.infoCol}>
@@ -41,141 +49,129 @@ export const MyContactCard: React.FC<MyContactCardProps> = ({ item, theme }) => 
             <Text style={styles.contactName} numberOfLines={1}>
               {item.name}
             </Text>
-            {item.isMatched ? (
-              <View style={styles.matchedBadge}>
-                <CheckCircle2 {...({ size: 12, color: '#16A34A' } as any)} />
-                <Text style={styles.matchedBadgeText}>{t('matchedVoter')}</Text>
-              </View>
-            ) : (
-              <View style={styles.unmatchedBadge}>
-                <MinusCircle {...({ size: 12, color: '#64748B' } as any)} />
-                <Text style={styles.unmatchedBadgeText}>{t('notInVoterList')}</Text>
-              </View>
+            {item.isMatched && (
+              <MaterialDesignIcons
+                name="check-circle"
+                size={14}
+                color={isDark ? '#6EE7B7' : '#16A34A'}
+              />
             )}
           </View>
 
           <Text style={styles.phoneText} numberOfLines={1}>
             {formatPhoneNumber(item.phone)}
           </Text>
+
+          {item.isMatched && (
+            <Text style={styles.matchedText} numberOfLines={1}>
+              {t('matchedVoter')}
+            </Text>
+          )}
         </View>
-      </View>
+      </TouchableOpacity>
 
-      <View style={styles.actionsBar}>
-        {!!item.phone && (
-          <>
-            <TouchableOpacity
-              style={styles.actionBtn}
-              onPress={() => openPhoneDialer(item.phone)}
-              activeOpacity={0.8}
-            >
-              <Phone {...({ size: 14, color: '#2563EB' } as any)} />
-              <Text style={[styles.actionBtnText, { color: '#2563EB' }]}>{t('call')}</Text>
-            </TouchableOpacity>
+      {Boolean(item.phone) && (
+        <View style={styles.actionsBar}>
+          <TouchableOpacity
+            hitSlop={4}
+            style={[styles.iconBtn, styles.callBtn]}
+            onPress={() => openPhoneDialer(item.phone)}
+            accessibilityRole="button"
+            accessibilityLabel={t('call')}
+            activeOpacity={0.7}
+          >
+            <MaterialDesignIcons
+              name="phone"
+              size={16}
+              color={isDark ? '#93C5FD' : '#1E40AF'}
+            />
+          </TouchableOpacity>
 
-            <TouchableOpacity
-              style={styles.actionBtn}
-              onPress={() => openWhatsAppChat(item.phone)}
-              activeOpacity={0.8}
-            >
-              <MessageCircle {...({ size: 14, color: '#16A34A' } as any)} />
-              <Text style={[styles.actionBtnText, { color: '#16A34A' }]}>{t('whatsApp')}</Text>
-            </TouchableOpacity>
-          </>
-        )}
-      </View>
+          <TouchableOpacity
+            hitSlop={4}
+            style={[styles.iconBtn, styles.whatsappBtn]}
+            onPress={() => openWhatsAppChat(item.phone)}
+            accessibilityRole="button"
+            accessibilityLabel={t('whatsApp')}
+            activeOpacity={0.7}
+          >
+            <MaterialDesignIcons
+              name="whatsapp"
+              size={16}
+              color={isDark ? '#86EFAC' : '#157A3C'}
+            />
+          </TouchableOpacity>
+        </View>
+      )}
     </View>
   );
-};
+});
 
-const getStyles = (theme: Theme) =>
+const getStyles = (theme: Theme, isDark: boolean) =>
   StyleSheet.create({
-    card: {
-      backgroundColor: theme.colors.surface || '#FFFFFF',
-      borderRadius: 14,
-      padding: 12,
-      borderWidth: 1,
-      borderColor: theme.colors.border || '#E2E8F0',
-      gap: 10,
-      ...getShadow(2, '#000000', 0.04),
-    },
-    cardHeader: {
+    row: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 12,
+      paddingVertical: 11,
+      paddingHorizontal: 16,
+      borderBottomWidth: 1,
+      borderColor: theme.colors.border || '#E2E8F0',
+      backgroundColor: theme.colors.surface || '#FFFFFF',
+    },
+    infoPressable: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      minWidth: 0,
     },
     avatar: {
-      width: 50,
-      height: 50,
-      borderRadius: 25,
+      width: listSize.avatar,
+      height: listSize.avatar,
+      borderRadius: listSize.avatar / 2,
     },
     infoCol: {
-      gap: 3,
       flex: 1,
+      gap: 1,
+      minWidth: 0,
     },
     nameRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: 8,
+      gap: 5,
     },
     contactName: {
-      fontFamily: FontFamily.bold,
-      fontSize: rfValue(14),
+      ...listText.name,
+      flexShrink: 1,
       color: theme.colors.text || '#0F172A',
-      flex: 1,
-    },
-    matchedBadge: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-      backgroundColor: '#DCFCE7',
-      paddingHorizontal: 8,
-      paddingVertical: 2.5,
-      borderRadius: 6,
-    },
-    matchedBadgeText: {
-      fontFamily: FontFamily.bodyBold,
-      fontSize: rfValue(10),
-      color: '#15803D',
-    },
-    unmatchedBadge: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-      backgroundColor: '#F1F5F9',
-      paddingHorizontal: 8,
-      paddingVertical: 2.5,
-      borderRadius: 6,
-    },
-    unmatchedBadgeText: {
-      fontFamily: FontFamily.bodyBold,
-      fontSize: rfValue(10),
-      color: '#64748B',
     },
     phoneText: {
-      fontFamily: FontFamily.body,
-      fontSize: rfValue(12),
+      ...listText.caption,
       color: theme.colors.textSecondary || '#64748B',
+      fontVariant: ['tabular-nums'],
+    },
+    matchedText: {
+      ...listText.captionStrong,
+      color: isDark ? '#6EE7B7' : '#15803D',
     },
     actionsBar: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
-      paddingTop: 6,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: theme.colors.border || '#F1F5F9',
+      flexShrink: 0,
     },
-    actionBtn: {
-      flexDirection: 'row',
+    iconBtn: {
+      width: listSize.rowControl,
+      height: listSize.rowControl,
+      borderRadius: listSize.radius,
       alignItems: 'center',
-      gap: 4,
-      backgroundColor: '#F1F5F9',
-      paddingHorizontal: 12,
-      paddingVertical: 6,
-      borderRadius: 8,
+      justifyContent: 'center',
     },
-    actionBtnText: {
-      fontFamily: FontFamily.bodyBold,
-      fontSize: rfValue(11),
+    callBtn: {
+      backgroundColor: isDark ? 'rgba(59, 130, 246, 0.18)' : '#E8EEFD',
+    },
+    whatsappBtn: {
+      backgroundColor: isDark ? 'rgba(22, 163, 74, 0.18)' : '#E3F6EA',
     },
   });

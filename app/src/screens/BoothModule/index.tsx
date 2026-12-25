@@ -3,40 +3,45 @@ import {
   loadMoreAssignedBoothsAction,
   setBoothSearchAction,
 } from '../../store/actions/booths';
-import { View } from 'react-native';
 import { boothStyles } from './styles';
 import { RootState } from '../../store/store';
-import { useLanguage } from '../../languages';
-import { MdFlatList } from '../../components';
 import { BoothCard } from './components/BoothCard';
 import { navigatToVoters } from '../../navigation';
 import React, { useState, useCallback } from 'react';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { useSelector, useDispatch } from 'react-redux';
+import { useNavigation } from '@react-navigation/native';
 import { BoothItem } from '../../store/reducers/booths';
 import { BoothSkeleton } from './components/BoothSkeleton';
+import { BoothListHeader } from './components/BoothListHeader';
 import { BoothEmptyState } from './components/BoothEmptyState';
+import { View, FlatList, RefreshControl } from 'react-native';
 import { useDebouncedEffect } from '../../hooks/useDebouncedEffect';
-import { SearchHeaderWithFilter } from '../../components/SearchHeaderWithFilter';
 
 export const AssignedBoothsScreen: React.FC = () => {
-  const { t } = useLanguage();
   const dispatch = useDispatch<any>();
-  const { styles } = useAppTheme<ReturnType<typeof boothStyles>>(boothStyles);
+  const navigation = useNavigation<any>();
+  const { theme, styles } = useAppTheme<ReturnType<typeof boothStyles>>(boothStyles);
 
   const { booths, loading, loadingMore, pagination, search } = useSelector(
     (state: RootState) => state.booths
   );
   const [searchInput, setSearchInput] = useState(search);
+  const [refreshing, setRefreshing] = useState(false);
 
   // Debounced fetch on search or screen load (Rule 13)
   useDebouncedEffect(() => {
     dispatch(setBoothSearchAction(searchInput));
     dispatch(fetchAssignedBoothsAction(1, false, searchInput));
-  }, [dispatch, searchInput], 250);
+  }, [dispatch, searchInput], 150);
 
-  const handleRefresh = useCallback(() => {
-    dispatch(fetchAssignedBoothsAction(1, false, searchInput));
+  const handleRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await dispatch(fetchAssignedBoothsAction(1, false, searchInput));
+    } finally {
+      setRefreshing(false);
+    }
   }, [dispatch, searchInput]);
 
   const handleLoadMore = useCallback(() => {
@@ -53,9 +58,7 @@ export const AssignedBoothsScreen: React.FC = () => {
 
   const handleClearSearch = useCallback(() => {
     setSearchInput('');
-    dispatch(setBoothSearchAction(''));
-    dispatch(fetchAssignedBoothsAction(1, false, ''));
-  }, [dispatch]);
+  }, []);
 
   const handleNavigateToVoters = useCallback((booth: BoothItem) => {
     navigatToVoters({
@@ -64,6 +67,15 @@ export const AssignedBoothsScreen: React.FC = () => {
       boothNo: String(booth.boothNumber),
     });
   }, []);
+
+  const canGoBack = Boolean(navigation?.canGoBack && navigation.canGoBack());
+  const handleBackPress = () => {
+    if (canGoBack) {
+      navigation.goBack();
+    } else if (navigation?.openDrawer) {
+      navigation.openDrawer();
+    }
+  };
 
   const renderBoothItem = useCallback(
     ({ item }: { item: BoothItem }) => (
@@ -76,42 +88,50 @@ export const AssignedBoothsScreen: React.FC = () => {
     [handleNavigateToVoters]
   );
 
-  const renderSkeleton = useCallback(() => <BoothSkeleton />, []);
   return (
     <View style={styles.container}>
-      {/* Search Header Container with Count badge */}
-      <SearchHeaderWithFilter
-        showBackButton
-        value={searchInput}
-        loadingCount={loading}
-        currentCount={booths.length}
-        onChangeText={setSearchInput}
-        countLabel={t('assignedBooths')}
-        placeholder={t('search')}
+      <BoothListHeader
+        search={searchInput}
+        onSearch={setSearchInput}
+        onBackPress={handleBackPress}
+        totalCount={pagination?.total ?? booths.length}
+        loading={loading && booths.length === 0}
       />
 
-      {/* Booth List using MdFlatList with Pagination */}
-      <MdFlatList
+      <FlatList<BoothItem>
         data={booths}
-        isLoading={loading}
-        refresh={handleRefresh}
-        onEndReachedThreshold={0.4}
         renderItem={renderBoothItem}
         onEndReached={handleLoadMore}
-        renderSkeleton={renderSkeleton}
+        onEndReachedThreshold={0.4}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.listPadding}
-        keyExtractor={(item: BoothItem) => item.id}
+        contentContainerStyle={styles.listContent}
+        keyExtractor={(item: BoothItem) => String(item.id)}
+        ListFooterComponent={loadingMore ? <BoothSkeleton /> : undefined}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            colors={[theme.colors.primary]}
+            tintColor={theme.colors.primary}
+          />
+        }
         ListEmptyComponent={
-          !loading ? (
+          loading ? (
+            <View>
+              <BoothSkeleton />
+              <BoothSkeleton />
+              <BoothSkeleton />
+              <BoothSkeleton />
+              <BoothSkeleton />
+            </View>
+          ) : (
             <BoothEmptyState
               searchQuery={searchInput}
               onClearSearch={handleClearSearch}
               onRefresh={handleRefresh}
             />
-          ) : null
+          )
         }
-        ListFooterComponent={loadingMore ? () => <BoothSkeleton /> : undefined}
       />
     </View>
   );

@@ -1,6 +1,7 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { Modal } from '../../../components/Modal';
+import { useAppTheme } from '../../../hooks/useAppTheme';
 import { ExternalInfluencerForm } from '../../../components/ExternalInfluencerForm';
 
 interface CreateExternalInfluencerModalProps {
@@ -17,25 +18,43 @@ export const CreateExternalInfluencerModal: React.FC<CreateExternalInfluencerMod
   defaultBoothId,
   searchText,
   onCreated,
-}) => (
-  <Modal visible={visible} onDismiss={onClose} contentContainerStyle={styles.modalCard}>
-    <ExternalInfluencerForm
-      boothId={defaultBoothId}
-      searchText={searchText}
-      onCancel={onClose}
-      onCreated={() => {
-        onCreated();
-        onClose();
-      }}
-    />
-  </Modal>
-);
+}) => {
+  const { theme } = useAppTheme();
+
+  return (
+    <Modal visible={visible} position="bottom" onDismiss={onClose}>
+      <View style={styles.handleWrap}>
+        <View style={[styles.handle, { backgroundColor: theme.colors.border }]} />
+      </View>
+      <View style={styles.content}>
+        <ExternalInfluencerForm
+          hideTitle
+          boothId={defaultBoothId}
+          searchText={searchText}
+          onCancel={onClose}
+          onCreated={() => {
+            onCreated();
+            onClose();
+          }}
+        />
+      </View>
+    </Modal>
+  );
+};
 
 const styles = StyleSheet.create({
-  modalCard: {
-    width: '92%',
-    maxWidth: 420,
-    padding: 18,
-    borderRadius: 16,
+  handleWrap: {
+    alignItems: 'center',
+    paddingTop: 10,
+    paddingBottom: 10,
+  },
+  handle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+  },
+  content: {
+    paddingHorizontal: 16,
+    paddingBottom: 12,
   },
 });

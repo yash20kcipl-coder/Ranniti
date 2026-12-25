@@ -1,10 +1,12 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { memo, useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
+  Keyboard,
   StyleSheet,
   TouchableOpacity,
   TextInput,
+  FlatList,
   ActivityIndicator,
 } from 'react-native';
 import { useDispatch } from 'react-redux';
@@ -13,16 +15,16 @@ import { SafeImage } from '../../../components/SafeImage';
 import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
 import { useLanguage } from '../../../languages';
 import { useAppTheme } from '../../../hooks/useAppTheme';
-import { Theme } from '../../../constants/theme';
+import { Theme, darkColors } from '../../../constants/theme';
 import { rfValue } from '../../../utils/responsive';
 import { FontFamily } from '../../../utils/typography';
+import { listSize, listText } from '../listTokens';
 import toast from '../../../utils/toast';
 import {
   fetchFamilyCandidatesAction,
   fetchSocialCandidatesAction,
   bulkAssignInfluencerAction,
 } from '../../../store/actions/voters';
-import { MdFlatList } from '../../../components';
 
 export interface InfluencerTarget {
   id: string;
@@ -43,6 +45,125 @@ export interface InfluencerMemberAssignModalProps {
   onSuccess?: () => void;
 }
 
+interface CandidateRowProps {
+  item: any;
+  type: 'family' | 'social';
+  isSelected: boolean;
+  isLast: boolean;
+  theme: Theme;
+  isDark: boolean;
+  t: (key: any) => string;
+  onToggle: (id: string) => void;
+}
+
+const CandidateRow = memo<CandidateRowProps>(({
+  item,
+  type,
+  isSelected,
+  isLast,
+  theme,
+  isDark,
+  t,
+  onToggle,
+}) => {
+  const voterId = String(item.id);
+  const linkedInfluencerId = type === 'family' ? item.familyInfluencerId : item.socialInfluencerId;
+  const fullName =
+    [item.engFirstName, item.engMiddleName, item.engSurname].filter(Boolean).join(' ') ||
+    item.engName ||
+    item.englishName ||
+    item.name ||
+    item.epicNo;
+  const nativeName =
+    [item.firstName, item.middleName, item.surname].filter(Boolean).join(' ') ||
+    item.hindiName ||
+    item.name ||
+    '';
+  const hasNativeSub = Boolean(nativeName && fullName && nativeName !== fullName);
+  const metaText = [
+    item.epicNo,
+    item.houseNo ? `${t('houseNo')} ${item.houseNo}` : '',
+    item.age ? `${item.age} ${t('years')}` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  return (
+    <TouchableOpacity
+      activeOpacity={0.7}
+      onPress={() => onToggle(voterId)}
+      style={[
+        rowStyles.row,
+        {
+          backgroundColor: isSelected ? theme.colors.vegBackground : theme.colors.surface,
+          borderBottomWidth: isLast ? 0 : 1,
+          borderBottomColor: theme.colors.border,
+        },
+      ]}
+    >
+      <SafeImage
+        uri={item.avatar || undefined}
+        name={fullName}
+        placeholderType="avatar"
+        style={rowStyles.avatar}
+        containerStyles={rowStyles.avatar}
+      />
+
+      <View style={rowStyles.info}>
+        <Text
+          style={[
+            rowStyles.name,
+            { color: isSelected ? theme.colors.primary : theme.colors.text },
+          ]}
+          numberOfLines={1}
+        >
+          {fullName}
+        </Text>
+        {hasNativeSub && (
+          <Text style={[rowStyles.meta, { color: theme.colors.textSecondary }]} numberOfLines={1}>
+            {nativeName}
+          </Text>
+        )}
+        {Boolean(metaText) && (
+          <Text style={[rowStyles.meta, { color: theme.colors.textSecondary }]} numberOfLines={1}>
+            {metaText}
+          </Text>
+        )}
+      </View>
+
+      {Boolean(linkedInfluencerId) && !isSelected && (
+        <View
+          style={[
+            rowStyles.linkedPill,
+            { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.16)' : '#FEF3C7' },
+          ]}
+        >
+          <Text
+            style={[
+              rowStyles.linkedPillText,
+              { color: isDark ? '#FCD34D' : '#92400E' },
+            ]}
+          >
+            {t('linked') || 'Linked'}
+          </Text>
+        </View>
+      )}
+
+      <View
+        style={[
+          rowStyles.checkbox,
+          {
+            borderColor: isSelected ? theme.colors.primary : theme.colors.border,
+            backgroundColor: isSelected ? theme.colors.primary : 'transparent',
+          },
+        ]}
+      >
+        {isSelected && <MaterialDesignIcons name="check" size={13} color="#FFFFFF" />}
+      </View>
+    </TouchableOpacity>
+  );
+});
+
 export const InfluencerMemberAssignModal: React.FC<InfluencerMemberAssignModalProps> = ({
   visible,
   onClose,
@@ -53,14 +174,14 @@ export const InfluencerMemberAssignModal: React.FC<InfluencerMemberAssignModalPr
   const { t } = useLanguage();
   const dispatch = useDispatch<any>();
   const { theme, styles } = useAppTheme(modalStyles);
+  const isDark = theme.colors.background === darkColors.background;
 
-  // Search & Filter State
   const [search, setSearch] = useState('');
+  const [draftSearch, setDraftSearch] = useState('');
   const [sameSurnameOnly, setSameSurnameOnly] = useState(type === 'family');
   const [sameHouseOnly, setSameHouseOnly] = useState(false);
   const [unassignedOnly, setUnassignedOnly] = useState(false);
 
-  // Pagination & Data State
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
@@ -71,10 +192,10 @@ export const InfluencerMemberAssignModal: React.FC<InfluencerMemberAssignModalPr
   const [candidates, setCandidates] = useState<any[]>([]);
   const [selectedVoterIds, setSelectedVoterIds] = useState<string[]>([]);
 
-  // Reset state when modal opens
   useEffect(() => {
     if (visible) {
       setSearch('');
+      setDraftSearch('');
       setSameSurnameOnly(type === 'family');
       setSameHouseOnly(false);
       setUnassignedOnly(false);
@@ -86,7 +207,6 @@ export const InfluencerMemberAssignModal: React.FC<InfluencerMemberAssignModalPr
     }
   }, [visible, influencer?.id, type]);
 
-  // Fetch candidates
   const fetchCandidates = useCallback(
     async (pageNum: number, isLoadMore: boolean = false) => {
       if (!visible || !influencer?.id) return;
@@ -139,6 +259,7 @@ export const InfluencerMemberAssignModal: React.FC<InfluencerMemberAssignModalPr
       sameHouseOnly,
       unassignedOnly,
       dispatch,
+      t,
     ]
   );
 
@@ -146,7 +267,7 @@ export const InfluencerMemberAssignModal: React.FC<InfluencerMemberAssignModalPr
     if (!visible || !influencer?.id) return;
     const timer = setTimeout(() => {
       fetchCandidates(1, false);
-    }, 200);
+    }, 100);
     return () => clearTimeout(timer);
   }, [fetchCandidates, visible, influencer?.id]);
 
@@ -155,22 +276,28 @@ export const InfluencerMemberAssignModal: React.FC<InfluencerMemberAssignModalPr
     fetchCandidates(page + 1, true);
   }, [loading, loadingMore, page, totalPages, candidates.length, fetchCandidates]);
 
-  const toggleSelectVoter = (id: string) => {
+  const toggleSelectVoter = useCallback((id: string) => {
     setSelectedVoterIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
-  };
+  }, []);
 
-  const handleToggleSelectAll = () => {
+  const selectedSet = useMemo(() => new Set(selectedVoterIds), [selectedVoterIds]);
+
+  const isAllPageSelected = useMemo(
+    () => candidates.length > 0 && candidates.every((v) => selectedSet.has(String(v.id))),
+    [candidates, selectedSet]
+  );
+
+  const handleToggleSelectAll = useCallback(() => {
     const pageIds = candidates.map((v) => String(v.id));
-    const allSelected = pageIds.length > 0 && pageIds.every((id) => selectedVoterIds.includes(id));
-
-    if (allSelected) {
-      setSelectedVoterIds((prev) => prev.filter((id) => !pageIds.includes(id)));
+    if (isAllPageSelected) {
+      const removeSet = new Set(pageIds);
+      setSelectedVoterIds((prev) => prev.filter((id) => !removeSet.has(id)));
     } else {
       setSelectedVoterIds((prev) => Array.from(new Set([...prev, ...pageIds])));
     }
-  };
+  }, [candidates, isAllPageSelected]);
 
   const handleSubmit = async () => {
     if (!influencer?.id) return;
@@ -202,420 +329,374 @@ export const InfluencerMemberAssignModal: React.FC<InfluencerMemberAssignModalPr
     }
   };
 
-  const isAllPageSelected =
-    candidates.length > 0 &&
-    candidates.every((v) => selectedVoterIds.includes(String(v.id)));
+  const keyExtractor = useCallback(
+    (item: any, index: number) => (item?.id ? String(item.id) : String(index)),
+    []
+  );
 
-  const titleText =
-    type === 'family'
-      ? t('manageFamilyMembers') || 'Manage Family Members'
-      : t('manageSocialFollowers') || 'Manage Community Network';
-
-  const titleIcon = type === 'family' ? 'crown-outline' : 'star-circle-outline';
+  const renderItem = useCallback(
+    ({ item, index }: { item: any; index: number }) => (
+      <CandidateRow
+        item={item}
+        type={type}
+        isSelected={selectedSet.has(String(item.id))}
+        isLast={index === candidates.length - 1}
+        theme={theme}
+        isDark={isDark}
+        t={t}
+        onToggle={toggleSelectVoter}
+      />
+    ),
+    [type, selectedSet, candidates.length, theme, isDark, t, toggleSelectVoter]
+  );
 
   return (
-    <Modal visible={visible} onDismiss={onClose} contentContainerStyle={styles.modalContainer}>
-      <View style={styles.content}>
-        {/* Header */}
-        <View style={styles.header}>
-          <View style={styles.headerTitleRow}>
-            <View style={[styles.titleIconBox, { backgroundColor: theme.colors.primary + '15' }]}>
-              <MaterialDesignIcons name={titleIcon} size={20} color={theme.colors.primary} />
-            </View>
-            <View style={styles.headerTexts}>
-              <Text style={[styles.title, { color: theme.colors.text }]} numberOfLines={1}>
-                {titleText}
-              </Text>
-              <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]} numberOfLines={1}>
-                {influencer?.name} {influencer?.epicNo ? `(${influencer.epicNo})` : ''}
-              </Text>
-            </View>
-          </View>
-          <TouchableOpacity onPress={onClose} style={styles.closeBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-            <MaterialDesignIcons name="close" size={20} color={theme.colors.textSecondary} />
-          </TouchableOpacity>
-        </View>
+    <Modal visible={visible} position="bottom" onDismiss={onClose}>
+      <View style={styles.sheetHandleWrap}>
+        <View style={[styles.sheetHandle, { backgroundColor: theme.colors.border }]} />
+      </View>
 
-        {/* Influencer Meta Card */}
-        {influencer && (
-          <View style={[styles.influencerCard, { backgroundColor: theme.colors.primary + '0A', borderColor: theme.colors.primary + '25' }]}>
-            <SafeImage
-              uri={influencer.avatar || undefined}
-              name={influencer.name}
-              placeholderType="avatar"
-              style={styles.influencerAvatar}
-            />
-            <View style={styles.influencerDetails}>
-              <Text style={[styles.influencerName, { color: theme.colors.text }]} numberOfLines={1}>
-                {influencer.name}
-              </Text>
-              <Text style={[styles.influencerMeta, { color: theme.colors.textSecondary }]} numberOfLines={1}>
-                {influencer.boothName}
-                {influencer.houseNo ? ` • ${t('houseNo')}: ${influencer.houseNo}` : ''}
-              </Text>
-            </View>
-            <View style={[styles.memberCountBadge, { backgroundColor: theme.colors.primary }]}>
-              <Text style={styles.memberCountText}>
-                {influencer.memberCount || 0} {t('votersCount') || 'linked'}
-              </Text>
-            </View>
-          </View>
-        )}
-
-        {/* Search Bar */}
-        <View style={[styles.searchContainer, { backgroundColor: theme.colors.background, borderColor: theme.colors.border }]}>
-          <MaterialDesignIcons name="magnify" size={18} color={theme.colors.textSecondary} />
-          <TextInput
-            style={[styles.searchInput, { color: theme.colors.text }]}
-            placeholder={t('search')}
-            placeholderTextColor={theme.colors.textSecondary + '99'}
-            value={search}
-            onChangeText={(val) => {
-              setSearch(val);
-              setPage(1);
-            }}
+      {/* Single Compact Influencer Summary Row */}
+      {influencer && (
+        <View style={styles.influencerSummary}>
+          <SafeImage
+            uri={influencer.avatar || undefined}
+            name={influencer.name}
+            placeholderType="avatar"
+            style={styles.influencerAvatar}
+            containerStyles={styles.influencerAvatar}
           />
-          {Boolean(search) && (
-            <TouchableOpacity onPress={() => setSearch('')}>
-              <MaterialDesignIcons name="close-circle" size={16} color={theme.colors.textSecondary} />
-            </TouchableOpacity>
-          )}
-        </View>
-
-        {/* Quick Filter Chips */}
-        <View style={styles.filterRow}>
-          {type === 'family' && (
-            <>
-              <TouchableOpacity
-                onPress={() => {
-                  setSameSurnameOnly((p) => !p);
-                  setPage(1);
-                }}
-                style={[
-                  styles.filterChip,
-                  sameSurnameOnly
-                    ? { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }
-                    : { backgroundColor: theme.colors.background, borderColor: theme.colors.border },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.filterChipText,
-                    { color: sameSurnameOnly ? '#FFFFFF' : theme.colors.text },
-                  ]}
-                >
-                  {t('sameSurname') || 'Same Surname'}
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={() => {
-                  setSameHouseOnly((p) => !p);
-                  setPage(1);
-                }}
-                style={[
-                  styles.filterChip,
-                  sameHouseOnly
-                    ? { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }
-                    : { backgroundColor: theme.colors.background, borderColor: theme.colors.border },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.filterChipText,
-                    { color: sameHouseOnly ? '#FFFFFF' : theme.colors.text },
-                  ]}
-                >
-                  {t('sameHouse') || 'Same House'}
-                </Text>
-              </TouchableOpacity>
-            </>
-          )}
-
-          <TouchableOpacity
-            onPress={() => {
-              setUnassignedOnly((p) => !p);
-              setPage(1);
-            }}
-            style={[
-              styles.filterChip,
-              unassignedOnly
-                ? { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }
-                : { backgroundColor: theme.colors.background, borderColor: theme.colors.border },
-            ]}
-          >
-            <Text
-              style={[
-                styles.filterChipText,
-                { color: unassignedOnly ? '#FFFFFF' : theme.colors.text },
-              ]}
-            >
-              {t('unassignedOnly') || 'Unassigned Only'}
+          <View style={styles.influencerDetails}>
+            <Text style={styles.influencerName} numberOfLines={1}>
+              {influencer.name}
             </Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Subheader: Count and Select All */}
-        <View style={styles.subHeaderRow}>
-          <Text style={[styles.candidatesCountText, { color: theme.colors.textSecondary }]}>
-            {totalCount} {t('votersCount') || 'candidates found'}
-          </Text>
-          {candidates.length > 0 && (
-            <TouchableOpacity onPress={handleToggleSelectAll} style={styles.selectAllBtn}>
-              <Text style={[styles.selectAllText, { color: theme.colors.primary }]}>
-                {isAllPageSelected ? t('deselectAll') || 'Deselect All' : t('selectAll') || 'Select All'}
+            {Boolean(influencer.boothName || influencer.houseNo) && (
+              <Text style={styles.influencerMeta} numberOfLines={1}>
+                {[
+                  influencer.boothName,
+                  influencer.houseNo ? `${t('houseNo')} ${influencer.houseNo}` : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
               </Text>
-            </TouchableOpacity>
-          )}
+            )}
+          </View>
+          <View style={styles.memberCountPill}>
+            <Text style={styles.memberCountText}>
+              {influencer.memberCount || 0} {t('linked')}
+            </Text>
+          </View>
         </View>
+      )}
 
-        {/* Candidates List */}
-        <View style={styles.listContainer}>
-          {loading ? (
-            <View style={styles.centerContainer}>
-              <ActivityIndicator size="small" color={theme.colors.primary} />
-            </View>
-          ) : candidates.length === 0 ? (
-            <View style={styles.centerContainer}>
-              <MaterialDesignIcons name="account-search-outline" size={40} color={theme.colors.textSecondary + '60'} />
-              <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
-                {t('noCandidatesFound') || 'No voter candidates found matching filters.'}
-              </Text>
-            </View>
-          ) : (
-            <MdFlatList
-              data={candidates}
-              showsVerticalScrollIndicator={false}
-              keyExtractor={(item: any, index: number) => (item?.id ? String(item.id) : String(index))}
-              onEndReached={handleLoadMore}
-              onEndReachedThreshold={0.3}
-              ListFooterComponent={
-                loadingMore ? () => (
-                  <View style={styles.footerLoader}>
-                    <ActivityIndicator size="small" color={theme.colors.primary} />
-                  </View>
-                ) : undefined
-              }
-              renderItem={({ item }: { item: any }) => {
-                const voterId = String(item.id);
-                const isSelected = selectedVoterIds.includes(voterId);
-                const linkedInfluencerId = type === 'family' ? item.familyInfluencerId : item.socialInfluencerId;
-                const fullName =
-                  [item.engFirstName, item.engMiddleName, item.engSurname].filter(Boolean).join(' ') ||
-                  item.engName ||
-                  item.englishName ||
-                  item.name ||
-                  item.epicNo;
-                const nativeName =
-                  [item.firstName, item.middleName, item.surname].filter(Boolean).join(' ') ||
-                  item.hindiName ||
-                  item.name ||
-                  '';
-                const hasNativeSub = Boolean(nativeName && fullName && nativeName !== fullName);
-
-                return (
-                  <TouchableOpacity
-                    activeOpacity={0.7}
-                    onPress={() => toggleSelectVoter(voterId)}
-                    style={[
-                      styles.candidateItem,
-                      {
-                        backgroundColor: isSelected ? theme.colors.primary + '0E' : theme.colors.surface,
-                        borderColor: isSelected ? theme.colors.primary : theme.colors.border,
-                      },
-                    ]}
-                  >
-                    <SafeImage
-                      uri={item.avatar || undefined}
-                      name={fullName}
-                      placeholderType="avatar"
-                      style={styles.candidateAvatar}
-                    />
-
-                    <View style={styles.candidateInfo}>
-                      <Text style={[styles.candidateName, { color: theme.colors.text }]} numberOfLines={1}>
-                        {fullName}
-                      </Text>
-                      {hasNativeSub && (
-                        <Text style={[styles.candidateMetaText, { color: theme.colors.textSecondary }]} numberOfLines={1}>
-                          {nativeName}
-                        </Text>
-                      )}
-                      <View style={styles.candidateMetaRow}>
-                        {Boolean(item.epicNo) && (
-                          <Text style={[styles.candidateMetaText, { color: theme.colors.textSecondary }]}>
-                            {item.epicNo}
-                          </Text>
-                        )}
-                        {Boolean(item.houseNo) && (
-                          <Text style={[styles.candidateMetaText, { color: theme.colors.textSecondary }]}>
-                            • {t('houseNo')}: {item.houseNo}
-                          </Text>
-                        )}
-                        {Boolean(item.age) && (
-                          <Text style={[styles.candidateMetaText, { color: theme.colors.textSecondary }]}>
-                            • {item.age} {t('years')}
-                          </Text>
-                        )}
-                      </View>
-                    </View>
-
-                    {Boolean(linkedInfluencerId) && (
-                      <View style={styles.otherInfluencerBadge}>
-                        <Text style={styles.otherInfluencerBadgeText}>
-                          {t('linked') || 'Linked'}
-                        </Text>
-                      </View>
-                    )}
-                  </TouchableOpacity>
-                );
+      {/* Search Bar (submit-only with Search button to avoid per-keystroke API load) */}
+      <View style={styles.searchWrap}>
+        <View style={styles.searchRow}>
+          <View style={styles.searchBox}>
+            <TextInput
+              style={styles.searchInput}
+              placeholder={t('search')}
+              placeholderTextColor={theme.colors.textSecondary}
+              value={draftSearch}
+              autoCorrect={false}
+              autoCapitalize="none"
+              returnKeyType="search"
+              onChangeText={setDraftSearch}
+              onSubmitEditing={() => {
+                Keyboard.dismiss();
+                const cleaned = draftSearch.trim();
+                setDraftSearch(cleaned);
+                setSearch(cleaned);
+                setPage(1);
               }}
             />
-          )}
-        </View>
-
-        {/* Footer Actions */}
-        <View style={[styles.footer, { borderTopColor: theme.colors.border }]}>
+            {Boolean(draftSearch) && (
+              <TouchableOpacity
+                onPress={() => {
+                  setDraftSearch('');
+                  if (search) {
+                    setSearch('');
+                    setPage(1);
+                  }
+                }}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                accessibilityRole="button"
+                accessibilityLabel={t('clearSearch')}
+              >
+                <MaterialDesignIcons name="close-circle" size={16} color={theme.colors.textSecondary} />
+              </TouchableOpacity>
+            )}
+          </View>
           <TouchableOpacity
-            style={[styles.cancelBtn, { borderColor: theme.colors.border }]}
-            onPress={onClose}
-            disabled={submitting}
+            activeOpacity={0.8}
+            onPress={() => {
+              Keyboard.dismiss();
+              const cleaned = draftSearch.trim();
+              setDraftSearch(cleaned);
+              setSearch(cleaned);
+              setPage(1);
+            }}
+            style={styles.searchBtn}
+            accessibilityRole="button"
+            accessibilityLabel={t('searchButton')}
           >
-            <Text style={[styles.cancelBtnText, { color: theme.colors.text }]}>
-              {t('cancel') || 'Cancel'}
+            <MaterialDesignIcons name="magnify" size={18} color="#FFFFFF" />
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* Filter Chips */}
+      <View style={styles.filterRow}>
+        {type === 'family' && (
+          <>
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={() => {
+                setSameSurnameOnly((p) => !p);
+                setPage(1);
+              }}
+              style={[styles.filterChip, sameSurnameOnly && styles.filterChipActive]}
+            >
+              <Text style={[styles.filterChipText, sameSurnameOnly && styles.filterChipTextActive]}>
+                {t('sameSurname') || 'Same Surname'}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={() => {
+                setSameHouseOnly((p) => !p);
+                setPage(1);
+              }}
+              style={[styles.filterChip, sameHouseOnly && styles.filterChipActive]}
+            >
+              <Text style={[styles.filterChipText, sameHouseOnly && styles.filterChipTextActive]}>
+                {t('sameHouse') || 'Same House'}
+              </Text>
+            </TouchableOpacity>
+          </>
+        )}
+
+        <TouchableOpacity
+          activeOpacity={0.75}
+          onPress={() => {
+            setUnassignedOnly((p) => !p);
+            setPage(1);
+          }}
+          style={[styles.filterChip, unassignedOnly && styles.filterChipActive]}
+        >
+          <Text style={[styles.filterChipText, unassignedOnly && styles.filterChipTextActive]}>
+            {t('unassignedOnly') || 'Unassigned Only'}
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Subheader: Count & Select All */}
+      <View style={styles.subHeaderRow}>
+        <Text style={styles.candidatesCountText}>
+          {totalCount.toLocaleString()} {t('votersCount')}
+        </Text>
+        {candidates.length > 0 && (
+          <TouchableOpacity onPress={handleToggleSelectAll} activeOpacity={0.7}>
+            <Text style={styles.selectAllText}>
+              {isAllPageSelected ? t('deselectAll') || 'Deselect All' : t('selectAll') || 'Select All'}
             </Text>
           </TouchableOpacity>
+        )}
+      </View>
 
-          <TouchableOpacity
-            style={[
-              styles.submitBtn,
-              { backgroundColor: theme.colors.primary },
-              (selectedVoterIds.length === 0 || submitting) && { opacity: 0.6 },
-            ]}
-            onPress={handleSubmit}
-            disabled={selectedVoterIds.length === 0 || submitting}
-          >
-            <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 6 }, submitting && { opacity: 0 }]}>
-              <MaterialDesignIcons name="link-variant" size={16} color="#FFFFFF" />
-              <Text style={styles.submitBtnText}>
-                {t('linkSelectedMembers') || 'Link Selected'} ({selectedVoterIds.length})
-              </Text>
-            </View>
-            {submitting && (
-              <View style={[StyleSheet.absoluteFill, { justifyContent: 'center', alignItems: 'center' }]} pointerEvents="none">
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              </View>
-            )}
-          </TouchableOpacity>
+      {/* Candidates List */}
+      {loading ? (
+        <View style={styles.centerContainer}>
+          <ActivityIndicator size="small" color={theme.colors.primary} />
         </View>
+      ) : candidates.length === 0 ? (
+        <View style={styles.centerContainer}>
+          <Text style={styles.emptyText}>
+            {t('noCandidatesFound') || 'No voter candidates found matching filters.'}
+          </Text>
+        </View>
+      ) : (
+        <FlatList
+          data={candidates}
+          keyExtractor={keyExtractor}
+          renderItem={renderItem}
+          removeClippedSubviews={false}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          onEndReached={handleLoadMore}
+          onEndReachedThreshold={0.3}
+          style={styles.flatList}
+          ListFooterComponent={
+            loadingMore ? (
+              <View style={styles.footerLoader}>
+                <ActivityIndicator size="small" color={theme.colors.primary} />
+              </View>
+            ) : undefined
+          }
+        />
+      )}
+
+      {/* Footer Actions */}
+      <View style={styles.footer}>
+        <TouchableOpacity
+          style={styles.cancelBtn}
+          onPress={onClose}
+          disabled={submitting}
+          activeOpacity={0.75}
+        >
+          <Text style={styles.cancelBtnText}>{t('cancel')}</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[
+            styles.submitBtn,
+            (selectedVoterIds.length === 0 || submitting) && styles.submitBtnDisabled,
+          ]}
+          onPress={handleSubmit}
+          disabled={selectedVoterIds.length === 0 || submitting}
+          activeOpacity={0.8}
+        >
+          <Text style={[styles.submitBtnText, submitting && styles.hidden]}>
+            {t('linkSelectedMembers') || 'Link Selected'} ({selectedVoterIds.length})
+          </Text>
+          {submitting && (
+            <View style={styles.spinnerOverlay} pointerEvents="none">
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            </View>
+          )}
+        </TouchableOpacity>
       </View>
     </Modal>
   );
 };
 
+const rowStyles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+    gap: 12,
+  },
+  avatar: {
+    width: listSize.avatar,
+    height: listSize.avatar,
+    borderRadius: listSize.avatar / 2,
+  },
+  info: {
+    flex: 1,
+    minWidth: 0,
+    gap: 1,
+  },
+  name: {
+    ...listText.name,
+  },
+  meta: {
+    fontFamily: FontFamily.body,
+    fontSize: rfValue(11),
+  },
+  linkedPill: {
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  linkedPillText: {
+    fontFamily: FontFamily.bold,
+    fontSize: rfValue(11),
+  },
+  checkbox: {
+    width: 20,
+    height: 20,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});
+
 const modalStyles = (theme: Theme) =>
   StyleSheet.create({
-    modalContainer: {
-      width: '92%',
-      maxHeight: '88%',
-      height: 600,
-      borderRadius: 16,
-      padding: 0,
-      overflow: 'hidden',
-    },
-    content: {
-      flex: 1,
-      display: 'flex',
-      flexDirection: 'column',
-    },
-    header: {
-      flexDirection: 'row',
+    sheetHandleWrap: {
       alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: 16,
-      paddingTop: 16,
-      paddingBottom: 10,
+      paddingTop: 10,
+      paddingBottom: 6,
     },
-    headerTitleRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      flex: 1,
-      gap: 10,
-    },
-    titleIconBox: {
+    sheetHandle: {
       width: 36,
-      height: 36,
-      borderRadius: 10,
-      alignItems: 'center',
-      justifyContent: 'center',
+      height: 4,
+      borderRadius: 2,
     },
-    headerTexts: {
-      flex: 1,
-    },
-    title: {
-      fontSize: rfValue(15),
-      fontFamily: FontFamily.bodyBold,
-    },
-    subtitle: {
-      fontSize: rfValue(11),
-      fontFamily: FontFamily.body,
-      marginTop: 1,
-    },
-    closeBtn: {
-      padding: 4,
-    },
-    influencerCard: {
+    influencerSummary: {
       flexDirection: 'row',
       alignItems: 'center',
-      marginHorizontal: 16,
-      marginBottom: 10,
-      padding: 10,
-      borderRadius: 12,
-      borderWidth: 1,
+      paddingHorizontal: 16,
+      paddingBottom: 10,
       gap: 10,
     },
     influencerAvatar: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
+      width: 38,
+      height: 38,
+      borderRadius: 19,
     },
     influencerDetails: {
       flex: 1,
+      minWidth: 0,
+      gap: 1,
     },
     influencerName: {
-      fontSize: rfValue(12.5),
-      fontFamily: FontFamily.bodyBold,
+      ...listText.name,
+      color: theme.colors.text,
     },
     influencerMeta: {
-      fontSize: rfValue(10.5),
       fontFamily: FontFamily.body,
-      marginTop: 1,
+      fontSize: rfValue(11),
+      color: theme.colors.textSecondary,
     },
-    memberCountBadge: {
+    memberCountPill: {
       paddingHorizontal: 8,
       paddingVertical: 4,
-      borderRadius: 12,
+      borderRadius: 6,
+      backgroundColor: theme.colors.vegBackground,
     },
     memberCountText: {
-      color: '#FFFFFF',
-      fontSize: rfValue(10),
+      color: theme.colors.primary,
+      fontSize: rfValue(11),
       fontFamily: FontFamily.bold,
+      fontVariant: ['tabular-nums'],
     },
-    searchContainer: {
+    searchWrap: {
+      paddingHorizontal: 16,
+      paddingBottom: 8,
+    },
+    searchRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      marginHorizontal: 16,
-      marginBottom: 8,
-      paddingHorizontal: 10,
+      gap: 8,
+    },
+    searchBox: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: theme.colors.inputBackground,
+      paddingHorizontal: 12,
       height: 40,
       borderRadius: 10,
-      borderWidth: 1,
       gap: 8,
+    },
+    searchBtn: {
+      width: 40,
+      height: 40,
+      borderRadius: 10,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: theme.colors.primary,
     },
     searchInput: {
       flex: 1,
-      fontSize: rfValue(12),
+      fontSize: rfValue(13),
       fontFamily: FontFamily.body,
+      color: theme.colors.text,
       paddingVertical: 0,
     },
     filterRow: {
@@ -624,52 +705,59 @@ const modalStyles = (theme: Theme) =>
       flexWrap: 'wrap',
       paddingHorizontal: 16,
       gap: 6,
-      marginBottom: 10,
+      marginBottom: 8,
     },
     filterChip: {
-      paddingHorizontal: 10,
-      paddingVertical: 4.5,
+      paddingHorizontal: 11,
+      paddingVertical: 6,
       borderRadius: 8,
-      borderWidth: 1,
+      backgroundColor: theme.colors.inputBackground,
+    },
+    filterChipActive: {
+      backgroundColor: theme.colors.primary,
     },
     filterChipText: {
-      fontSize: rfValue(10.5),
+      fontSize: rfValue(11.5),
       fontFamily: FontFamily.medium,
+      color: theme.colors.text,
+    },
+    filterChipTextActive: {
+      fontFamily: FontFamily.bold,
+      color: '#FFFFFF',
     },
     subHeaderRow: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
       paddingHorizontal: 16,
-      marginBottom: 6,
+      paddingBottom: 8,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.colors.border,
     },
     candidatesCountText: {
       fontSize: rfValue(11),
       fontFamily: FontFamily.medium,
-    },
-    selectAllBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
+      color: theme.colors.textSecondary,
+      fontVariant: ['tabular-nums'],
     },
     selectAllText: {
-      fontSize: rfValue(11),
-      fontFamily: FontFamily.bodyBold,
+      fontSize: rfValue(11.5),
+      fontFamily: FontFamily.bold,
+      color: theme.colors.primary,
     },
-    listContainer: {
-      flex: 1,
-      paddingHorizontal: 16,
+    flatList: {
+      flexGrow: 0,
     },
     centerContainer: {
-      flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
-      paddingVertical: 40,
-      gap: 8,
+      paddingVertical: 36,
+      paddingHorizontal: 24,
     },
     emptyText: {
-      fontSize: rfValue(11.5),
-      fontFamily: FontFamily.body,
+      fontSize: rfValue(12.5),
+      fontFamily: FontFamily.medium,
+      color: theme.colors.textSecondary,
       textAlign: 'center',
     },
     footerLoader: {
@@ -677,81 +765,51 @@ const modalStyles = (theme: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    candidateItem: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      padding: 10,
-      borderRadius: 10,
-      borderWidth: 1,
-      marginBottom: 6,
-      gap: 10,
-    },
-    candidateCheckbox: {
-      justifyContent: 'center',
-    },
-    candidateAvatar: {
-      width: 32,
-      height: 32,
-      borderRadius: 16,
-    },
-    candidateInfo: {
-      flex: 1,
-    },
-    candidateName: {
-      fontSize: rfValue(12),
-      fontFamily: FontFamily.medium,
-    },
-    candidateMetaRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-      marginTop: 2,
-    },
-    candidateMetaText: {
-      fontSize: rfValue(10),
-      fontFamily: FontFamily.body,
-    },
-    otherInfluencerBadge: {
-      backgroundColor: '#FEF3C7',
-      paddingHorizontal: 6,
-      paddingVertical: 2,
-      borderRadius: 6,
-    },
-    otherInfluencerBadgeText: {
-      fontSize: rfValue(9),
-      fontFamily: FontFamily.medium,
-      color: '#92400E',
-    },
     footer: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'flex-end',
       paddingHorizontal: 16,
-      paddingVertical: 12,
+      paddingTop: 10,
+      paddingBottom: 12,
       borderTopWidth: 1,
+      borderTopColor: theme.colors.border,
       gap: 10,
     },
     cancelBtn: {
-      paddingHorizontal: 14,
-      paddingVertical: 8,
-      borderRadius: 8,
-      borderWidth: 1,
+      flex: 1,
+      height: 42,
+      borderRadius: 10,
+      backgroundColor: theme.colors.inputBackground,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     cancelBtnText: {
-      fontSize: rfValue(12),
-      fontFamily: FontFamily.medium,
+      fontSize: rfValue(13),
+      fontFamily: FontFamily.bold,
+      color: theme.colors.textSecondary,
     },
     submitBtn: {
-      flexDirection: 'row',
+      flex: 2,
+      height: 42,
+      borderRadius: 10,
+      backgroundColor: theme.colors.primary,
       alignItems: 'center',
-      paddingHorizontal: 16,
-      paddingVertical: 8,
-      borderRadius: 8,
-      gap: 6,
+      justifyContent: 'center',
+    },
+    submitBtnDisabled: {
+      opacity: 0.5,
     },
     submitBtnText: {
       color: '#FFFFFF',
-      fontSize: rfValue(12),
-      fontFamily: FontFamily.bodyBold,
+      fontSize: rfValue(13),
+      fontFamily: FontFamily.bold,
+    },
+    hidden: {
+      opacity: 0,
+    },
+    spinnerOverlay: {
+      ...StyleSheet.absoluteFill,
+      justifyContent: 'center',
+      alignItems: 'center',
     },
   });

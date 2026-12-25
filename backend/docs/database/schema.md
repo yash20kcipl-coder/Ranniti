@@ -54,3 +54,10 @@ For the complete multi-tenant database placement and deletion architecture, see 
 ## 🔑 Key & Index Architecture
 * [**Unique Keys & Constraints Reference**](./unique_keys_reference.md): Full reference of primary keys, unique constraints, and composite unique keys across all tables.
 
+## 🛠️ Per-Table Schema Management
+* Source SQL files: `backend/src/database/tables/<table_name>.sql` (37 tables, 1-to-1 with `tables/*.md`)
+* Manifest (single source of truth for order + target DB): `backend/src/database/manifest.ts`
+* Checksum runner (`schema_migrations` table): `backend/src/database/runner.ts` (`npm run migrate` / `npm run migrate:dist`)
+* Parity check (manifest + live Master-vs-Tenant columns/types): `backend/src/database/parityCheck.ts` (`npm run db:check` / `npm run db:check:static`)
+* One-time data backfill (separate from DDL): `backend/src/scripts/backfillSchemaData.ts` (`npm run db:backfill`)
+

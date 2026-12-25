@@ -1,7 +1,11 @@
 import { Dispatch } from "redux";
 import toast from '../../utils/toast';
 import apiClient from '../../api/apiClient';
-import { SET_FAMILY_HEADS, SET_FAMILY_LOADING } from "../reducers/familyMapping";
+import {
+  SET_FAMILY_HEADS,
+  SET_FAMILY_LOADING,
+  SET_FAMILY_LOADING_MORE,
+} from "../reducers/familyMapping";
 
 export const fetchFamilyHeadsAction = (params?: {
   search?: string;
@@ -9,9 +13,14 @@ export const fetchFamilyHeadsAction = (params?: {
   boothIds?: string[];
   page?: number;
   limit?: number;
+  append?: boolean;
 }) => {
   return async (dispatch: Dispatch, getState: any) => {
-    dispatch({ type: SET_FAMILY_LOADING, payload: true });
+    const isAppend = Boolean(params?.append && (params?.page || 1) > 1);
+    dispatch({
+      type: isAppend ? SET_FAMILY_LOADING_MORE : SET_FAMILY_LOADING,
+      payload: true,
+    });
     try {
       const state = getState();
       const user = state?.auth?.user;
@@ -27,9 +36,12 @@ export const fetchFamilyHeadsAction = (params?: {
         effectiveBoothIds = userAssignedBoothIds;
       }
 
+      const limit = params?.limit || 20;
+      const requestedPage = Math.max(1, params?.page || 1);
+
       const queryParams: any = {
-        limit: params?.limit || 50,
-        page: params?.page || 1,
+        limit,
+        page: requestedPage,
       };
 
       if (params?.search?.trim()) {
@@ -54,17 +66,48 @@ export const fetchFamilyHeadsAction = (params?: {
       );
       const totalMembers = pagination?.totalMembers !== undefined ? Number(pagination.totalMembers) : undefined;
       const votedMembers = pagination?.votedMembers !== undefined ? Number(pagination.votedMembers) : undefined;
+      const currentPage = Number(pagination?.page ?? requestedPage);
+      const totalPages = Number(
+        pagination?.totalPages ?? (Math.ceil(totalFamilies / limit) || 1)
+      );
+      const hasMore = currentPage < totalPages && rawFamilies.length > 0;
 
       dispatch({
         type: SET_FAMILY_HEADS,
-        payload: { families: rawFamilies, totalFamilies, totalMembers, votedMembers },
+        payload: {
+          families: rawFamilies,
+          totalFamilies,
+          totalMembers,
+          votedMembers,
+          page: currentPage,
+          totalPages,
+          hasMore,
+          append: isAppend,
+        },
       });
     } catch (error: any) {
       const msg = error?.response?.data?.message || 'Failed to fetch family mapping data';
       toast.error(msg);
-      dispatch({ type: SET_FAMILY_HEADS, payload: { families: [], totalFamilies: 0, totalMembers: 0, votedMembers: 0 } });
+      if (!isAppend) {
+        dispatch({
+          type: SET_FAMILY_HEADS,
+          payload: {
+            families: [],
+            totalFamilies: 0,
+            totalMembers: 0,
+            votedMembers: 0,
+            page: 1,
+            totalPages: 1,
+            hasMore: false,
+            append: false,
+          },
+        });
+      }
     } finally {
-      dispatch({ type: SET_FAMILY_LOADING, payload: false });
+      dispatch({
+        type: isAppend ? SET_FAMILY_LOADING_MORE : SET_FAMILY_LOADING,
+        payload: false,
+      });
     }
   };
 };

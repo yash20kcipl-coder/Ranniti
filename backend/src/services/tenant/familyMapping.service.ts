@@ -1,6 +1,7 @@
 import { logger } from '../../utils/logger';
 import { TenantPoolManager } from '../pool/tenantPoolManager';
 import { dbPool, query as executeMasterQuery } from '../../queries/dbPool';
+import { buildVoterSearchCondition } from '../../queries/voter.queries';
 import { Voter, AutoMapFamiliesParams, AutoMapFamiliesResult } from '../../models/voter.model';
 
 async function executeFamilyQuery(sqlStr: string, queryValues: any[] = [], tenantDbName?: string | null) {
@@ -495,19 +496,10 @@ export class FamilyMappingService {
     }
 
     if (params.search && params.search.trim()) {
-      const s = `%${params.search.trim()}%`;
-      conditions.push(`(
-        v.family_id ILIKE $${paramIndex} OR
-        v.epic_no ILIKE $${paramIndex} OR
-        v.eng_first_name ILIKE $${paramIndex} OR
-        v.eng_surname ILIKE $${paramIndex} OR
-        v.first_name ILIKE $${paramIndex} OR
-        v.surname ILIKE $${paramIndex} OR
-        v.house_no ILIKE $${paramIndex} OR
-        v.mobile_no ILIKE $${paramIndex}
-      )`);
-      values.push(s);
-      paramIndex++;
+      const sr = buildVoterSearchCondition(params.search, 'v', paramIndex, { extraColumns: ['family_id'] });
+      conditions.push(sr.clause);
+      values.push(...sr.values);
+      paramIndex = sr.nextParamIndex;
     }
 
     if (params.minMembers && Number(params.minMembers) > 1) {
@@ -591,7 +583,7 @@ export class FamilyMappingService {
         WHERE (all_fam.id = v.id OR all_fam.family_influencer_id = v.id) AND (all_fam.is_dead IS NOT TRUE)
       ) sent ON true
       ${whereClause}
-      ORDER BY "influenceScore" DESC, "totalMembers" DESC, v.serial_no ASC
+      ORDER BY "influenceScore" DESC, "totalMembers" DESC, v.serial_no ASC, v.id ASC
       LIMIT $${paramIndex} OFFSET $${paramIndex + 1}
     `;
 

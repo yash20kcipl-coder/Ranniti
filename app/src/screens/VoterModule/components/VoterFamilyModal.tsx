@@ -2,33 +2,34 @@ import {
   View,
   Text,
   StyleSheet,
-  TouchableOpacity,
   FlatList,
 } from 'react-native';
 import { useDispatch } from 'react-redux';
 import { useLanguage } from '../../../languages';
 import { Modal } from '../../../components/Modal';
-import { rfValue } from '../../../utils/responsive';
-import { FontFamily } from '../../../utils/typography';
+import { Theme } from '../../../constants/theme';
 import { SafeImage } from '../../../components/SafeImage';
 import { TranslationKeys } from '../../../languages/en';
 import { Skeleton } from '../../../components/Skeleton';
 import { useAppTheme } from '../../../hooks/useAppTheme';
-import React, { useEffect, useState, useCallback } from 'react';
+import { listSize } from '../listTokens';
+import { detailText } from '../detailTokens';
+import React, { memo, useEffect, useState, useCallback } from 'react';
 import { fetchVoterFamilyAction } from '../../../store/actions/voters';
 import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
 
 interface FamilyMember {
   id: string;
-  name?: string;       // Hindi/vernacular name
-  engName?: string;    // English name from backend
+  name?: string;
+  engName?: string;
   age?: number;
   gender?: string;
   epicNo?: string;
   mobileNo?: string;
+  avatar?: string;
   relation?: string;
   guardianName?: string;
-  isFamilyInfluencer?: boolean;  // backend uses this for family head
+  isFamilyInfluencer?: boolean;
 }
 
 interface VoterFamilyModalProps {
@@ -45,25 +46,108 @@ const GENDER_LABELS: Record<string, TranslationKeys> = {
   F: 'voterFemale',
 };
 
-function MemberSkeleton({ theme }: { theme: any }) {
+interface MemberRowProps {
+  item: FamilyMember;
+  isLast: boolean;
+  theme: Theme;
+  t: (key: TranslationKeys) => string;
+}
+
+const FamilyMemberRow = memo<MemberRowProps>(({
+  item,
+  isLast,
+  theme,
+  t,
+}) => {
+  const engName = item.engName || '';
+  const nativeName = item.name || '';
+  const displayName = engName || nativeName || '—';
+  const hasNativeSub = Boolean(nativeName && engName && nativeName !== engName);
+  const genderKey = GENDER_LABELS[item.gender || ''];
+  const isHead = Boolean(item.isFamilyInfluencer);
+  const metaParts = [
+    isHead ? t('familyHead') : t('familyMember'),
+    genderKey ? t(genderKey) : '',
+    item.age ? `${item.age} ${t('familyYearsOld')}` : '',
+  ].filter(Boolean);
+
   return (
-    <View style={[styles.memberCard, { borderColor: theme.colors.border, backgroundColor: theme.colors.surface }]}>
-      <View style={styles.memberLeft}>
-        <Skeleton width={40} height={40} borderRadius={20} />
-        <View style={{ gap: 6 }}>
-          <Skeleton width={130} height={14} borderRadius={4} />
-          <Skeleton width={80} height={11} borderRadius={4} />
+    <View
+      style={[
+        styles.memberRow,
+        {
+          backgroundColor: isHead ? theme.colors.vegBackground : theme.colors.surface,
+          borderBottomWidth: isLast ? 0 : 1,
+          borderBottomColor: theme.colors.border,
+        },
+      ]}
+    >
+      <SafeImage
+        uri={item.avatar}
+        name={displayName}
+        placeholderType="avatar"
+        style={styles.avatar}
+        containerStyles={styles.avatar}
+      />
+
+      <View style={styles.memberInfo}>
+        <View style={styles.memberNameRow}>
+          <Text style={[styles.memberName, { color: theme.colors.text }]} numberOfLines={1}>
+            {displayName}
+          </Text>
+          {isHead && (
+            <View style={[styles.headBadge, { backgroundColor: theme.colors.primary + '1F' }]}>
+              <MaterialDesignIcons name="star" size={10} color={theme.colors.primary} />
+            </View>
+          )}
         </View>
+
+        {hasNativeSub && (
+          <Text style={[styles.memberMeta, { color: theme.colors.textSecondary }]} numberOfLines={1}>
+            {nativeName}
+          </Text>
+        )}
+
+        <Text style={[styles.memberMeta, { color: theme.colors.textSecondary }]} numberOfLines={1}>
+          {metaParts.join(' · ')}
+        </Text>
+
+        {Boolean(item.epicNo) && (
+          <Text style={[styles.memberMeta, { color: theme.colors.textSecondary }]} numberOfLines={1}>
+            {t('familyEpic')}: {item.epicNo}
+          </Text>
+        )}
       </View>
-      <Skeleton width={55} height={22} borderRadius={11} />
     </View>
   );
-}
+});
+
+const MemberSkeleton: React.FC<{ theme: Theme; isLast: boolean }> = ({ theme, isLast }) => (
+  <View
+    style={[
+      styles.memberRow,
+      {
+        borderBottomWidth: isLast ? 0 : 1,
+        borderBottomColor: theme.colors.border,
+      },
+    ]}
+  >
+    <Skeleton
+      width={listSize.avatar}
+      height={listSize.avatar}
+      borderRadius={listSize.avatar / 2}
+    />
+    <View style={styles.skeletonCol}>
+      <Skeleton width="58%" height={14} borderRadius={4} />
+      <Skeleton width="44%" height={12} borderRadius={4} />
+      <Skeleton width="34%" height={12} borderRadius={4} />
+    </View>
+  </View>
+);
 
 export const VoterFamilyModal: React.FC<VoterFamilyModalProps> = ({
   visible,
   voterId,
-  voterName,
   onClose,
 }) => {
   const { t } = useLanguage();
@@ -94,141 +178,74 @@ export const VoterFamilyModal: React.FC<VoterFamilyModalProps> = ({
     }
   }, [visible, fetchFamily]);
 
-  const renderMember = ({ item }: { item: FamilyMember }) => {
-    const engName = item.engName || '';
-    const nativeName = item.name || '';
-    const displayName = engName || nativeName || '—';
-    const hasNativeSub = Boolean(nativeName && engName && nativeName !== engName);
-    const genderKey = GENDER_LABELS[item.gender || ''];
-    const isHead = item.isFamilyInfluencer;
-    const roleLabel = isHead ? t('familyHead') : t('familyMember');
+  const showStats = !loading && members.length > 0;
+  const showVoted = votedCount > 0;
+  const keyExtractor = useCallback((item: FamilyMember) => item.id, []);
 
-    return (
-      <View
-        style={[
-          styles.memberCard,
-          {
-            borderColor: isHead ? theme.colors.primary + '35' : theme.colors.border,
-            backgroundColor: isHead ? theme.colors.primary + '06' : theme.colors.surface,
-          },
-        ]}
-      >
-        {/* Left: Avatar + Info */}
-        <View style={styles.memberLeft}>
-          <SafeImage name={displayName} placeholderType="avatar" containerStyles={styles.avatarCircle} />
-          <View style={styles.memberInfo}>
-            <View style={styles.memberNameRow}>
-              <Text
-                style={[styles.memberName, { color: theme.colors.text }]}
-                numberOfLines={1}
-              >
-                {displayName}
-              </Text>
-              {isHead && (
-                <View
-                  style={[
-                    styles.headBadge,
-                    { backgroundColor: theme.colors.primary + '18' },
-                  ]}
-                >
-                  <MaterialDesignIcons name="star" size={9} color={theme.colors.primary} />
-                </View>
-              )}
-            </View>
-            {hasNativeSub && (
-              <Text style={[styles.memberMeta, { color: theme.colors.textSecondary }]} numberOfLines={1}>
-                {nativeName}
-              </Text>
-            )}
-            <Text style={[styles.memberMeta, { color: theme.colors.textSecondary }]}>
-              {roleLabel}
-              {genderKey ? `  ·  ${t(genderKey)}` : ''}
-              {item.age ? `  ·  ${item.age} ${t('familyYearsOld')}` : ''}
-            </Text>
-            {item.epicNo ? (
-              <Text style={[styles.memberEpic, { color: theme.colors.textSecondary }]}>
-                {t('familyEpic')}: {item.epicNo}
-              </Text>
-            ) : null}
-          </View>
-        </View>
-      </View>
-    );
-  };
+  const renderMember = useCallback(
+    ({ item, index }: { item: FamilyMember; index: number }) => (
+      <FamilyMemberRow
+        item={item}
+        isLast={index === members.length - 1}
+        theme={theme}
+        t={t}
+      />
+    ),
+    [members.length, theme, t]
+  );
 
   return (
-    <Modal
-      visible={visible}
-      onDismiss={onClose}
-      contentContainerStyle={[
-        styles.sheetContainer,
-        { backgroundColor: theme.colors.background },
-      ]}
-    >
-      {/* Drag handle */}
-      <View style={styles.dragHandleRow}>
-        <View style={[styles.dragHandle, { backgroundColor: theme.colors.border }]} />
+    <Modal visible={visible} position="bottom" onDismiss={onClose}>
+      <View style={styles.sheetHandleWrap}>
+        <View style={[styles.sheetHandle, { backgroundColor: theme.colors.border }]} />
       </View>
 
-      {/* Header */}
-      <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <View style={[styles.headerIcon, { backgroundColor: theme.colors.primary + '18' }]}>
-            <MaterialDesignIcons name="family" size={20} color={theme.colors.primary} />
-          </View>
-          <View>
-            <Text style={[styles.headerTitle, { color: theme.colors.text }]}>
-              {t('familyPopupTitle')}
-            </Text>
-            {voterName ? (
-              <Text style={[styles.headerSubtitle, { color: theme.colors.textSecondary }]} numberOfLines={1}>
-                {voterName}
+      {showStats && (
+        <View style={[styles.statsStrip, { borderBottomColor: theme.colors.border }]}>
+          {Boolean(houseNo) && (
+            <View style={[styles.statCell, { borderRightColor: theme.colors.border, borderRightWidth: 1 }]}>
+              <Text style={[styles.statValue, { color: theme.colors.text }]} numberOfLines={1}>
+                {houseNo}
               </Text>
-            ) : null}
-          </View>
-        </View>
-        <TouchableOpacity
-          onPress={onClose}
-          style={[styles.closeBtn, { backgroundColor: theme.colors.border + '60' }]}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <MaterialDesignIcons name="close" size={18} color={theme.colors.textSecondary} />
-        </TouchableOpacity>
-      </View>
-
-      {/* Stats bar */}
-      {!loading && members.length > 0 && (
-        <View style={[styles.statsRow, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
-          {houseNo ? (
-            <View style={styles.statItem}>
-              <MaterialDesignIcons name="home-outline" size={14} color={theme.colors.primary} />
-              <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>{t('familyHouseNo')}</Text>
-              <Text style={[styles.statValue, { color: theme.colors.text }]}>{houseNo}</Text>
+              <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]} numberOfLines={1}>
+                {t('familyHouseNo')}
+              </Text>
             </View>
-          ) : null}
-          <View style={styles.statItem}>
-            <MaterialDesignIcons name="account-multiple" size={14} color={theme.colors.primary} />
-            <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>{t('familyTotalMembers')}</Text>
-            <Text style={[styles.statValue, { color: theme.colors.text }]}>{members.length}</Text>
+          )}
+          <View
+            style={[
+              styles.statCell,
+              showVoted && { borderRightColor: theme.colors.border, borderRightWidth: 1 },
+            ]}
+          >
+            <Text style={[styles.statValue, { color: theme.colors.text }]}>
+              {members.length}
+            </Text>
+            <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]} numberOfLines={1}>
+              {t('familyTotalMembers')}
+            </Text>
           </View>
-          <View style={styles.statItem}>
-            <MaterialDesignIcons name="vote-outline" size={14} color="#15803D" />
-            <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>{t('familyVotedCount')}</Text>
-            <Text style={[styles.statValue, { color: '#15803D' }]}>{votedCount}</Text>
-          </View>
+          {showVoted && (
+            <View style={styles.statCell}>
+              <Text style={[styles.statValue, { color: theme.colors.primary }]}>
+                {votedCount}
+              </Text>
+              <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]} numberOfLines={1}>
+                {t('familyVotedCount')}
+              </Text>
+            </View>
+          )}
         </View>
       )}
 
-      {/* Body */}
       {loading ? (
-        <View style={styles.bodyPad}>
+        <View style={styles.listContent}>
           {[0, 1, 2].map((i) => (
-            <MemberSkeleton key={i} theme={theme} />
+            <MemberSkeleton key={i} theme={theme} isLast={i === 2} />
           ))}
         </View>
       ) : members.length === 0 ? (
         <View style={styles.emptyContainer}>
-          <MaterialDesignIcons name="account-group-outline" size={48} color={theme.colors.border} />
           <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
             {t('familyNoData')}
           </Text>
@@ -236,11 +253,12 @@ export const VoterFamilyModal: React.FC<VoterFamilyModalProps> = ({
       ) : (
         <FlatList
           data={members}
-          keyExtractor={(item) => item.id}
+          keyExtractor={keyExtractor}
           renderItem={renderMember}
-          contentContainerStyle={styles.listContent}
+          removeClippedSubviews={false}
           showsVerticalScrollIndicator={false}
-          ItemSeparatorComponent={() => <View style={styles.separator} />}
+          style={styles.flatList}
+          contentContainerStyle={styles.listContent}
         />
       )}
     </Modal>
@@ -248,162 +266,90 @@ export const VoterFamilyModal: React.FC<VoterFamilyModalProps> = ({
 };
 
 const styles = StyleSheet.create({
-  sheetContainer: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    maxHeight: '80%',
-    paddingBottom: 28,
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-  },
-  dragHandleRow: {
-    paddingBottom: 4,
+  sheetHandleWrap: {
     alignItems: 'center',
+    paddingTop: 10,
+    paddingBottom: 6,
   },
-  dragHandle: {
-    width: 38,
+  sheetHandle: {
+    width: 36,
     height: 4,
     borderRadius: 2,
   },
-  header: {
+  statsStrip: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 12,
-  },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    flex: 1,
-  },
-  headerIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    fontFamily: FontFamily.bold,
-    fontSize: rfValue(15),
-  },
-  headerSubtitle: {
-    fontFamily: FontFamily.body,
-    fontSize: rfValue(11.5),
-    marginTop: 1,
-  },
-  closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  statsRow: {
-    flexDirection: 'row',
-    borderRadius: 12,
-    borderWidth: 1,
     paddingVertical: 10,
-    paddingHorizontal: 4,
-    marginBottom: 12,
-    justifyContent: 'space-around',
+    paddingHorizontal: 16,
+    borderBottomWidth: 1,
   },
-  statItem: {
+  statCell: {
+    flex: 1,
     alignItems: 'center',
+    paddingHorizontal: 8,
     gap: 2,
   },
-  statLabel: {
-    fontFamily: FontFamily.body,
-    fontSize: rfValue(10),
-  },
   statValue: {
-    fontFamily: FontFamily.bold,
-    fontSize: rfValue(13),
+    ...detailText.name,
+    fontVariant: ['tabular-nums'],
   },
-  bodyPad: {
-    gap: 10,
+  statLabel: {
+    ...detailText.caption,
+  },
+  flatList: {
+    flexGrow: 0,
   },
   listContent: {
-    paddingBottom: 10,
+    paddingBottom: 12,
   },
-  separator: {
-    height: 8,
-  },
-  memberCard: {
+  memberRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    borderWidth: 1,
-    borderRadius: 14,
-    padding: 12,
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
   },
-  memberLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    flex: 1,
-  },
-  avatarCircle: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+  avatar: {
+    width: listSize.avatar,
+    height: listSize.avatar,
+    borderRadius: listSize.avatar / 2,
   },
   memberInfo: {
     flex: 1,
-    gap: 2,
+    minWidth: 0,
+    gap: 1,
   },
   memberNameRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
   },
   memberName: {
-    fontFamily: FontFamily.bodyBold,
-    fontSize: rfValue(13.5),
+    ...detailText.name,
     flexShrink: 1,
   },
   headBadge: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
   },
   memberMeta: {
-    fontFamily: FontFamily.body,
-    fontSize: rfValue(11),
+    ...detailText.caption,
   },
-  memberEpic: {
-    fontFamily: FontFamily.body,
-    fontSize: rfValue(10.5),
-  },
-  votedPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 7,
-    paddingVertical: 4,
-  },
-  votedPillText: {
-    fontFamily: FontFamily.bodyBold,
-    fontSize: rfValue(9.5),
+  skeletonCol: {
+    flex: 1,
+    gap: 5,
   },
   emptyContainer: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 40,
-    gap: 12,
-    paddingHorizontal: 16,
+    paddingVertical: 36,
+    paddingHorizontal: 24,
   },
   emptyText: {
-    fontFamily: FontFamily.medium,
-    fontSize: rfValue(13),
+    ...detailText.body,
     textAlign: 'center',
-    lineHeight: 20,
   },
 });

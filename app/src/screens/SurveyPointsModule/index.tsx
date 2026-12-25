@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
-import { Award, Trophy, Users, Sparkles, ListChecks, X } from 'lucide-react-native';
+import { Award, Trophy, Users, Sparkles, ListChecks } from 'lucide-react-native';
 import { SafeView, AppHeader, ScrollView, Modal } from '../../components';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { useLanguage } from '../../languages';
@@ -223,34 +223,30 @@ export const SurveyPointsScreen: React.FC<any> = ({ navigation }) => {
       {/* Subordinate Scorecard Modal */}
       <Modal
         visible={memberModalVisible}
+        position="bottom"
         onDismiss={() => setMemberModalVisible(false)}
-        contentContainerStyle={[
-          styles.memberModalBox,
-          { backgroundColor: theme.colors.background },
-        ]}
       >
-        <View style={styles.memberModalHeader}>
-          <Text style={[styles.memberModalTitle, { color: theme.colors.text }]}>
+        <View style={styles.sheetHandleWrap}>
+          <View style={[styles.sheetHandle, { backgroundColor: theme.colors.border }]} />
+        </View>
+        <View style={[styles.memberModalNameRow, { borderBottomColor: theme.colors.border }]}>
+          <Text style={[styles.memberModalTitle, { color: theme.colors.text }]} numberOfLines={1}>
             {surveyScore.memberLoading
               ? t('myTeamPoints')
               : surveyScore.selectedMemberStats?.volunteer?.name || t('myTeamPoints')}
           </Text>
-          <TouchableOpacity
-            onPress={() => setMemberModalVisible(false)}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          >
-            <X size={20} color={theme.colors.textSecondary} />
-          </TouchableOpacity>
         </View>
         {surveyScore.memberLoading ? (
           <View style={styles.modalLoading}>
-            <ActivityIndicator size="large" color={theme.colors.primary} />
+            <ActivityIndicator size="small" color={theme.colors.primary} />
           </View>
         ) : (
           <ScrollView
             useFlex={false}
+            useThemeBackground={false}
             showsVerticalScrollIndicator={false}
             style={styles.memberModalScroll}
+            contentContainerStyle={styles.memberModalContent}
           >
             <MyPointsTab stats={surveyScore.selectedMemberStats} theme={theme} t={t} />
           </ScrollView>
@@ -398,28 +394,34 @@ const styles = StyleSheet.create({
     fontSize: rfValue(11.5),
     fontFamily: FontFamily.bold,
   },
-  modalLoading: {
-    paddingVertical: 40,
+  sheetHandleWrap: {
     alignItems: 'center',
+    paddingTop: 10,
+    paddingBottom: 8,
   },
-  memberModalBox: {
-    borderRadius: 20,
-    padding: 16,
-    maxHeight: '95%',
-    width: '95%',
+  sheetHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
   },
-  memberModalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
+  memberModalNameRow: {
+    paddingHorizontal: 16,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
   },
   memberModalTitle: {
-    fontSize: rfValue(16),
-    fontFamily: FontFamily.bodyBold,
+    fontSize: rfValue(14.5),
+    fontFamily: FontFamily.bold,
+  },
+  modalLoading: {
+    paddingVertical: 36,
+    alignItems: 'center',
   },
   memberModalScroll: {
-    maxHeight: 1000,
+    flexGrow: 0,
+  },
+  memberModalContent: {
+    padding: 16,
   },
 });
 

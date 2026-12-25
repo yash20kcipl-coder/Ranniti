@@ -49,7 +49,7 @@ export const FamiliesTabView: React.FC<FamiliesTabViewProps> = ({ booths, initia
         })
       );
     },
-    200,
+    450,
     [search, boothId, minMembers, page]
   );
 

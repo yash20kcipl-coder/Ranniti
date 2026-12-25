@@ -2,7 +2,7 @@ import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import { Skeleton } from '../../../components/Skeleton';
 import { Theme } from '../../../constants/theme';
-import { getShadow } from '../../../utils/shadow';
+import { listSize } from '../../VoterModule/listTokens';
 
 interface ProfileSkeletonProps {
   theme: Theme;
@@ -10,55 +10,72 @@ interface ProfileSkeletonProps {
 
 export const ProfileSkeleton: React.FC<ProfileSkeletonProps> = ({ theme }) => {
   return (
-    <View style={styles.container}>
-      {/* Header Card Skeleton */}
-      <View style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
-        <View style={styles.avatarWrap}>
-          <Skeleton width={80} height={80} borderRadius={40} />
-        </View>
-        <Skeleton width={160} height={22} borderRadius={6} />
-        <Skeleton width={100} height={18} borderRadius={10} />
-        <View style={styles.row}>
-          <Skeleton width={80} height={20} borderRadius={10} />
-          <Skeleton width={90} height={20} borderRadius={10} />
+    <View>
+      <View style={[styles.header, { backgroundColor: theme.colors.header }]}>
+        <Skeleton width={140} height={18} borderRadius={6} />
+        <View style={styles.identityRow}>
+          <Skeleton width={56} height={56} borderRadius={28} />
+          <View style={styles.col}>
+            <Skeleton width={150} height={18} borderRadius={4} />
+            <Skeleton width={100} height={13} borderRadius={4} />
+          </View>
         </View>
       </View>
 
-      {/* Info Card Skeleton */}
-      <View style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
-        <Skeleton width={130} height={18} borderRadius={6} />
-        <Skeleton width="100%" height={45} borderRadius={12} />
-        <Skeleton width="100%" height={45} borderRadius={12} />
+      <View style={[styles.section, { borderBottomColor: theme.colors.border }]}>
+        <Skeleton width={110} height={12} borderRadius={4} />
+        {[0, 1, 2].map((key) => (
+          <View key={key} style={styles.row}>
+            <Skeleton width={34} height={34} borderRadius={listSize.radius} />
+            <View style={styles.col}>
+              <Skeleton width={90} height={11} borderRadius={4} />
+              <Skeleton width={170} height={14} borderRadius={4} />
+            </View>
+          </View>
+        ))}
       </View>
 
-      {/* Jurisdiction Skeleton */}
-      <View style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
-        <Skeleton width={180} height={18} borderRadius={6} />
-        <Skeleton width="100%" height={45} borderRadius={12} />
-        <Skeleton width="100%" height={45} borderRadius={12} />
+      <View style={[styles.section, { borderBottomColor: theme.colors.border }]}>
+        <Skeleton width={120} height={12} borderRadius={4} />
+        {[0, 1].map((key) => (
+          <View key={key} style={styles.row}>
+            <Skeleton width={34} height={34} borderRadius={listSize.radius} />
+            <View style={styles.col}>
+              <Skeleton width={100} height={11} borderRadius={4} />
+              <Skeleton width={150} height={14} borderRadius={4} />
+            </View>
+          </View>
+        ))}
       </View>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
+  header: {
     gap: 14,
+    paddingHorizontal: 16,
+    paddingTop: 56,
+    paddingBottom: 16,
   },
-  card: {
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 18,
+  identityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 12,
-    alignItems: 'center',
-    ...getShadow(2, '#000000', 0.04),
   },
-  avatarWrap: {
-    alignItems: 'center',
-    marginBottom: 4,
+  section: {
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
   },
   row: {
     flexDirection: 'row',
-    gap: 10,
+    alignItems: 'center',
+    gap: 12,
+  },
+  col: {
+    flex: 1,
+    gap: 6,
   },
 });

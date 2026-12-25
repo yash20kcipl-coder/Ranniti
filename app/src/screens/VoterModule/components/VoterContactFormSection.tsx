@@ -29,7 +29,6 @@ export const VoterContactFormSection: React.FC<VoterContactFormSectionProps> = (
           }));
         }}
         keyboardType="phone-pad"
-        maxLength={10}
         error={errors.mobileNo}
       />
     )}

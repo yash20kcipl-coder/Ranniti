@@ -94,14 +94,6 @@ const bloodGroups = ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+'];
 export const seedVoters = async (count: number = 1000): Promise<void> => {
   logger.info(`Starting Seeding of ${count} Voter Records...`);
 
-  // Ensure all recent voter schema columns exist
-  await query(`
-    ALTER TABLE voters 
-      ADD COLUMN IF NOT EXISTS ward_id UUID REFERENCES wards(id) ON DELETE SET NULL,
-      ADD COLUMN IF NOT EXISTS village_id UUID REFERENCES villages(id) ON DELETE SET NULL,
-      ADD COLUMN IF NOT EXISTS family_id VARCHAR(50);
-  `);
-
   // Fetch Existing Master Data IDs with complete geographic hierarchy
   const boothsRes = await query(`
     SELECT 

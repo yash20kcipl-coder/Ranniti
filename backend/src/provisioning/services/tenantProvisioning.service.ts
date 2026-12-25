@@ -1,5 +1,6 @@
 import { Pool } from 'pg';
 import { logger } from '../../utils/logger';
+import { dbPool } from '../../queries/dbPool';
 import { PcProvisionService } from './pc.provision.service';
 import { AcProvisionService } from './ac.provision.service';
 import { TenantQueries } from '../../queries/tenant.queries';
@@ -16,8 +17,29 @@ import { VillageProvisionService } from './village.provision.service';
 import { ReligionProvisionService } from './religion.provision.service';
 import { DistrictProvisionService } from './district.provision.service';
 import { ProfessionProvisionService } from './profession.provision.service';
-import { TenantDbProvisioner, getTenantDbPool } from '../../utils/tenantDbProvisioner';
 import { ElectionSyncService } from '../../services/superAdmin/electionSync.service';
+import { TenantDbProvisioner, getTenantDbPool } from '../../utils/tenantDbProvisioner';
+import { assertMasterTenantParity, checkMasterTenantParity } from '../../database/parityCheck';
+
+/**
+ * Non-blocking, read-only post-provisioning audit verifying shared table columns & types
+ * between Master DB and the target Tenant DB without affecting live data or server state.
+ */
+async function runPostProvisionParityAudit(tenantPool: Pool, tenantDbName: string): Promise<void> {
+  try {
+    const result = await checkMasterTenantParity(dbPool, tenantPool, tenantDbName);
+    if (!result.valid) {
+      logger.warn(
+        `[TenantProvisioningService] Post-provision schema parity warning for '${tenantDbName}':\n` +
+        result.issues.map((i) => `  - ${i}`).join('\n')
+      );
+    } else {
+      logger.info(`[TenantProvisioningService] Post-provision schema parity verified for '${tenantDbName}'.`);
+    }
+  } catch (err: any) {
+    logger.warn(`[TenantProvisioningService] Post-provision parity audit skipped for '${tenantDbName}': ${err.message}`);
+  }
+}
 
 /**
  * Syncs all master lookup tables into a tenant pool in strict dependency order.
@@ -46,72 +68,72 @@ async function syncMasterLookupTables(
     label: string;
     tableName: string;
     action: () => Promise<any>;
-  }> =[
-  { label: 'Syncing States (1/12)', tableName: 'states', action: () => StateProvisionService.sync(tenantPool) },
-  { label: 'Syncing Districts (2/12)', tableName: 'districts', action: () => DistrictProvisionService.sync(tenantPool) },
-  { label: 'Syncing Talukas (3/12)', tableName: 'talukas', action: () => TalukaProvisionService.sync(tenantPool, resolvedDistrictIds, resolvedAcIds) },
-  { label: 'Syncing Villages (4/12)', tableName: 'villages', action: () => VillageProvisionService.sync(tenantPool, resolvedDistrictIds, resolvedAcIds) },
-  { label: 'Syncing Religions (5/12)', tableName: 'religions', action: () => ReligionProvisionService.sync(tenantPool) },
-  { label: 'Syncing Castes (6/12)', tableName: 'castes', action: () => CasteProvisionService.sync(tenantPool) },
-  { label: 'Syncing Parties (7/12)', tableName: 'parties', action: () => PartyProvisionService.sync(tenantPool, partyIds) },
-  { label: 'Syncing Professions (8/12)', tableName: 'professions', action: () => ProfessionProvisionService.sync(tenantPool) },
-  { label: 'Syncing Parliamentary Constituencies (9/12)', tableName: 'parliamentary_constituencies', action: () => PcProvisionService.sync(tenantPool, resolvedPcIds) },
-  { label: 'Syncing Assembly Constituencies (10/12)', tableName: 'assembly_constituencies', action: () => AcProvisionService.sync(tenantPool, resolvedAcIds) },
-  { label: 'Syncing Wards (11/12)', tableName: 'wards', action: () => WardProvisionService.sync(tenantPool, resolvedAcIds) },
-  { label: 'Syncing Polling Booths (12/12)', tableName: 'booths', action: () => BoothProvisionService.sync(tenantPool, resolvedAcIds) }
-];
+  }> = [
+      { label: 'Syncing States (1/12)', tableName: 'states', action: () => StateProvisionService.sync(tenantPool) },
+      { label: 'Syncing Districts (2/12)', tableName: 'districts', action: () => DistrictProvisionService.sync(tenantPool) },
+      { label: 'Syncing Talukas (3/12)', tableName: 'talukas', action: () => TalukaProvisionService.sync(tenantPool, resolvedDistrictIds, resolvedAcIds) },
+      { label: 'Syncing Villages (4/12)', tableName: 'villages', action: () => VillageProvisionService.sync(tenantPool, resolvedDistrictIds, resolvedAcIds) },
+      { label: 'Syncing Religions (5/12)', tableName: 'religions', action: () => ReligionProvisionService.sync(tenantPool) },
+      { label: 'Syncing Castes (6/12)', tableName: 'castes', action: () => CasteProvisionService.sync(tenantPool) },
+      { label: 'Syncing Parties (7/12)', tableName: 'parties', action: () => PartyProvisionService.sync(tenantPool, partyIds) },
+      { label: 'Syncing Professions (8/12)', tableName: 'professions', action: () => ProfessionProvisionService.sync(tenantPool) },
+      { label: 'Syncing Parliamentary Constituencies (9/12)', tableName: 'parliamentary_constituencies', action: () => PcProvisionService.sync(tenantPool, resolvedPcIds) },
+      { label: 'Syncing Assembly Constituencies (10/12)', tableName: 'assembly_constituencies', action: () => AcProvisionService.sync(tenantPool, resolvedAcIds) },
+      { label: 'Syncing Wards (11/12)', tableName: 'wards', action: () => WardProvisionService.sync(tenantPool, resolvedAcIds) },
+      { label: 'Syncing Polling Booths (12/12)', tableName: 'booths', action: () => BoothProvisionService.sync(tenantPool, resolvedAcIds) }
+    ];
 
-for (let i = 0; i < tableSyncTasks.length; i++) {
-  const task = tableSyncTasks[i];
-  const pct = progressBase + Math.round((i / tableSyncTasks.length) * progressRange);
+  for (let i = 0; i < tableSyncTasks.length; i++) {
+    const task = tableSyncTasks[i];
+    const pct = progressBase + Math.round((i / tableSyncTasks.length) * progressRange);
 
-  await TenantQueries.updateProvisioningStatus(userId, {
-    status: 'provisioning',
-    provisioningProgress: pct,
-    currentStep: task.label,
-    currentPhase: 'master_data',
-    activeTable: task.tableName,
-  });
-
-  const res = await task.action();
-  if (res?.count !== undefined) {
     await TenantQueries.updateProvisioningStatus(userId, {
       status: 'provisioning',
-      processedRecords: res.count,
+      provisioningProgress: pct,
+      currentStep: task.label,
+      currentPhase: 'master_data',
+      activeTable: task.tableName,
     });
-  }
-}
 
-// Prune out-of-scope legacy booths, wards, ACs, PCs, talukas, and villages from previous runs (full provisioning only)
-if (shouldTruncate && resolvedAcIds.length > 0) {
-  await tenantPool.query(`DELETE FROM booths WHERE NOT (ac_id = ANY($1::uuid[]))`, [resolvedAcIds]);
-  await tenantPool.query(`DELETE FROM wards WHERE NOT (ac_id = ANY($1::uuid[]))`, [resolvedAcIds]);
-  await tenantPool.query(`DELETE FROM assembly_constituencies WHERE NOT (id = ANY($1::uuid[]))`, [resolvedAcIds]);
-  if (resolvedPcIds.length > 0) {
-    await tenantPool.query(`DELETE FROM parliamentary_constituencies WHERE NOT (id = ANY($1::uuid[]))`, [resolvedPcIds]);
+    const res = await task.action();
+    if (res?.count !== undefined) {
+      await TenantQueries.updateProvisioningStatus(userId, {
+        status: 'provisioning',
+        processedRecords: res.count,
+      });
+    }
   }
-  if (resolvedDistrictIds.length > 0) {
-    // Prune unreferenced villages outside the resolved districts
-    await tenantPool.query(
-      `DELETE FROM villages
+
+  // Prune out-of-scope legacy booths, wards, ACs, PCs, talukas, and villages from previous runs (full provisioning only)
+  if (shouldTruncate && resolvedAcIds.length > 0) {
+    await tenantPool.query(`DELETE FROM booths WHERE NOT (ac_id = ANY($1::uuid[]))`, [resolvedAcIds]);
+    await tenantPool.query(`DELETE FROM wards WHERE NOT (ac_id = ANY($1::uuid[]))`, [resolvedAcIds]);
+    await tenantPool.query(`DELETE FROM assembly_constituencies WHERE NOT (id = ANY($1::uuid[]))`, [resolvedAcIds]);
+    if (resolvedPcIds.length > 0) {
+      await tenantPool.query(`DELETE FROM parliamentary_constituencies WHERE NOT (id = ANY($1::uuid[]))`, [resolvedPcIds]);
+    }
+    if (resolvedDistrictIds.length > 0) {
+      // Prune unreferenced villages outside the resolved districts
+      await tenantPool.query(
+        `DELETE FROM villages
          WHERE taluka_id NOT IN (SELECT id FROM talukas WHERE district_id = ANY($1::uuid[]))
            AND id NOT IN (SELECT DISTINCT village_id FROM booths WHERE village_id IS NOT NULL)
            AND id NOT IN (SELECT DISTINCT village_id FROM voters WHERE village_id IS NOT NULL)`,
-      [resolvedDistrictIds]
-    );
-    // Prune unreferenced talukas outside the resolved districts
-    await tenantPool.query(
-      `DELETE FROM talukas
+        [resolvedDistrictIds]
+      );
+      // Prune unreferenced talukas outside the resolved districts
+      await tenantPool.query(
+        `DELETE FROM talukas
          WHERE NOT (district_id = ANY($1::uuid[]))
            AND id NOT IN (SELECT DISTINCT taluka_id FROM villages WHERE taluka_id IS NOT NULL)`,
-      [resolvedDistrictIds]
-    );
+        [resolvedDistrictIds]
+      );
+    }
   }
-}
 
-// Ensure default wards exist and booths are linked to wards
-await WardProvisionService.ensureDefaultWards(tenantPool);
-await BoothProvisionService.repairWardAssignments(tenantPool);
+  // Ensure default wards exist and booths are linked to wards
+  await WardProvisionService.ensureDefaultWards(tenantPool);
+  await BoothProvisionService.repairWardAssignments(tenantPool);
 }
 
 // ---------------------------------------------------------------------------
@@ -164,6 +186,7 @@ export class TenantProvisioningService {
         });
 
         await TenantDbProvisioner.initializeTenantSchemaWithPool(tenantPool, tenantDbName);
+        await assertMasterTenantParity(dbPool, tenantPool, tenantDbName);
 
         // Step 3 — Sync all master lookup tables (25–50%)
         currentRunningPhase = 'master_data';
@@ -203,6 +226,9 @@ export class TenantProvisioningService {
         // Step 5 — Build GIN Trigram Search Indexes in post-import pass (90–98%)
         currentRunningPhase = 'indexing';
         await VoterProvisionService.buildSearchIndexes(tenantPool, tenantId, 95);
+
+        // Step 5.5 — Non-blocking read-only post-provisioning schema parity check
+        await runPostProvisionParityAudit(tenantPool, tenantDbName);
 
         // Step 6 — Mark complete (100%)
         await TenantQueries.updateProvisioningStatus(tenantId, {
@@ -320,8 +346,9 @@ export class TenantProvisioningService {
     const tenantPool = getTenantDbPool(tenantDbName);
 
     try {
-      // Step 0 — Ensure tenant DB schema has all migrations applied
+      // Step 0 — Ensure tenant DB schema has all migrations applied and matches Master
       await TenantDbProvisioner.initializeTenantSchemaWithPool(tenantPool, tenantDbName);
+      await assertMasterTenantParity(dbPool, tenantPool, tenantDbName);
 
       // Step 1 — Sync master lookup tables + new ACs + booths (0–40%)
       await TenantQueries.updateProvisioningStatus(tenantId, {
@@ -357,6 +384,9 @@ export class TenantProvisioningService {
 
       // Step 3 — Build search indexes for added voters (90–98%)
       await VoterProvisionService.buildSearchIndexes(tenantPool, tenantId, 95);
+
+      // Step 3.5 — Non-blocking read-only post-provisioning schema parity check
+      await runPostProvisionParityAudit(tenantPool, tenantDbName);
 
       // Get updated total count from tenant DB
       let totalInDb = copiedCount;

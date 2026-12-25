@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import moment from 'moment';
+import { View, StyleSheet, Text, TouchableOpacity } from 'react-native';
 import { Theme } from '../constants/theme';
-import { getShadow } from '../utils/shadow';
 import { rfValue } from '../utils/responsive';
 import { FontFamily } from '../utils/typography';
 import { useAppTheme } from '../hooks/useAppTheme';
-import { View, StyleSheet, Modal, Text, TouchableOpacity } from 'react-native';
+import { Modal } from './Modal';
 import { MaterialDesignIcons } from './MaterialDesignIcons';
 
 interface DateSelectionModalProps {
@@ -21,14 +21,24 @@ interface DateSelectionModalProps {
 export const DateSelectionModal: React.FC<DateSelectionModalProps> = ({
   visible,
   onClose,
-  dayType,
   startDate: initialStart,
-  endDate: initialEnd,
   onSelectDates,
 }) => {
   const { theme, styles } = useAppTheme(getStyles);
-  const [selectedStart, setSelectedStart] = useState<string>(initialStart || moment().format('YYYY-MM-DD'));
-  const [currentMonth, setCurrentMonth] = useState(moment());
+  const [selectedStart, setSelectedStart] = useState<string>(
+    initialStart || moment().format('YYYY-MM-DD')
+  );
+  const [currentMonth, setCurrentMonth] = useState(
+    initialStart && moment(initialStart).isValid() ? moment(initialStart) : moment()
+  );
+
+  useEffect(() => {
+    if (!visible) return;
+    const valid = initialStart && moment(initialStart).isValid();
+    const nextDate = valid ? moment(initialStart) : moment();
+    setSelectedStart(nextDate.format('YYYY-MM-DD'));
+    setCurrentMonth(nextDate.clone());
+  }, [visible, initialStart]);
 
   const handleDatePress = (dateStr: string) => {
     setSelectedStart(dateStr);
@@ -48,137 +58,178 @@ export const DateSelectionModal: React.FC<DateSelectionModalProps> = ({
     days.push(i);
   }
 
+  const todayStr = moment().format('YYYY-MM-DD');
+
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={onClose}>
-        <TouchableOpacity activeOpacity={1} style={styles.calendarModalContainer}>
-          {/* Calendar Header */}
-          <View style={styles.monthHeader}>
-            <TouchableOpacity
-              onPress={() => setCurrentMonth(currentMonth.clone().subtract(1, 'month'))}
-              style={styles.arrowBox}
-            >
-              <MaterialDesignIcons size={18} color={theme.colors.primary} name="chevron-left" />
-            </TouchableOpacity>
+    <Modal visible={visible} position="bottom" onDismiss={onClose}>
+      <View style={styles.handleWrap}>
+        <View style={styles.handle} />
+      </View>
 
-            <Text style={styles.monthTitle}>{currentMonth.format('MMMM YYYY')}</Text>
+      <View style={styles.content}>
+        {/* Calendar Header */}
+        <View style={styles.monthHeader}>
+          <TouchableOpacity
+            activeOpacity={0.75}
+            accessibilityRole="button"
+            onPress={() => setCurrentMonth(currentMonth.clone().subtract(1, 'month'))}
+            style={styles.arrowBox}
+          >
+            <MaterialDesignIcons size={18} color={theme.colors.text} name="chevron-left" />
+          </TouchableOpacity>
 
-            <TouchableOpacity
-              onPress={() => setCurrentMonth(currentMonth.clone().add(1, 'month'))}
-              style={styles.arrowBox}
-            >
-              <MaterialDesignIcons size={18} color={theme.colors.primary} name="chevron-right" />
-            </TouchableOpacity>
-          </View>
+          <Text style={styles.monthTitle}>{currentMonth.format('MMMM YYYY')}</Text>
 
-          {/* Days of Week */}
-          <View style={styles.weekRow}>
-            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
-              <Text key={d} style={styles.weekDayText}>{d}</Text>
-            ))}
-          </View>
+          <TouchableOpacity
+            activeOpacity={0.75}
+            accessibilityRole="button"
+            onPress={() => setCurrentMonth(currentMonth.clone().add(1, 'month'))}
+            style={styles.arrowBox}
+          >
+            <MaterialDesignIcons size={18} color={theme.colors.text} name="chevron-right" />
+          </TouchableOpacity>
+        </View>
 
-          {/* Grid of Days */}
-          <View style={styles.daysGrid}>
-            {days.map((dayNum, idx) => {
-              if (dayNum === null) {
-                return <View key={`empty-${idx}`} style={styles.dayCell} />;
-              }
-              const dateStr = currentMonth.clone().date(dayNum).format('YYYY-MM-DD');
-              const isSelected = dateStr === selectedStart;
-              const isToday = dateStr === moment().format('YYYY-MM-DD');
+        {/* Days of Week */}
+        <View style={styles.weekRow}>
+          {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
+            <Text key={d} style={styles.weekDayText}>
+              {d}
+            </Text>
+          ))}
+        </View>
 
-              return (
+        {/* Grid of Days */}
+        <View style={styles.daysGrid}>
+          {days.map((dayNum, idx) => {
+            if (dayNum === null) {
+              return <View key={`empty-${idx}`} style={styles.dayCellWrap} />;
+            }
+            const dateStr = currentMonth.clone().date(dayNum).format('YYYY-MM-DD');
+            const isSelected = dateStr === selectedStart;
+            const isToday = dateStr === todayStr;
+
+            return (
+              <View key={`day-${dayNum}`} style={styles.dayCellWrap}>
                 <TouchableOpacity
-                  key={`day-${dayNum}`}
+                  activeOpacity={0.75}
+                  accessibilityRole="button"
                   style={[
                     styles.dayCell,
-                    isSelected && { backgroundColor: theme.colors.primary, borderRadius: 20 },
+                    isToday && !isSelected && styles.todayCell,
+                    isSelected && styles.selectedCell,
                   ]}
                   onPress={() => handleDatePress(dateStr)}
                 >
                   <Text
                     style={[
                       styles.dayText,
-                      isSelected && { color: '#FFFFFF', fontWeight: 'bold' },
-                      isToday && !isSelected && { color: theme.colors.primary, fontWeight: 'bold' },
+                      isToday && !isSelected && styles.todayText,
+                      isSelected && styles.selectedText,
                     ]}
                   >
                     {dayNum}
                   </Text>
                 </TouchableOpacity>
-              );
-            })}
-          </View>
-        </TouchableOpacity>
-      </TouchableOpacity>
+              </View>
+            );
+          })}
+        </View>
+      </View>
     </Modal>
   );
 };
 
 const getStyles = (theme: Theme) =>
   StyleSheet.create({
-    modalOverlay: {
-      flex: 1,
-      backgroundColor: 'rgba(0, 0, 0, 0.5)',
-      justifyContent: 'center',
+    handleWrap: {
       alignItems: 'center',
-      paddingHorizontal: 16,
+      paddingTop: 10,
+      paddingBottom: 10,
     },
-    calendarModalContainer: {
-      width: '100%',
-      backgroundColor: theme.colors.surface,
-      borderRadius: 16,
-      padding: 16,
-      ...getShadow(8, '#000000', 0.2),
+    handle: {
+      width: 36,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: theme.colors.border,
+    },
+    content: {
+      paddingHorizontal: 16,
+      paddingBottom: 14,
     },
     monthHeader: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      marginBottom: 16,
+      marginBottom: 12,
     },
     monthTitle: {
       fontFamily: FontFamily.bold,
-      fontSize: rfValue(16),
+      fontSize: rfValue(14.5),
       color: theme.colors.text,
+      fontVariant: ['tabular-nums'],
     },
     arrowBox: {
       width: 36,
       height: 36,
-      borderRadius: 18,
-      backgroundColor: theme.colors.subtleSurface || theme.colors.inputBackground,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.background,
       justifyContent: 'center',
       alignItems: 'center',
     },
     weekRow: {
       flexDirection: 'row',
-      justifyContent: 'space-around',
-      marginBottom: 8,
+      paddingBottom: 8,
+      marginBottom: 6,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.colors.border,
     },
     weekDayText: {
-      width: 36,
+      width: '14.2857%',
       textAlign: 'center',
       fontFamily: FontFamily.medium,
-      fontSize: rfValue(12),
+      fontSize: rfValue(11.5),
       color: theme.colors.textSecondary,
     },
     daysGrid: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      justifyContent: 'space-around',
+    },
+    dayCellWrap: {
+      width: '14.2857%',
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 3,
     },
     dayCell: {
       width: 36,
       height: 36,
+      borderRadius: 10,
       justifyContent: 'center',
       alignItems: 'center',
-      marginVertical: 2,
+    },
+    todayCell: {
+      borderWidth: 1,
+      borderColor: theme.colors.primary,
+    },
+    selectedCell: {
+      backgroundColor: theme.colors.primary,
     },
     dayText: {
-      fontFamily: FontFamily.body,
-      fontSize: rfValue(14),
+      fontFamily: FontFamily.medium,
+      fontSize: rfValue(13),
       color: theme.colors.text,
+      fontVariant: ['tabular-nums'],
+    },
+    todayText: {
+      fontFamily: FontFamily.bold,
+      color: theme.colors.primary,
+    },
+    selectedText: {
+      fontFamily: FontFamily.bold,
+      color: '#FFFFFF',
     },
   });
 

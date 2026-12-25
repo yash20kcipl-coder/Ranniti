@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { View, StyleSheet, TouchableOpacity, Text, Modal } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, Text } from 'react-native';
+import { Modal } from '../Modal';
 import { MaterialDesignIcons } from '../MaterialDesignIcons';
 import { checkMultiple, requestMultiple, openSettings } from 'react-native-permissions';
 import permissionsConfig from './permissionsConfig';
@@ -8,7 +9,15 @@ import { useLanguage } from '../../languages';
 import { Theme } from '../../constants/theme';
 import { FontFamily } from '../../utils/typography';
 import { rfValue } from '../../utils/responsive';
-import { getShadow } from '../../utils/shadow';
+
+const PERMISSION_ICONS: Record<PermissionsPopUpProps['type'], string> = {
+  location: 'map-marker-outline',
+  camera: 'camera-outline',
+  storage: 'file-document-outline',
+  notifications: 'shield',
+  microphone: 'shield',
+  contacts: 'account-outline',
+};
 
 interface PermissionsPopUpProps {
   type: 'location' | 'camera' | 'storage' | 'notifications' | 'microphone' | 'contacts';
@@ -127,138 +136,142 @@ export const PermissionsPopUp: React.FC<PermissionsPopUpProps> = ({
   };
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={handleClose}
-    >
-      <TouchableOpacity
-        style={styles.overlay}
-        activeOpacity={1}
-        onPress={handleClose}
-      >
-        <TouchableOpacity
-          activeOpacity={1}
-          style={styles.cardContainer}
-        >
-          {/* Header */}
-          <View style={styles.header}>
+    <Modal visible={visible} position="bottom" onDismiss={handleClose}>
+      <View style={styles.handleWrap}>
+        <View style={styles.handle} />
+      </View>
+
+      <View style={styles.content}>
+        <View style={styles.topRow}>
+          <View style={styles.iconWell}>
+            <MaterialDesignIcons
+              name={PERMISSION_ICONS[type] || 'shield'}
+              size={22}
+              color={theme.colors.primary}
+            />
+          </View>
+          <View style={styles.textCol}>
             <Text style={styles.title}>{permissionState.title}</Text>
-            <TouchableOpacity onPress={handleClose} style={styles.closeBtn}>
-              <MaterialDesignIcons name="close" size={20} color={theme.colors.textSecondary} />
-            </TouchableOpacity>
-          </View>
-
-          {/* Body */}
-          <View style={styles.body}>
             <Text style={styles.description}>{permissionState.description}</Text>
-            {!!permissionState.blockedText && (
-              <Text style={styles.blockedText}>{permissionState.blockedText}</Text>
-            )}
           </View>
+        </View>
 
-          {/* Footer Buttons */}
-          <View style={styles.footer}>
-            <TouchableOpacity
-              onPress={handleClose}
-              style={[styles.btn, styles.cancelBtn]}
-            >
-              <Text style={[styles.btnText, styles.cancelBtnText]}>{t('cancel')}</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={handleRequest}
-              style={[styles.btn, styles.primaryBtn]}
-            >
-              <Text style={[styles.btnText, styles.primaryBtnText]}>
-                {permissionState.blockedText ? 'Open Settings' : 'Allow'}
-              </Text>
-            </TouchableOpacity>
+        {Boolean(permissionState.blockedText) && (
+          <View style={styles.blockedBox}>
+            <Text style={styles.blockedText}>{permissionState.blockedText}</Text>
           </View>
-        </TouchableOpacity>
-      </TouchableOpacity>
+        )}
+
+        <View style={styles.footer}>
+          <TouchableOpacity
+            onPress={handleClose}
+            activeOpacity={0.75}
+            style={[styles.btn, styles.cancelBtn]}
+          >
+            <Text style={[styles.btnText, styles.cancelBtnText]}>{t('cancel')}</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={handleRequest}
+            activeOpacity={0.8}
+            style={[styles.btn, styles.primaryBtn]}
+          >
+            <Text style={[styles.btnText, styles.primaryBtnText]}>
+              {permissionState.blockedText ? 'Open Settings' : 'Allow'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </View>
     </Modal>
   );
 };
 
 const getStyles = (theme: Theme) => StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.4)',
-    justifyContent: 'center',
+  handleWrap: {
     alignItems: 'center',
-    paddingHorizontal: 24,
-  },
-  cardContainer: {
-    width: '100%',
-    backgroundColor: theme.colors.surface,
-    borderRadius: 20,
-    padding: 20,
-    ...getShadow(4, theme.colors.shadowColor, 0.15),
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
+    paddingTop: 10,
     paddingBottom: 12,
-    marginBottom: 16,
+  },
+  handle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: theme.colors.border,
+  },
+  content: {
+    paddingHorizontal: 16,
+    paddingBottom: 16,
+    gap: 16,
+  },
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  iconWell: {
+    width: 44,
+    height: 44,
+    borderRadius: 10,
+    backgroundColor: theme.colors.vegBackground,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  textCol: {
+    flex: 1,
+    gap: 3,
   },
   title: {
-    fontSize: rfValue(15),
-    fontFamily: FontFamily.heading,
+    fontSize: rfValue(14.5),
+    fontFamily: FontFamily.bold,
     color: theme.colors.text,
   },
-  closeBtn: {
-    padding: 4,
-  },
-  body: {
-    marginBottom: 20,
-  },
   description: {
-    fontSize: rfValue(13),
+    fontSize: rfValue(12.5),
     fontFamily: FontFamily.body,
     color: theme.colors.textSecondary,
+    lineHeight: rfValue(18),
+  },
+  blockedBox: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: theme.colors.secondaryLight,
   },
   blockedText: {
-    fontSize: rfValue(12.5),
+    fontSize: rfValue(12),
     fontFamily: FontFamily.medium,
     color: theme.colors.error,
-    marginTop: 12,
     textAlign: 'center',
   },
   footer: {
     flexDirection: 'row',
-    gap: 12,
+    gap: 10,
   },
   btn: {
     flex: 1,
-    height: 46,
-    borderRadius: 12,
+    height: 42,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
   },
   cancelBtn: {
-    backgroundColor: 'transparent',
+    backgroundColor: theme.colors.background,
+    borderWidth: 1,
     borderColor: theme.colors.border,
   },
   cancelBtnText: {
     color: theme.colors.textSecondary,
-    fontFamily: FontFamily.medium,
+    fontFamily: FontFamily.bold,
   },
   primaryBtn: {
     backgroundColor: theme.colors.primary,
-    borderColor: theme.colors.primary,
   },
   primaryBtnText: {
     color: '#FFFFFF',
-    fontFamily: FontFamily.bodyBold,
+    fontFamily: FontFamily.bold,
   },
   btnText: {
-    fontSize: rfValue(13.5),
+    fontSize: rfValue(13),
   },
 });
 export default PermissionsPopUp;

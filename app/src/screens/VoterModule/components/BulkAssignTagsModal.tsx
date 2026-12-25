@@ -1,16 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
-import {
-  Tag,
-  X,
-  PlusCircle,
-  MinusCircle,
-  ArrowLeftRight,
-  Users,
-  Home,
-  Check,
-} from 'lucide-react-native';
 import { Modal } from '../../../components/Modal';
+import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
 import { getVoterTagOptions } from '../../../constants/dropdownOptions';
 import { useLanguage } from '../../../languages';
 import { useAppTheme } from '../../../hooks/useAppTheme';
@@ -44,195 +35,138 @@ export const BulkAssignTagsModal: React.FC<BulkAssignTagsModalProps> = ({
   const { t } = useLanguage();
   const { theme, styles } = useAppTheme(createStyles);
 
-  const modes: Array<{
-    key: 'add' | 'remove' | 'replace';
-    label: string;
-    desc: string;
-    IconComp: any;
-    activeColor: string;
-    activeBg: string;
-  }> = [
-    {
-      key: 'add',
-      label: t('addTags'),
-      desc: t('addTagsDesc'),
-      IconComp: PlusCircle,
-      activeColor: '#4F46E5',
-      activeBg: '#EEF2FF',
-    },
-    {
-      key: 'remove',
-      label: t('removeTags'),
-      desc: t('removeTagsDesc'),
-      IconComp: MinusCircle,
-      activeColor: '#DC2626',
-      activeBg: '#FEF2F2',
-    },
-    {
-      key: 'replace',
-      label: t('replaceTags'),
-      desc: t('replaceTagsDesc'),
-      IconComp: ArrowLeftRight,
-      activeColor: '#D97706',
-      activeBg: '#FFFBEB',
-    },
+  const modes: Array<{ key: 'add' | 'remove' | 'replace'; label: string }> = [
+    { key: 'add', label: t('addTags') },
+    { key: 'remove', label: t('removeTags') },
+    { key: 'replace', label: t('replaceTags') },
   ];
 
-  const activeModeObj = modes.find((m) => m.key === mode) || modes[0];
   const tagOptions = getVoterTagOptions(t);
 
   return (
-    <Modal
-      visible={visible}
-      onDismiss={onDismiss}
-      contentContainerStyle={styles.modalCard}
-    >
-      <View style={styles.container}>
-        {/* Header */}
-        <View style={styles.header}>
-          <View style={styles.headerLeft}>
-            <View style={styles.headerIcon}>
-              <Tag {...({ size: 18, color: theme.colors.primary } as any)} />
-            </View>
-            <View style={styles.headerTextWrap}>
-              <Text style={styles.title}>{t('assignTags')}</Text>
-              <Text style={styles.subtitle}>
-                {selectedCount} {t('votersCount')}
-              </Text>
-            </View>
-          </View>
-          <TouchableOpacity onPress={onDismiss} style={styles.closeBtn}>
-            <X {...({ size: 20, color: theme.colors.textSecondary } as any)} />
-          </TouchableOpacity>
+    <Modal visible={visible} position="bottom" onDismiss={onDismiss}>
+      <View style={styles.sheetHandleWrap}>
+        <View style={[styles.sheetHandle, { backgroundColor: theme.colors.border }]} />
+      </View>
+
+      {/* Mode Selector + Selected Count */}
+      <View style={styles.modeSection}>
+        <View style={styles.modeHeaderRow}>
+          <Text style={styles.sectionLabel}>{t('actionModeLabel')}</Text>
+          <Text style={styles.countText}>
+            {selectedCount} {t('votersCount')}
+          </Text>
         </View>
+        <View style={styles.segmentedBar}>
+          {modes.map((m) => {
+            const active = mode === m.key;
+            const activeColor = m.key === 'remove' ? theme.colors.error : theme.colors.primary;
+            return (
+              <TouchableOpacity
+                key={m.key}
+                activeOpacity={0.75}
+                onPress={() => onModeChange(m.key)}
+                style={[styles.segmentBtn, active && styles.segmentBtnActive]}
+              >
+                <Text
+                  style={[
+                    styles.segmentText,
+                    active && { color: activeColor, fontFamily: FontFamily.bold },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {m.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </View>
 
-        <View style={styles.body}>
-          {/* Action Mode Segmented Control */}
-          <View style={styles.section}>
-            <Text style={styles.sectionLabel}>{t('actionModeLabel')}</Text>
-            <View style={styles.modeGrid}>
-              {modes.map((m) => {
-                const active = mode === m.key;
-                const IconComp = m.IconComp;
-                return (
-                  <TouchableOpacity
-                    key={m.key}
-                    activeOpacity={0.8}
-                    onPress={() => onModeChange(m.key)}
-                    style={[
-                      styles.modeChip,
-                      active && {
-                        borderColor: m.activeColor,
-                        backgroundColor: m.activeBg,
-                      },
-                    ]}
-                  >
-                    <IconComp
-                      {...({ size: 14, color: active ? m.activeColor : theme.colors.textSecondary } as any)}
-                    />
-                    <Text
-                      style={[
-                        styles.modeChipText,
-                        active && { color: m.activeColor, fontFamily: FontFamily.bodyBold },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {m.label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-            <Text style={styles.modeHint}>{activeModeObj.desc}</Text>
-          </View>
+      {/* Flat Tag Rows */}
+      <View style={styles.tagList}>
+        {tagOptions.map((opt, idx) => {
+          const active = selectedTags.includes(opt.id);
+          const isLast = idx === tagOptions.length - 1;
+          const iconName = opt.id === 'booth_team' ? 'users' : 'home';
 
-          {/* Tag Cards */}
-          <View style={styles.section}>
-            <Text style={styles.sectionLabel}>{t('selectTagsToApply')}</Text>
-            <View style={styles.tagList}>
-              {tagOptions.map((opt) => {
-                const active = selectedTags.includes(opt.id);
-                const isBoothTeam = opt.id === 'booth_team';
-                const accentColor = isBoothTeam ? '#059669' : '#0284C7';
-                const accentBg = isBoothTeam ? '#ECFDF5' : '#F0F9FF';
-                const accentBorder = isBoothTeam ? '#A7F3D0' : '#BAE6FD';
-                const desc = isBoothTeam ? t('boothTeamDesc') : t('villageLeaderDesc');
-                const TagIcon = isBoothTeam ? Users : Home;
-
-                return (
-                  <TouchableOpacity
-                    key={opt.id}
-                    activeOpacity={0.8}
-                    onPress={() => onToggleTag(opt.id)}
-                    style={[
-                      styles.tagCard,
-                      active && {
-                        borderColor: accentColor,
-                        backgroundColor: accentBg,
-                      },
-                    ]}
-                  >
-                    <View
-                      style={[
-                        styles.tagIconBox,
-                        {
-                          backgroundColor: active ? '#FFFFFF' : accentBg,
-                          borderColor: accentBorder,
-                        },
-                      ]}
-                    >
-                      <TagIcon {...({ size: 18, color: accentColor } as any)} />
-                    </View>
-
-                    <View style={styles.tagTextCol}>
-                      <Text style={[styles.tagTitle, active && { color: accentColor }]}>
-                        {opt.label}
-                      </Text>
-                      <Text style={styles.tagDesc}>{desc}</Text>
-                    </View>
-
-                    <View
-                      style={[
-                        styles.checkCircle,
-                        active && {
-                          backgroundColor: accentColor,
-                          borderColor: accentColor,
-                        },
-                      ]}
-                    >
-                      {active && <Check {...({ size: 13, color: '#FFFFFF' } as any)} />}
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-
-          {/* Footer Actions */}
-          <View style={styles.actionsRow}>
-            <TouchableOpacity style={styles.cancelBtn} onPress={onDismiss} disabled={loading}>
-              <Text style={styles.cancelBtnText}>{t('cancel')}</Text>
-            </TouchableOpacity>
+          return (
             <TouchableOpacity
+              key={opt.id}
+              activeOpacity={0.75}
+              onPress={() => onToggleTag(opt.id)}
               style={[
-                styles.submitBtn,
-                mode === 'remove' && { backgroundColor: '#DC2626' },
-                loading && styles.submitBtnDisabled,
+                styles.tagRow,
+                {
+                  backgroundColor: active ? theme.colors.vegBackground : theme.colors.surface,
+                  borderBottomWidth: isLast ? 0 : 1,
+                  borderBottomColor: theme.colors.border,
+                },
               ]}
-              onPress={onConfirm}
-              disabled={loading}
             >
-              <Text style={[styles.submitBtnText, loading && { opacity: 0 }]}>
-                {mode === 'remove' ? t('removeTags') : t('applyTagsBtn')}
+              <View style={styles.tagIconWrap}>
+                <MaterialDesignIcons
+                  name={iconName}
+                  size={16}
+                  color={active ? theme.colors.primary : theme.colors.textSecondary}
+                />
+              </View>
+
+              <Text
+                style={[
+                  styles.tagLabel,
+                  active && { color: theme.colors.primary, fontFamily: FontFamily.bold },
+                ]}
+                numberOfLines={1}
+              >
+                {opt.label}
               </Text>
-              {loading && (
-                <View style={[StyleSheet.absoluteFill, { justifyContent: 'center', alignItems: 'center' }]} pointerEvents="none">
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                </View>
-              )}
+
+              <View
+                style={[
+                  styles.checkbox,
+                  {
+                    borderColor: active ? theme.colors.primary : theme.colors.border,
+                    backgroundColor: active ? theme.colors.primary : 'transparent',
+                  },
+                ]}
+              >
+                {active && <MaterialDesignIcons name="check" size={13} color="#FFFFFF" />}
+              </View>
             </TouchableOpacity>
-          </View>
-        </View>
+          );
+        })}
+      </View>
+
+      {/* Footer Actions */}
+      <View style={styles.footer}>
+        <TouchableOpacity
+          style={styles.cancelBtn}
+          onPress={onDismiss}
+          disabled={loading}
+          activeOpacity={0.75}
+        >
+          <Text style={styles.cancelBtnText}>{t('cancel')}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[
+            styles.submitBtn,
+            mode === 'remove' && { backgroundColor: theme.colors.error },
+            loading && styles.submitBtnDisabled,
+          ]}
+          onPress={onConfirm}
+          disabled={loading}
+          activeOpacity={0.8}
+        >
+          <Text style={[styles.submitBtnText, loading && styles.hiddenText]}>
+            {mode === 'remove' ? t('removeTags') : t('applyTagsBtn')}
+          </Text>
+          {loading && (
+            <View style={styles.spinnerOverlay} pointerEvents="none">
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            </View>
+          )}
+        </TouchableOpacity>
       </View>
     </Modal>
   );
@@ -240,173 +174,139 @@ export const BulkAssignTagsModal: React.FC<BulkAssignTagsModalProps> = ({
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    modalCard: {
-      width: '92%',
-      maxWidth: 420,
-      padding: 18,
-      borderRadius: 16,
+    sheetHandleWrap: {
+      alignItems: 'center',
+      paddingTop: 10,
+      paddingBottom: 6,
     },
-    container: {
-      width: '100%',
+    sheetHandle: {
+      width: 36,
+      height: 4,
+      borderRadius: 2,
     },
-    header: {
+    modeSection: {
+      paddingHorizontal: 16,
+      paddingTop: 4,
+      paddingBottom: 10,
+      gap: 8,
+    },
+    modeHeaderRow: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      marginBottom: 16,
-    },
-    headerLeft: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 10,
-      flex: 1,
-    },
-    headerIcon: {
-      width: 36,
-      height: 36,
-      borderRadius: 10,
-      backgroundColor: theme.colors.background,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    headerTextWrap: {
-      flex: 1,
-    },
-    title: {
-      fontSize: rfValue(16),
-      fontFamily: FontFamily.heading,
-      color: theme.colors.text,
-    },
-    subtitle: {
-      fontSize: rfValue(12),
-      fontFamily: FontFamily.body,
-      color: theme.colors.textSecondary,
-      marginTop: 1,
-    },
-    closeBtn: {
-      padding: 4,
-    },
-    body: {
-      width: '100%',
-      gap: 16,
-    },
-    section: {
-      width: '100%',
-      gap: 8,
     },
     sectionLabel: {
       fontSize: rfValue(11),
-      fontFamily: FontFamily.bodyBold,
+      fontFamily: FontFamily.bold,
       color: theme.colors.textSecondary,
       textTransform: 'uppercase',
       letterSpacing: 0.5,
     },
-    modeGrid: {
-      flexDirection: 'row',
-      gap: 8,
-    },
-    modeChip: {
-      flex: 1,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 5,
-      paddingVertical: 10,
-      paddingHorizontal: 6,
-      borderRadius: 10,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.surface,
-    },
-    modeChipText: {
+    countText: {
       fontSize: rfValue(11.5),
       fontFamily: FontFamily.medium,
       color: theme.colors.textSecondary,
+      fontVariant: ['tabular-nums'],
     },
-    modeHint: {
-      fontSize: rfValue(11),
-      fontFamily: FontFamily.body,
+    segmentedBar: {
+      flexDirection: 'row',
+      backgroundColor: theme.colors.inputBackground,
+      borderRadius: 9,
+      padding: 3,
+      gap: 3,
+    },
+    segmentBtn: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 8,
+      borderRadius: 7,
+    },
+    segmentBtnActive: {
+      backgroundColor: theme.colors.surface,
+    },
+    segmentText: {
+      fontSize: rfValue(12),
+      fontFamily: FontFamily.medium,
       color: theme.colors.textSecondary,
     },
     tagList: {
-      gap: 10,
+      borderTopWidth: 1,
+      borderTopColor: theme.colors.border,
     },
-    tagCard: {
+    tagRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 12,
-      padding: 12,
-      borderRadius: 12,
-      borderWidth: 1.5,
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.surface,
+      paddingHorizontal: 16,
+      paddingVertical: 13,
     },
-    tagIconBox: {
-      width: 40,
-      height: 40,
-      borderRadius: 10,
-      borderWidth: 1,
+    tagIconWrap: {
+      width: 32,
+      height: 32,
+      borderRadius: 8,
+      backgroundColor: theme.colors.inputBackground,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    tagTextCol: {
+    tagLabel: {
       flex: 1,
-      minWidth: 0,
-      gap: 2,
-    },
-    tagTitle: {
       fontSize: rfValue(13.5),
-      fontFamily: FontFamily.bodyBold,
+      fontFamily: FontFamily.medium,
       color: theme.colors.text,
     },
-    tagDesc: {
-      fontSize: rfValue(11),
-      fontFamily: FontFamily.body,
-      color: theme.colors.textSecondary,
-    },
-    checkCircle: {
-      width: 22,
-      height: 22,
-      borderRadius: 11,
+    checkbox: {
+      width: 20,
+      height: 20,
+      borderRadius: 6,
       borderWidth: 1.5,
-      borderColor: theme.colors.border,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: theme.colors.surface,
     },
-    actionsRow: {
+    footer: {
       flexDirection: 'row',
       gap: 10,
-      marginTop: 4,
+      paddingHorizontal: 16,
+      paddingTop: 12,
+      paddingBottom: 12,
+      borderTopWidth: 1,
+      borderTopColor: theme.colors.border,
     },
     cancelBtn: {
       flex: 1,
-      paddingVertical: 12,
+      height: 42,
       borderRadius: 10,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.inputBackground,
       alignItems: 'center',
+      justifyContent: 'center',
     },
     cancelBtnText: {
       fontSize: rfValue(13),
-      fontFamily: FontFamily.medium,
+      fontFamily: FontFamily.bold,
       color: theme.colors.textSecondary,
     },
     submitBtn: {
       flex: 2,
-      paddingVertical: 12,
+      height: 42,
       borderRadius: 10,
       backgroundColor: theme.colors.primary,
       alignItems: 'center',
+      justifyContent: 'center',
     },
     submitBtnDisabled: {
       opacity: 0.6,
     },
     submitBtnText: {
       fontSize: rfValue(13),
-      fontFamily: FontFamily.bodyBold,
+      fontFamily: FontFamily.bold,
       color: '#FFFFFF',
+    },
+    hiddenText: {
+      opacity: 0,
+    },
+    spinnerOverlay: {
+      ...StyleSheet.absoluteFill,
+      justifyContent: 'center',
+      alignItems: 'center',
     },
   });

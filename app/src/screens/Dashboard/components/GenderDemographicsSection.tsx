@@ -1,11 +1,11 @@
-import React, { memo } from 'react';
+import React, { memo, useState } from 'react';
 import { useLanguage } from '../../../languages';
 import { PieChart } from 'react-native-chart-kit';
 import { rfValue } from '../../../utils/responsive';
-import { Users, Calendar } from 'lucide-react-native';
 import { SectionContainer } from './SectionContainer';
 import { FontFamily } from '../../../utils/typography';
 import { useAppTheme } from '../../../hooks/useAppTheme';
+import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
 import { View, Text, StyleSheet, Dimensions, TouchableOpacity } from 'react-native';
 
 export interface GenderDemographicsProps {
@@ -19,271 +19,215 @@ export interface GenderDemographicsProps {
     adult: number; // 31-50
     senior: number; // 50+
   };
-  turnoutData?: {
-    votedCount: number;
-    totalVoters: number;
-  };
   onPressGender?: () => void;
   onPressAge?: () => void;
-  onPressTurnout?: () => void;
 }
 
-const screenWidth = Dimensions.get('window').width - 48;
+const CHART_WIDTH = Dimensions.get('window').width - 48;
+const CHART_HEIGHT = 136;
+const PADDING_LEFT = 15;
+const DONUT_HOLE_SIZE = 58;
 
 export const GenderDemographicsSection: React.FC<GenderDemographicsProps> = memo(({
   onPressAge,
   onPressGender,
-  onPressTurnout,
   ageData = { youth: 0, adult: 0, senior: 0 },
   genderData = { male: 0, female: 0, other: 0 },
-  turnoutData = { votedCount: 0, totalVoters: 0 },
 }) => {
   const { t } = useLanguage();
   const { theme } = useAppTheme(() => ({}));
+  const isDark = theme.colors.background === '#0F172A';
+  const [activeTab, setActiveTab] = useState<'gender' | 'age'>('gender');
 
-  const maleCount = genderData.male;
-  const femaleCount = genderData.female;
-  const otherCount = genderData.other;
-  const totalGender = maleCount + femaleCount + otherCount || 1;
+  const legendColor = theme.colors.textSecondary || '#64748B';
+  const toggleBg = isDark ? '#0F172A' : '#F1F5F9';
+  const toggleActiveBg = isDark ? '#1E293B' : '#FFFFFF';
+  const toggleBorder = isDark ? '#334155' : '#E2E8F0';
 
-  const malePercent = Math.round((maleCount / totalGender) * 100);
-  const femalePercent = Math.round((femaleCount / totalGender) * 100);
-  const otherPercent = (100 - malePercent - femalePercent);
-
-  const votedPercent = turnoutData.totalVoters > 0
-    ? Math.round((turnoutData.votedCount / turnoutData.totalVoters) * 100)
-    : 0;
-
-  const pieChartData = [
+  const genderChartData = [
     {
       name: t('male'),
-      population: maleCount,
+      population: genderData.male,
       color: '#2563EB',
-      legendFontColor: '#475569',
-      legendFontSize: rfValue(10.5),
+      legendFontColor: legendColor,
+      legendFontSize: rfValue(11),
     },
     {
       name: t('female'),
-      population: femaleCount,
+      population: genderData.female,
       color: '#EC4899',
-      legendFontColor: '#475569',
-      legendFontSize: rfValue(10.5),
+      legendFontColor: legendColor,
+      legendFontSize: rfValue(11),
     },
     {
       name: t('otherGender'),
-      population: otherCount,
+      population: genderData.other,
       color: '#8B5CF6',
-      legendFontColor: '#475569',
-      legendFontSize: rfValue(10.5),
+      legendFontColor: legendColor,
+      legendFontSize: rfValue(11),
     },
   ];
 
   const ageChartData = [
     {
-      name: 'Youth (18-30)',
+      name: '18-30',
       population: ageData.youth,
       color: '#10B981',
-      legendFontColor: '#475569',
-      legendFontSize: rfValue(10.5),
+      legendFontColor: legendColor,
+      legendFontSize: rfValue(11),
     },
     {
-      name: 'Adult (31-50)',
+      name: '31-50',
       population: ageData.adult,
       color: '#0284C7',
-      legendFontColor: '#475569',
-      legendFontSize: rfValue(10.5),
+      legendFontColor: legendColor,
+      legendFontSize: rfValue(11),
     },
     {
-      name: 'Senior (50+)',
+      name: '50+',
       population: ageData.senior,
       color: '#F59E0B',
-      legendFontColor: '#475569',
-      legendFontSize: rfValue(10.5),
+      legendFontColor: legendColor,
+      legendFontSize: rfValue(11),
     },
   ];
 
   const totalAgeVoters = ageData.youth + ageData.adult + ageData.senior;
+  const chartConfig = {
+    backgroundColor: theme.colors.surface,
+    backgroundGradientFrom: theme.colors.surface,
+    backgroundGradientTo: theme.colors.surface,
+    color: (opacity = 1) => `rgba(0, 0, 0, ${opacity})`,
+  };
+
+  const tabToggle = (
+    <View
+      style={[
+        styles.toggleGroup,
+        { backgroundColor: toggleBg, borderColor: toggleBorder },
+      ]}
+    >
+      <TouchableOpacity
+        activeOpacity={0.8}
+        onPress={() => setActiveTab('gender')}
+        style={[
+          styles.toggleBtn,
+          activeTab === 'gender' && { backgroundColor: toggleActiveBg },
+        ]}
+      >
+        <Text
+          style={[
+            styles.toggleText,
+            { color: activeTab === 'gender' ? theme.colors.primary : theme.colors.textSecondary },
+          ]}
+        >
+          {t('gender')}
+        </Text>
+      </TouchableOpacity>
+      <TouchableOpacity
+        activeOpacity={0.8}
+        onPress={() => setActiveTab('age')}
+        style={[
+          styles.toggleBtn,
+          activeTab === 'age' && { backgroundColor: toggleActiveBg },
+        ]}
+      >
+        <Text
+          style={[
+            styles.toggleText,
+            { color: activeTab === 'age' ? theme.colors.primary : theme.colors.textSecondary },
+          ]}
+        >
+          {t('ageShort')}
+        </Text>
+      </TouchableOpacity>
+    </View>
+  );
+
+  const handlePressChart = activeTab === 'gender' ? onPressGender : onPressAge;
 
   return (
-    <View style={styles.outerWrapper}>
-      {/* 1. Gender Demographics Section */}
-      <SectionContainer
-        accentColor="#2563EB"
-        onPressHeader={onPressGender}
-        subtitle={t('genderSubtitle')}
-        title={t('genderDemographics')}
-        icon={<Users {...({ size: 18, color: '#2563EB' } as any)} />}
+    <SectionContainer
+      title={t('demographicsTitle')}
+      icon={<MaterialDesignIcons name="gender" size={14} color={theme.colors.primary} />}
+      rightElement={tabToggle}
+      contentStyle={styles.cardBody}
+    >
+      <TouchableOpacity
+        onPress={handlePressChart}
+        style={styles.chartWrapper}
+        activeOpacity={handlePressChart ? 0.85 : 1}
       >
-        <TouchableOpacity
-          onPress={onPressGender}
-          style={styles.container}
-          activeOpacity={onPressGender ? 0.85 : 1}
-        >
-          {/* Pie Chart Representation */}
-          <View style={styles.chartWrapper}>
-            <PieChart
-              data={pieChartData}
-              width={screenWidth}
-              height={160}
-              chartConfig={{
-                backgroundColor: '#ffffff',
-                backgroundGradientFrom: '#ffffff',
-                backgroundGradientTo: '#ffffff',
-                color: (opacity = 1) => `rgba(0, 0, 0, ${opacity})`,
-              }}
-              accessor={"population"}
-              backgroundColor={"transparent"}
-              paddingLeft={"15"}
-              absolute
-            />
+        <PieChart
+          data={activeTab === 'gender' ? genderChartData : ageChartData}
+          width={CHART_WIDTH}
+          height={CHART_HEIGHT}
+          chartConfig={chartConfig}
+          accessor="population"
+          backgroundColor="transparent"
+          paddingLeft={String(PADDING_LEFT)}
+          absolute
+        />
+        {activeTab === 'age' && (
+          <View
+            pointerEvents="none"
+            style={[
+              styles.donutCenter,
+              {
+                backgroundColor: theme.colors.surface,
+                left: CHART_WIDTH / 4 + PADDING_LEFT - DONUT_HOLE_SIZE / 2,
+                top: (CHART_HEIGHT - DONUT_HOLE_SIZE) / 2,
+              },
+            ]}
+          >
+            <Text style={[styles.donutCenterValue, { color: theme.colors.text }]}>
+              {totalAgeVoters.toLocaleString()}
+            </Text>
           </View>
-        </TouchableOpacity>
-      </SectionContainer>
-
-      {/* 2. Age Group Demographics Section */}
-      <SectionContainer
-        title={t('ageGroupAnalytics')}
-        subtitle={t('ageGroupSubtitle')}
-        icon={<Calendar {...({ size: 18, color: '#10B981' } as any)} />}
-        accentColor="#10B981"
-        onPressHeader={onPressAge}
-      >
-        <TouchableOpacity
-          activeOpacity={onPressAge ? 0.85 : 1}
-          onPress={onPressAge}
-          style={styles.container}
-        >
-          {/* Donut Chart Representation */}
-          <View style={styles.chartWrapper}>
-            <PieChart
-              data={ageChartData}
-              width={screenWidth}
-              height={165}
-              chartConfig={{
-                backgroundColor: '#ffffff',
-                backgroundGradientFrom: '#ffffff',
-                backgroundGradientTo: '#ffffff',
-                color: (opacity = 1) => `rgba(0, 0, 0, ${opacity})`,
-              }}
-              accessor={"population"}
-              backgroundColor={"transparent"}
-              paddingLeft={"15"}
-              absolute
-            />
-            {/* Donut Hole Overlay */}
-            <View style={styles.donutCenter}>
-              <Text style={styles.donutCenterValue}>{totalAgeVoters.toLocaleString()}</Text>
-              <Text style={styles.donutCenterLabel}>{t('total') || 'Total'}</Text>
-            </View>
-          </View>
-        </TouchableOpacity>
-      </SectionContainer>
-    </View>
+        )}
+      </TouchableOpacity>
+    </SectionContainer>
   );
 });
 
 export default GenderDemographicsSection;
 
 const styles = StyleSheet.create({
-  outerWrapper: {
-    gap: 16,
+  cardBody: {
+    paddingVertical: 4,
   },
-  container: {
-    gap: 12,
-    marginTop: 4,
+  toggleGroup: {
+    flexDirection: 'row',
+    borderRadius: 8,
+    padding: 2,
+    borderWidth: 1,
+    gap: 2,
+  },
+  toggleBtn: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  toggleText: {
+    fontFamily: FontFamily.bold,
+    fontSize: rfValue(11),
   },
   chartWrapper: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginVertical: 4,
     position: 'relative',
   },
   donutCenter: {
     position: 'absolute',
-    left: (screenWidth / 4) - 25,
-    width: 62,
-    height: 62,
-    borderRadius: 31,
-    backgroundColor: '#FFFFFF',
+    width: DONUT_HOLE_SIZE,
+    height: DONUT_HOLE_SIZE,
+    borderRadius: DONUT_HOLE_SIZE / 2,
     alignItems: 'center',
     justifyContent: 'center',
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 2,
   },
   donutCenterValue: {
     fontFamily: FontFamily.bold,
-    fontSize: rfValue(10.5),
-    color: '#0F172A',
-  },
-  donutCenterLabel: {
-    fontFamily: FontFamily.medium,
-    fontSize: rfValue(8.5),
-    color: '#64748B',
-  },
-  progressTrack: {
-    height: 10,
-    borderRadius: 5,
-    flexDirection: 'row',
-    overflow: 'hidden',
-  },
-  progressSegment: {
-    height: '100%',
-  },
-  statGrid: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  statCard: {
-    flex: 1,
-    padding: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-    gap: 2,
-  },
-  statHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  dot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-  },
-  statTitle: {
-    fontFamily: FontFamily.medium,
-    fontSize: rfValue(10.5),
-    color: '#475569',
-  },
-  ageCategoryTitle: {
-    fontFamily: FontFamily.bold,
-    fontSize: rfValue(10.5),
-    color: '#334155',
-  },
-  statValue: {
-    fontFamily: FontFamily.bold,
-    fontSize: rfValue(13),
-    color: '#0F172A',
-    marginTop: 2,
-  },
-  statPercent: {
-    fontFamily: FontFamily.medium,
-    fontSize: rfValue(10),
-    color: '#64748B',
-  },
-  turnoutHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  turnoutLabel: {
-    fontFamily: FontFamily.medium,
     fontSize: rfValue(11),
-  },
-  boldText: {
-    fontFamily: FontFamily.bold,
+    fontVariant: ['tabular-nums'],
   },
 });

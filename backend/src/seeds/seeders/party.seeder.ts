@@ -1,9 +1,8 @@
-import fs from 'fs';
-import path from 'path';
-import { query, closeDbPool } from '../../queries/dbPool';
-import { initialParties } from '../data/masters.seed';
 import { logger } from '../../utils/logger';
+import { initialParties } from '../data/masters.seed';
+import { ensureTablesApplied } from '../../database/runner';
 import { CacheService } from '../../services/cache.service';
+import { dbPool, query, closeDbPool } from '../../queries/dbPool';
 import { MasterBroadcastSync } from '../../services/sync/masterBroadcastSync.service';
 
 export const seedParties = async (): Promise<void> => {
@@ -11,16 +10,8 @@ export const seedParties = async (): Promise<void> => {
   logger.info('🚩 Seeding Political Parties Master Data...');
   logger.info('==========================================');
 
-  // Ensure master table exists
-  const migrationPath = path.join(__dirname, '../../database/migrations/create_master_tables.sql');
-  if (fs.existsSync(migrationPath)) {
-    try {
-      const sqlContent = fs.readFileSync(migrationPath, 'utf8');
-      await query(sqlContent);
-    } catch (err: any) {
-      logger.warn(`Notice while running create_master_tables.sql: ${err.message}`);
-    }
-  }
+  // Ensure parties table exists via unified table schema runner
+  await ensureTablesApplied(dbPool, ['parties.sql'], 'master');
 
   let count = 0;
   const seededRecords: Array<{

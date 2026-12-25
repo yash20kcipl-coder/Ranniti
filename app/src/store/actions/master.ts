@@ -157,6 +157,7 @@ export const fetchMasterBoothsAction = (acId?: string, wardId?: string) => {
           name: b.name || `Booth #${b.boothNumber ?? b.booth_number}`,
           boothNumber: b.boothNumber ?? b.booth_number,
           locationBuilding: b.locationBuilding ?? b.location_building ?? null,
+          totalVoters: b.totalVoters !== undefined && b.totalVoters !== null ? Number(b.totalVoters) : undefined,
           acId: b.acId ?? b.ac_id ? String(b.acId ?? b.ac_id) : undefined,
           acName: b.acName ?? b.ac_name ?? undefined,
           wardId: rawWardId !== undefined && rawWardId !== null ? String(rawWardId) : undefined,

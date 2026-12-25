@@ -12,7 +12,7 @@ import { hasVoterPermission } from '../../utils/permissionUtils';
 import { MaterialDesignIcons } from '../../components/MaterialDesignIcons';
 import { PartySelectModal } from '../../components';
 import { detailText } from './detailTokens';
-import { VoterFormSection } from './voterForm';
+import { VoterFormSection, canEditAnyVoterField } from './voterForm';
 import { useDebouncedEffect } from '../../hooks/useDebouncedEffect';
 import { Voter } from '../../store/reducers/voters';
 
@@ -101,7 +101,7 @@ export const VoterDetailScreen: React.FC<any> = ({ navigation, route }) => {
       ? `${englishName} (${hindiName})`
       : displayName;
   const partyLogo = parties.find((item) => item.id === String(voter.partyId))?.symbolLogo;
-  const canEdit = canEditContact || canEditDemographics || canEditInclination;
+  const canEdit = canEditAnyVoterField((permission) => hasVoterPermission(access, permission));
 
   const openEdit = (section?: VoterFormSection) => {
     navigation.navigate(SCREENS.ADD_EDIT_VOTER, { voter, section });
@@ -186,9 +186,9 @@ export const VoterDetailScreen: React.FC<any> = ({ navigation, route }) => {
 
       {/* Family Members Bottom Sheet Modal */}
       <VoterFamilyModal
-        visible={familyModalVisible}
         voterId={voter.id}
         voterName={modalVoterName}
+        visible={familyModalVisible}
         onClose={() => setFamilyModalVisible(false)}
       />
     </View>

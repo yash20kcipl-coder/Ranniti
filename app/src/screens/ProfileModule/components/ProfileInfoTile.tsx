@@ -1,9 +1,8 @@
 import React from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, StyleProp, TextStyle } from 'react-native';
 import { Theme } from '../../../constants/theme';
-import { rfValue } from '../../../utils/responsive';
-import { FontFamily } from '../../../utils/typography';
+import { listSize, listText } from '../../VoterModule/listTokens';
 import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
-import { View, Text, StyleSheet, TouchableOpacity, StyleProp, ViewStyle, TextStyle } from 'react-native';
 
 export interface ProfileInfoTileProps {
   label: string;
@@ -15,101 +14,87 @@ export interface ProfileInfoTileProps {
   valueStyle?: StyleProp<TextStyle>;
   numberOfLines?: number;
   onPress?: () => void;
-  activeOpacity?: number;
-  theme?: Theme;
-  style?: StyleProp<ViewStyle>;
-  backgroundColor?: string;
-  borderColor?: string;
+  theme: Theme;
+  isLast?: boolean;
 }
 
 export const ProfileInfoTile: React.FC<ProfileInfoTileProps> = ({
   label,
   value = '—',
   icon,
-  iconColor = '#2563EB',
-  iconBg = '#EFF6FF',
+  iconColor = '#1E40AF',
+  iconBg = '#E8EEFD',
   valueColor,
   valueStyle,
   numberOfLines = 1,
   onPress,
-  activeOpacity = 0.7,
   theme,
-  style,
-  backgroundColor = '#F8FAFC',
-  borderColor = '#E2E8F0',
+  isLast = false,
 }) => {
   const isPressable = Boolean(onPress);
   const Container = isPressable ? TouchableOpacity : View;
-  const containerProps = isPressable ? { activeOpacity, onPress } : {};
+  const containerProps = isPressable ? { activeOpacity: 0.7, onPress } : {};
 
   return (
     <Container
       {...containerProps}
       style={[
-        styles.tile,
-        {
-          backgroundColor,
-          borderColor,
+        styles.row,
+        !isLast && {
+          borderBottomWidth: 0.5,
+          borderBottomColor: theme.colors.border,
         },
-        style,
       ]}
     >
-      <View style={styles.tileHeader}>
-        <View style={[styles.iconPill, { backgroundColor: iconBg }]}>
-          <MaterialDesignIcons name={icon} size={14} color={iconColor} />
-        </View>
-        <View style={{ flex: 1, flexShrink: 1 }}>
-          <Text
-            style={[
-              styles.label,
-              { color: theme?.colors?.textSecondary || '#64748B' },
-            ]}
-            numberOfLines={1}
-          >
-            {label}
-          </Text>
-          <Text
-            style={[
-              styles.value,
-              { color: valueColor || theme?.colors?.text || '#0F172A' },
-              valueStyle,
-            ]}
-            numberOfLines={numberOfLines}
-          >
-            {value ?? '—'}
-          </Text>
-        </View>
+      <View style={[styles.iconBox, { backgroundColor: iconBg }]}>
+        <MaterialDesignIcons name={icon} size={16} color={iconColor} />
+      </View>
+
+      <View style={styles.textCol}>
+        <Text
+          style={[styles.label, { color: theme.colors.textSecondary }]}
+          numberOfLines={1}
+        >
+          {label}
+        </Text>
+        <Text
+          style={[
+            styles.value,
+            { color: valueColor || theme.colors.text },
+            valueStyle,
+          ]}
+          numberOfLines={numberOfLines}
+        >
+          {value ?? '—'}
+        </Text>
       </View>
     </Container>
   );
 };
 
 const styles = StyleSheet.create({
-  tile: {
-    padding: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-    gap: 6,
-  },
-  tileHeader: {
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
   },
-  iconPill: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+  iconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: listSize.radius,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  textCol: {
+    flex: 1,
+    gap: 1,
+  },
   label: {
-    fontFamily: FontFamily.medium,
-    fontSize: rfValue(11.5),
+    ...listText.caption,
   },
   value: {
-    flex: 1,
-    fontFamily: FontFamily.bodyBold,
-    fontSize: rfValue(13.5),
+    ...listText.bodyStrong,
   },
 });

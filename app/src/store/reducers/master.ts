@@ -54,6 +54,7 @@ export interface BoothMasterItem {
   name: string;
   boothNumber?: number;
   locationBuilding?: string | null;
+  totalVoters?: number;
   acId?: string;
   acName?: string;
   wardId?: string;

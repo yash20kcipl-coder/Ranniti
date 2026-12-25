@@ -149,10 +149,11 @@ const Login = () => {
           {navigation.canGoBack() && (
             <TouchableOpacity
               activeOpacity={0.7}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               style={styles.backButton}
               onPress={() => navigation.goBack()}
             >
-              <MaterialDesignIcons name="chevron-left" size={26} color="#FFFFFF" />
+              <MaterialDesignIcons name="arrow-left" size={18} color="#FFFFFF" />
             </TouchableOpacity>
           )}
 

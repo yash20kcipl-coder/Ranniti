@@ -10,8 +10,8 @@ const text = (size: number, lineHeight: number, fontFamily: string) => ({
 /** The only text styles used on the voter list screen */
 export const listText = {
   title: text(18, 26, SansFontFamily.bold),
-  name: text(14, 16, SansFontFamily.bold),
-  body: text(13, 20, SansFontFamily.regular),
+  name: text(13, 16, SansFontFamily.bold),
+  body: text(13, 16, SansFontFamily.regular),
   bodyStrong: text(13, 20, SansFontFamily.semiBold),
   caption: text(12, 18, SansFontFamily.regular),
   captionStrong: text(12, 18, SansFontFamily.semiBold),

@@ -1,4 +1,9 @@
-import { SET_INFLUENCERS_LIST, SET_INFLUENCERS_LOADING, SocialInfluencer } from "../reducers/influencers";
+import {
+  SET_INFLUENCERS_LIST,
+  SET_INFLUENCERS_LOADING,
+  SET_INFLUENCERS_LOADING_MORE,
+  SocialInfluencer,
+} from "../reducers/influencers";
 import { Dispatch } from "redux";
 import apiClient from "../../api/apiClient";
 import toast from "../../utils/toast";
@@ -10,9 +15,14 @@ export const fetchInfluencersAction = (params?: {
   type?: 'all' | 'social' | 'family';
   page?: number;
   limit?: number;
+  append?: boolean;
 }) => {
   return async (dispatch: Dispatch, getState: any) => {
-    dispatch({ type: SET_INFLUENCERS_LOADING, payload: true });
+    const isAppend = Boolean(params?.append && (params?.page || 1) > 1);
+    dispatch({
+      type: isAppend ? SET_INFLUENCERS_LOADING_MORE : SET_INFLUENCERS_LOADING,
+      payload: true,
+    });
     try {
       const state = getState();
       const userAssignedBoothIds = state?.auth?.user?.assignedBoothIds || [];
@@ -27,9 +37,12 @@ export const fetchInfluencersAction = (params?: {
         effectiveBoothIds = userAssignedBoothIds;
       }
 
+      const limit = params?.limit || 25;
+      const requestedPage = Math.max(1, params?.page || 1);
+
       const queryParams: any = {
-        limit: params?.limit || 50,
-        page: params?.page || 1,
+        limit,
+        page: requestedPage,
         isInfluencer: true,
       };
 
@@ -56,8 +69,8 @@ export const fetchInfluencersAction = (params?: {
               params: {
                 search: params?.search?.trim() || undefined,
                 boothIds: effectiveBoothIds && effectiveBoothIds.length > 0 ? effectiveBoothIds.join(',') : undefined,
-                limit: params?.limit || 50,
-                page: params?.page || 1,
+                limit,
+                page: requestedPage,
               },
             })
             .catch(() => null)
@@ -66,9 +79,14 @@ export const fetchInfluencersAction = (params?: {
 
       const rawVoters = response.data?.data?.voters || (Array.isArray(response.data?.data) ? response.data.data : []);
       const rawExternal = extResponse?.data?.data?.externalInfluencers || [];
-      const totalCount =
-        Number(response.data?.data?.pagination?.total ?? response.data?.data?.total ?? rawVoters.length) +
-        Number(extResponse?.data?.data?.pagination?.total ?? rawExternal.length);
+      const voterPagination = response.data?.data?.pagination;
+      const extPagination = extResponse?.data?.data?.pagination;
+      const voterTotal = Number(voterPagination?.total ?? response.data?.data?.total ?? rawVoters.length);
+      const extTotal = Number(extPagination?.total ?? rawExternal.length);
+      const totalCount = voterTotal + extTotal;
+      const voterTotalPages = Number(voterPagination?.totalPages ?? (Math.ceil(voterTotal / limit) || 1));
+      const extTotalPages = Number(extPagination?.totalPages ?? (Math.ceil(extTotal / limit) || 1));
+      const totalPages = Math.max(voterTotalPages, extTotalPages, 1);
 
       const externalInfluencers: SocialInfluencer[] = (Array.isArray(rawExternal) ? rawExternal : []).map((ext: any) => ({
         id: String(ext.id),
@@ -96,7 +114,10 @@ export const fetchInfluencersAction = (params?: {
           mobile: v.mobileNumber || v.mobileNo || v.mobile || '',
           photo: v.photo || v.avatar || undefined,
           avatar: v.avatar || v.photo || undefined,
-          supportingParty: v.partyName || v.supportingParty || 'Independent',
+          partyId: v.partyId || undefined,
+          supportingParty: v.partyName || undefined,
+          partyAbbreviation: v.partyAbbreviation || undefined,
+          partySymbol: v.partySymbol || undefined,
           influenceArea: v.socialInfluenceArea || v.address || v.boothName || `Booth #${v.boothNumber || '—'}`,
           socialInfluencerScope: v.socialInfluencerScope || null,
           isFamilyInfluencer: Boolean(v.isFamilyInfluencer),
@@ -111,6 +132,7 @@ export const fetchInfluencersAction = (params?: {
               hindiName: mHindi || undefined,
               epicNo: mem.epicNo || mem.epic_no || '—',
               mobile: mem.mobileNumber || mem.mobileNo || mem.mobile || '',
+              avatar: mem.avatar || mem.photo || undefined,
               boothNo: mem.boothNumber ? `Booth #${mem.boothNumber}` : (mem.boothNo || '—'),
             };
           }),
@@ -118,27 +140,40 @@ export const fetchInfluencersAction = (params?: {
       });
 
       const mergedInfluencers = [...externalInfluencers, ...influencers];
-      const socialCount = mergedInfluencers.filter((i) => Boolean(i.socialInfluencerScope)).length;
-      const familyCount = mergedInfluencers.filter((i) => i.isFamilyInfluencer).length;
+      const hasMore = requestedPage < totalPages && mergedInfluencers.length > 0;
 
       dispatch({
         type: SET_INFLUENCERS_LIST,
         payload: {
           influencers: mergedInfluencers,
           totalCount,
-          socialCount,
-          familyCount,
+          page: requestedPage,
+          totalPages,
+          hasMore,
+          append: isAppend,
         },
       });
     } catch (error: any) {
       const msg = error?.response?.data?.message || 'Failed to fetch influencers';
       toast.error(msg);
-      dispatch({
-        type: SET_INFLUENCERS_LIST,
-        payload: { influencers: [], totalCount: 0, socialCount: 0, familyCount: 0 },
-      });
+      if (!isAppend) {
+        dispatch({
+          type: SET_INFLUENCERS_LIST,
+          payload: {
+            influencers: [],
+            totalCount: 0,
+            page: 1,
+            totalPages: 1,
+            hasMore: false,
+            append: false,
+          },
+        });
+      }
     } finally {
-      dispatch({ type: SET_INFLUENCERS_LOADING, payload: false });
+      dispatch({
+        type: isAppend ? SET_INFLUENCERS_LOADING_MORE : SET_INFLUENCERS_LOADING,
+        payload: false,
+      });
     }
   };
 };
@@ -179,6 +214,7 @@ export const fetchInfluencedVotersAction = (influencerId: string) => {
         hindiName: mHindi || undefined,
         epicNo: mem.epicNo || mem.epic_no || '—',
         mobile: mem.mobileNumber || mem.mobileNo || mem.mobile || '',
+        avatar: mem.avatar || mem.photo || undefined,
         boothNo: mem.boothNumber ? `Booth #${mem.boothNumber}` : (mem.boothNo || '—'),
       };
     });

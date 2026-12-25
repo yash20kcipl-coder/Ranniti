@@ -85,10 +85,11 @@ export const VoterListHeader: React.FC<VoterListHeaderProps> = ({
             onPress={goBack}
             activeOpacity={0.7}
             style={styles.backBtn}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityRole="button"
             accessibilityLabel={t('back')}
           >
-            <ArrowLeft {...({ size: listSize.icon, color: '#FFFFFF' } as any)} size={20} />
+            <ArrowLeft {...({ size: 18, color: '#FFFFFF' } as any)} />
           </TouchableOpacity>
           <Text style={styles.title} numberOfLines={1}>{t('votersTitle')}</Text>
           {onAddPress && (
@@ -234,12 +235,14 @@ const createStyles = (theme: Theme) =>
       gap: 8,
     },
     backBtn: {
-      width: listSize.control,
-      height: listSize.control,
-      marginLeft: -12,
-      marginRight: -8,
+      width: 38,
+      height: 38,
+      borderWidth: 0.5,
+      borderRadius: 14,
       alignItems: 'center',
       justifyContent: 'center',
+      backgroundColor: 'rgba(255, 255, 255, 0.18)',
+      borderColor: 'rgba(255, 255, 255, 0.3)',
     },
     title: {
       flex: 1,

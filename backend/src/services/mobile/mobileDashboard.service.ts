@@ -1,6 +1,27 @@
 import { logger } from '../../utils/logger';
 import { query as masterQuery } from '../../queries/dbPool';
+import { getPartyPaletteColor } from '../../utils/partyColor';
 import { TenantPoolManager } from '../../services/pool/tenantPoolManager';
+
+export interface MobilePartySupportItem {
+  partyId: string;
+  partyName: string;
+  abbreviation: string | null;
+  symbolLogo: string | null;
+  count: number;
+  sharePct: number;
+  color: string;
+}
+
+export interface MobilePartySupportResponse {
+  boothId: string | null;
+  totalVoters: number;
+  decidedCount: number;
+  undecidedCount: number;
+  decidedPct: number;
+  undecidedPct: number;
+  partyBreakdown: MobilePartySupportItem[];
+}
 
 export interface MobileDashboardMetrics {
   assignedBoothsCount: number;
@@ -354,6 +375,181 @@ export class MobileDashboardService {
         totalVoters: totalVotersCount,
       },
       activeElection,
+    };
+  }
+
+  /**
+   * Fetches real-time party support & undecided voter breakdown scoped to the
+   * user's assigned PC / AC / booths (and optional boothId filter).
+   * Kept completely separate from getDashboardMetrics so existing clients are unaffected.
+   */
+  async getPartySupport(params: {
+    role: string;
+    userId: string;
+    tenantDbName?: string | null;
+    assignedPcId?: string | null;
+    assignedAcId?: string | null;
+    assignedBoothIds?: string[];
+    boothId?: string;
+  }): Promise<MobilePartySupportResponse> {
+    const { userId, role, tenantDbName, assignedPcId, assignedAcId, boothId } = params;
+    let assignedBoothIds = params.assignedBoothIds;
+
+    const emptyResponse: MobilePartySupportResponse = {
+      boothId: boothId || null,
+      totalVoters: 0,
+      decidedCount: 0,
+      undecidedCount: 0,
+      decidedPct: 0,
+      undecidedPct: 0,
+      partyBreakdown: [],
+    };
+
+    const executeTenantQuery = async (sqlStr: string, sqlParams: any[] = []) => {
+      if (tenantDbName && tenantDbName.trim()) {
+        const pool = TenantPoolManager.getPool(tenantDbName.trim());
+        return await pool.query(sqlStr, sqlParams);
+      }
+      return await masterQuery(sqlStr, sqlParams);
+    };
+
+    if (assignedBoothIds === undefined) {
+      try {
+        const boothRes = await executeTenantQuery(
+          `SELECT booth_id FROM user_booth_assignments WHERE user_id = $1`,
+          [userId]
+        );
+        assignedBoothIds = boothRes.rows.map((r: { booth_id: string }) => r.booth_id);
+      } catch (err) {
+        logger.warn(`[MobileDashboardService] Error fetching user_booth_assignments for party support:`, err);
+        assignedBoothIds = [];
+      }
+    }
+
+    const hasBoothFilter = assignedBoothIds && assignedBoothIds.length > 0;
+    const hasAcFilter = Boolean(assignedAcId);
+    const hasPcFilter = Boolean(assignedPcId);
+    const isBoothRestrictedRole = role === 'supporter' || role === 'sub_leader';
+
+    // Guard unassigned field volunteers from viewing constituency-wide counts
+    if (isBoothRestrictedRole && !hasBoothFilter && !hasAcFilter && !hasPcFilter) {
+      return emptyResponse;
+    }
+
+    let whereClause = 'WHERE 1=1';
+    const queryParams: any[] = [];
+
+    if (boothId) {
+      if (hasBoothFilter) {
+        if (!assignedBoothIds!.includes(boothId)) {
+          return emptyResponse;
+        }
+        queryParams.push(boothId);
+        whereClause += ` AND v.booth_id = $${queryParams.length}`;
+      } else {
+        queryParams.push(boothId);
+        whereClause += ` AND v.booth_id = $${queryParams.length}`;
+        if (hasAcFilter) {
+          queryParams.push(assignedAcId);
+          whereClause += ` AND v.ac_id = $${queryParams.length}`;
+        } else if (hasPcFilter) {
+          queryParams.push(assignedPcId);
+          whereClause += ` AND v.pc_id = $${queryParams.length}`;
+        }
+      }
+    } else if (hasBoothFilter) {
+      queryParams.push(assignedBoothIds);
+      whereClause += ` AND v.booth_id = ANY($${queryParams.length})`;
+    } else if (hasAcFilter) {
+      queryParams.push(assignedAcId);
+      whereClause += ` AND v.ac_id = $${queryParams.length}`;
+    } else if (hasPcFilter) {
+      queryParams.push(assignedPcId);
+      whereClause += ` AND v.pc_id = $${queryParams.length}`;
+    }
+
+    const buildPartyQuery = (includeOptionalCols: boolean) => `
+      SELECT
+        CASE WHEN p.id IS NULL THEN NULL ELSE v.party_id END AS "partyId",
+        CASE WHEN p.id IS NULL THEN 'Undecided' ELSE p.name END AS "partyName",
+        p.abbreviation AS "abbreviation",
+        ${includeOptionalCols ? 'p.symbol_logo' : 'NULL::text'} AS "symbolLogo",
+        ${includeOptionalCols ? 'p.color' : 'NULL::text'} AS "color",
+        COUNT(*)::int AS "count"
+      FROM voters v
+      LEFT JOIN parties p ON p.id = v.party_id
+      ${whereClause}
+      GROUP BY
+        CASE WHEN p.id IS NULL THEN NULL ELSE v.party_id END,
+        CASE WHEN p.id IS NULL THEN 'Undecided' ELSE p.name END,
+        p.abbreviation${includeOptionalCols ? ',\n        p.symbol_logo,\n        p.color' : ''}
+      ORDER BY "count" DESC
+    `;
+
+    let rows: any[] = [];
+    try {
+      const res = await executeTenantQuery(buildPartyQuery(true), queryParams);
+      rows = res.rows;
+    } catch (err: any) {
+      // Retry without optional columns if an older tenant DB has not migrated them yet
+      if (err?.code === '42703') {
+        logger.warn(`[MobileDashboardService] Optional parties column missing in tenant DB (${tenantDbName || 'master'}), retrying without color/symbol_logo`);
+        const retryRes = await executeTenantQuery(buildPartyQuery(false), queryParams);
+        rows = retryRes.rows;
+      } else {
+        throw err;
+      }
+    }
+
+    let undecidedCount = 0;
+    const rawParties: Array<{
+      partyId: string;
+      partyName: string;
+      abbreviation: string | null;
+      symbolLogo: string | null;
+      color: string;
+      count: number;
+    }> = [];
+
+    for (const r of rows) {
+      const count = parseInt(String(r.count || '0'), 10) || 0;
+      if (!r.partyId) {
+        undecidedCount += count;
+      } else if (count > 0) {
+        rawParties.push({
+          partyId: String(r.partyId),
+          partyName: String(r.partyName || 'Unknown Party'),
+          abbreviation: r.abbreviation ? String(r.abbreviation) : null,
+          symbolLogo: r.symbolLogo ? String(r.symbolLogo) : null,
+          color: r.color ? String(r.color) : getPartyPaletteColor(r.abbreviation, r.partyName),
+          count,
+        });
+      }
+    }
+
+    const decidedCount = rawParties.reduce((sum, item) => sum + item.count, 0);
+    const totalVoters = decidedCount + undecidedCount;
+    const decidedPct = totalVoters > 0 ? Math.round((decidedCount / totalVoters) * 100) : 0;
+    const undecidedPct = totalVoters > 0 ? Math.round((undecidedCount / totalVoters) * 100) : 0;
+
+    const partyBreakdown: MobilePartySupportItem[] = rawParties.map((item) => ({
+      partyId: item.partyId,
+      partyName: item.partyName,
+      abbreviation: item.abbreviation,
+      symbolLogo: item.symbolLogo,
+      count: item.count,
+      sharePct: totalVoters > 0 ? Math.round((item.count / totalVoters) * 1000) / 10 : 0,
+      color: item.color,
+    }));
+
+    return {
+      boothId: boothId || null,
+      totalVoters,
+      decidedCount,
+      undecidedCount,
+      decidedPct,
+      undecidedPct,
+      partyBreakdown,
     };
   }
 }

@@ -81,13 +81,21 @@ export const boothsReducer = (state = initialState, action: any): BoothsState =>
         loadingMore: false,
       };
 
-    case APPEND_BOOTHS_LIST:
+    case APPEND_BOOTHS_LIST: {
+      const seen = new Set(state.booths.map((b) => String(b.id)));
+      const uniqueNext = action.payload.booths.filter((b: BoothItem) => {
+        const key = String(b.id);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
       return {
         ...state,
-        booths: [...state.booths, ...action.payload.booths],
+        booths: [...state.booths, ...uniqueNext],
         pagination: action.payload.pagination,
         loadingMore: false,
       };
+    }
 
     case SET_BOOTHS_PAGINATION:
       return {

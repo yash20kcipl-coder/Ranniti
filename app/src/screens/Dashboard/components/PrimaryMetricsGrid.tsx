@@ -1,10 +1,10 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { Home, Users, ArrowUpRight } from 'lucide-react-native';
 import { useAppTheme } from '../../../hooks/useAppTheme';
-import { getShadow } from '../../../utils/shadow';
 import { rfValue } from '../../../utils/responsive';
 import { FontFamily } from '../../../utils/typography';
+import { CARD_BORDER_RADIUS } from '../../../constants/cardTheme';
+import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
 import { useLanguage } from '../../../languages';
 
 interface PrimaryMetricsGridProps {
@@ -22,72 +22,65 @@ export const PrimaryMetricsGrid: React.FC<PrimaryMetricsGridProps> = ({
 }) => {
   const { t } = useLanguage();
   const { theme } = useAppTheme(() => ({}));
+  const isDark = theme.colors.background === '#0F172A';
+  const iconBg = isDark ? 'rgba(148, 163, 184, 0.12)' : '#F1F5F9';
+
+  const cards = [
+    {
+      key: 'booths',
+      icon: 'building',
+      label: t('assignedBooths'),
+      value: assignedBoothsCount.toLocaleString(),
+      onPress: onPressBooths,
+    },
+    {
+      key: 'voters',
+      icon: 'users',
+      label: t('totalVoters'),
+      value: totalVotersCount ? totalVotersCount.toLocaleString() : '0',
+      onPress: onPressVoters,
+    },
+  ];
 
   return (
     <View style={styles.container}>
-      {/* Assigned Booths Metric Card */}
-      <TouchableOpacity
-        activeOpacity={0.85}
-        onPress={onPressBooths}
-        style={[
-          styles.metricCard,
-          {
-            backgroundColor: theme.colors.surface || '#FFFFFF',
-            borderColor: theme.colors.border || '#E2E8F0',
-            borderLeftColor: '#3B82F6',
-          },
-        ]}
-      >
-        <View style={styles.cardTopRow}>
-          <View style={[styles.iconBox, { backgroundColor: '#EFF6FF' }]}>
-            <Home {...({ size: 18, color: '#3B82F6' } as any)} />
+      {cards.map((card) => (
+        <TouchableOpacity
+          key={card.key}
+          activeOpacity={0.8}
+          onPress={card.onPress}
+          style={[
+            styles.metricCard,
+            {
+              backgroundColor: theme.colors.surface || '#FFFFFF',
+              borderColor: theme.colors.border || '#E2E8F0',
+            },
+          ]}
+        >
+          <View style={styles.cardTopRow}>
+            <View style={styles.labelGroup}>
+              <View style={[styles.iconBox, { backgroundColor: iconBg }]}>
+                <MaterialDesignIcons name={card.icon} size={13} color={theme.colors.primary} />
+              </View>
+              <Text
+                style={[styles.metricLabel, { color: theme.colors.textSecondary || '#64748B' }]}
+                numberOfLines={1}
+              >
+                {card.label}
+              </Text>
+            </View>
+            <MaterialDesignIcons
+              name="chevron-right"
+              size={14}
+              color={theme.colors.textSecondary}
+            />
           </View>
-          <View style={styles.arrowPill}>
-            <ArrowUpRight {...({ size: 14, color: '#3B82F6' } as any)} />
-          </View>
-        </View>
 
-        <View style={styles.metricValGroup}>
           <Text style={[styles.metricValue, { color: theme.colors.text || '#0F172A' }]}>
-            {assignedBoothsCount}
+            {card.value}
           </Text>
-          <Text style={[styles.metricLabel, { color: theme.colors.textSecondary || '#64748B' }]}>
-            {t('assignedBooths')}
-          </Text>
-        </View>
-      </TouchableOpacity>
-
-      {/* Total Voters Metric Card */}
-      <TouchableOpacity
-        activeOpacity={0.85}
-        onPress={onPressVoters}
-        style={[
-          styles.metricCard,
-          {
-            backgroundColor: theme.colors.surface || '#FFFFFF',
-            borderColor: theme.colors.border || '#E2E8F0',
-            borderLeftColor: '#10B981',
-          },
-        ]}
-      >
-        <View style={styles.cardTopRow}>
-          <View style={[styles.iconBox, { backgroundColor: '#ECFDF5' }]}>
-            <Users {...({ size: 18, color: '#10B981' } as any)} />
-          </View>
-          <View style={[styles.arrowPill, { backgroundColor: '#ECFDF5' }]}>
-            <ArrowUpRight {...({ size: 14, color: '#10B981' } as any)} />
-          </View>
-        </View>
-
-        <View style={styles.metricValGroup}>
-          <Text style={[styles.metricValue, { color: theme.colors.text || '#0F172A' }]}>
-            {totalVotersCount ? totalVotersCount.toLocaleString() : 0}
-          </Text>
-          <Text style={[styles.metricLabel, { color: theme.colors.textSecondary || '#64748B' }]}>
-            {t('totalVoters')}
-          </Text>
-        </View>
-      </TouchableOpacity>
+        </TouchableOpacity>
+      ))}
     </View>
   );
 };
@@ -95,47 +88,46 @@ export const PrimaryMetricsGrid: React.FC<PrimaryMetricsGridProps> = ({
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
-    gap: 12,
+    gap: 8,
   },
   metricCard: {
     flex: 1,
-    borderRadius: 18,
-    padding: 14,
-    borderWidth: 1,
-    borderLeftWidth: 4,
-    gap: 5,
-    ...getShadow(3, '#0F172A', 0.04),
+    borderRadius: CARD_BORDER_RADIUS.sm,
+    paddingHorizontal: 11,
+    paddingVertical: 10,
+    borderWidth: .5,
+    gap: 6,
   },
   cardTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 4,
+  },
+  labelGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flex: 1,
+    minWidth: 0,
   },
   iconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 100,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  arrowPill: {
     width: 24,
     height: 24,
-    borderRadius: 12,
-    backgroundColor: '#EFF6FF',
+    borderRadius: 6,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  metricValGroup: {
-    gap: 2,
-  },
-  metricValue: {
-    fontFamily: FontFamily.black,
-    fontSize: rfValue(22),
-    letterSpacing: -0.5,
+    flexShrink: 0,
   },
   metricLabel: {
+    flex: 1,
     fontFamily: FontFamily.medium,
-    fontSize: rfValue(14),
+    fontSize: rfValue(11),
+  },
+  metricValue: {
+    fontFamily: FontFamily.bold,
+    fontSize: rfValue(18),
+    letterSpacing: -0.3,
+    fontVariant: ['tabular-nums'],
   },
 });

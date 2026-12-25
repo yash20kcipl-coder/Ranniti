@@ -8,10 +8,6 @@ import {
   TextStyle,
   StyleSheet,
 } from 'react-native';
-import {
-  useSharedValue,
-  withSpring,
-} from 'react-native-reanimated';
 import React, { useState } from 'react';
 import { Theme } from '../constants/theme';
 import { rfValue } from '../utils/responsive';
@@ -48,20 +44,17 @@ export const AppTextInput: React.FC<AppTextInputProps> = ({
 }) => {
   const { theme, styles } = useAppTheme(getStyles);
   const [isFocused, setIsFocused] = useState(false);
-  const focusAnim = useSharedValue(0);
 
   const isNonEditable = disabled || editable === false;
 
   const handleFocus = (e: any) => {
     if (isNonEditable) return;
     setIsFocused(true);
-    focusAnim.value = withSpring(1);
     if (onFocus) onFocus(e);
   };
 
   const handleBlur = (e: any) => {
     setIsFocused(false);
-    focusAnim.value = withSpring(0);
     if (onBlur) onBlur(e);
   };
 

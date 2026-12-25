@@ -452,25 +452,31 @@ export const updateVoterPartyAction = (
 
 type Translate = (key: TranslationKeys) => string;
 
+const toTrimmedOrNull = (val: any): string | null => {
+  if (val === null || val === undefined) return null;
+  const trimmed = String(val).trim();
+  return trimmed || null;
+};
+
 export const addVoterAction = (newVoter: Record<string, any>, t: Translate) => {
   return async (dispatch: Dispatch) => {
     try {
       const v = newVoter as any;
       const payload: Record<string, any> = {
-        epicNo: (v.epicNo || '').toUpperCase().trim(),
-        engFirstName: v.engFirstName?.trim() || v.name?.trim() || '',
-        engMiddleName: v.engMiddleName?.trim() || null,
-        engSurname: v.engSurname?.trim() || null,
-        firstName: v.firstName?.trim() || v.hindiName?.trim() || null,
-        middleName: v.middleName?.trim() || null,
-        surname: v.surname?.trim() || null,
-        guardianName: v.guardianName?.trim() || v.relativeName?.trim() || null,
-        relativeName: v.relativeName?.trim() || v.guardianName?.trim() || null,
+        epicNo: String(v.epicNo ?? '').toUpperCase().trim(),
+        engFirstName: String(v.engFirstName ?? v.name ?? '').trim(),
+        engMiddleName: toTrimmedOrNull(v.engMiddleName),
+        engSurname: toTrimmedOrNull(v.engSurname),
+        firstName: toTrimmedOrNull(v.firstName ?? v.hindiName),
+        middleName: toTrimmedOrNull(v.middleName),
+        surname: toTrimmedOrNull(v.surname),
+        guardianName: toTrimmedOrNull(v.guardianName ?? v.relativeName),
+        relativeName: toTrimmedOrNull(v.relativeName ?? v.guardianName),
         relation: v.relation || null,
         gender: v.gender || 'Male',
         dob: v.dob || null,
         age: v.age ? Number(v.age) : null,
-        bloodGroup: v.bloodGroup?.trim() || null,
+        bloodGroup: toTrimmedOrNull(v.bloodGroup),
         status: v.status || 'ACTIVE',
         isDead: Boolean(v.isDead),
         voterType: v.voterType || v.supportingParty || 'Voter',
@@ -484,11 +490,11 @@ export const addVoterAction = (newVoter: Record<string, any>, t: Translate) => {
         boothId: v.boothId || v.boothNo || null,
         serialNo: v.serialNo ? Number(v.serialNo) : null,
         sectionNo: v.sectionNo ? Number(v.sectionNo) : null,
-        houseNo: v.houseNo?.trim() || null,
-        village: v.village?.trim() || null,
-        taluka: v.taluka?.trim() || null,
-        fullAddress: v.fullAddress?.trim() || v.address?.trim() || null,
-        voterAddress: v.voterAddress?.trim() || null,
+        houseNo: toTrimmedOrNull(v.houseNo),
+        village: toTrimmedOrNull(v.village),
+        taluka: toTrimmedOrNull(v.taluka),
+        fullAddress: toTrimmedOrNull(v.fullAddress ?? v.address),
+        voterAddress: toTrimmedOrNull(v.voterAddress),
 
         // Party & Influencers
         partyId: v.partyId || null,
@@ -497,20 +503,20 @@ export const addVoterAction = (newVoter: Record<string, any>, t: Translate) => {
         familyInfluencerId: v.isFamilyInfluencer ? null : (v.familyInfluencerId || null),
         socialInfluencerId: v.socialInfluencerId || null,
         tags: Array.isArray(v.tags) ? v.tags : [],
-        migratedTo: v.migratedTo?.trim() || null,
+        migratedTo: toTrimmedOrNull(v.migratedTo),
 
         // Demographics & Contact
-        mobileNo: v.mobileNo?.trim() || v.mobile?.trim() || null,
-        email: v.email?.trim() || null,
-        aadhaarNo: v.aadhaarNo?.trim() || null,
-        panNo: v.panNo?.trim() || null,
+        mobileNo: toTrimmedOrNull(v.mobileNo ?? v.mobile),
+        email: toTrimmedOrNull(v.email),
+        aadhaarNo: toTrimmedOrNull(v.aadhaarNo),
+        panNo: toTrimmedOrNull(v.panNo),
         religionId: v.religionId || null,
-        religionName: v.religionName?.trim() || null,
+        religionName: toTrimmedOrNull(v.religionName),
         casteId: v.casteId || null,
-        casteName: v.casteName?.trim() || null,
-        subcasteName: v.subcasteName?.trim() || null,
-        professionType: v.professionType?.trim() || null,
-        profession: v.profession?.trim() || null,
+        casteName: toTrimmedOrNull(v.casteName),
+        subcasteName: toTrimmedOrNull(v.subcasteName),
+        professionType: toTrimmedOrNull(v.professionType),
+        profession: toTrimmedOrNull(v.profession),
       };
 
       const response = await apiClient.post('/mobile/voters', payload);
@@ -533,20 +539,20 @@ export const updateVoterAction = (voterData: Record<string, any>, t: Translate) 
       if (!voterData.id) return;
       const v = voterData as any;
       const payload: Record<string, any> = {
-        ...(v.epicNo !== undefined && { epicNo: v.epicNo.toUpperCase().trim() }),
-        ...(v.engFirstName !== undefined && { engFirstName: v.engFirstName?.trim() }),
-        ...(v.engMiddleName !== undefined && { engMiddleName: v.engMiddleName?.trim() || null }),
-        ...(v.engSurname !== undefined && { engSurname: v.engSurname?.trim() || null }),
-        ...(v.firstName !== undefined && { firstName: v.firstName?.trim() || null }),
-        ...(v.middleName !== undefined && { middleName: v.middleName?.trim() || null }),
-        ...(v.surname !== undefined && { surname: v.surname?.trim() || null }),
-        ...(v.guardianName !== undefined && { guardianName: v.guardianName?.trim() || null }),
-        ...(v.relativeName !== undefined && { relativeName: v.relativeName?.trim() || null }),
+        ...(v.epicNo !== undefined && { epicNo: String(v.epicNo ?? '').toUpperCase().trim() }),
+        ...(v.engFirstName !== undefined && { engFirstName: String(v.engFirstName ?? '').trim() }),
+        ...(v.engMiddleName !== undefined && { engMiddleName: toTrimmedOrNull(v.engMiddleName) }),
+        ...(v.engSurname !== undefined && { engSurname: toTrimmedOrNull(v.engSurname) }),
+        ...(v.firstName !== undefined && { firstName: toTrimmedOrNull(v.firstName) }),
+        ...(v.middleName !== undefined && { middleName: toTrimmedOrNull(v.middleName) }),
+        ...(v.surname !== undefined && { surname: toTrimmedOrNull(v.surname) }),
+        ...(v.guardianName !== undefined && { guardianName: toTrimmedOrNull(v.guardianName) }),
+        ...(v.relativeName !== undefined && { relativeName: toTrimmedOrNull(v.relativeName) }),
         ...(v.relation !== undefined && { relation: v.relation || null }),
         ...(v.gender !== undefined && { gender: v.gender }),
         ...(v.dob !== undefined && { dob: v.dob || null }),
         ...(v.age !== undefined && { age: v.age ? Number(v.age) : null }),
-        ...(v.bloodGroup !== undefined && { bloodGroup: v.bloodGroup?.trim() || null }),
+        ...(v.bloodGroup !== undefined && { bloodGroup: toTrimmedOrNull(v.bloodGroup) }),
         ...(v.status !== undefined && { status: v.status }),
         ...(v.isDead !== undefined && { isDead: Boolean(v.isDead) }),
         ...(v.voterType !== undefined && { voterType: v.voterType }),
@@ -560,11 +566,11 @@ export const updateVoterAction = (voterData: Record<string, any>, t: Translate) 
         ...(v.boothId !== undefined && { boothId: v.boothId || null }),
         ...(v.serialNo !== undefined && { serialNo: v.serialNo ? Number(v.serialNo) : null }),
         ...(v.sectionNo !== undefined && { sectionNo: v.sectionNo ? Number(v.sectionNo) : null }),
-        ...(v.houseNo !== undefined && { houseNo: v.houseNo?.trim() || null }),
-        ...(v.village !== undefined && { village: v.village?.trim() || null }),
-        ...(v.taluka !== undefined && { taluka: v.taluka?.trim() || null }),
-        ...(v.fullAddress !== undefined && { fullAddress: v.fullAddress?.trim() || null }),
-        ...(v.voterAddress !== undefined && { voterAddress: v.voterAddress?.trim() || null }),
+        ...(v.houseNo !== undefined && { houseNo: toTrimmedOrNull(v.houseNo) }),
+        ...(v.village !== undefined && { village: toTrimmedOrNull(v.village) }),
+        ...(v.taluka !== undefined && { taluka: toTrimmedOrNull(v.taluka) }),
+        ...(v.fullAddress !== undefined && { fullAddress: toTrimmedOrNull(v.fullAddress) }),
+        ...(v.voterAddress !== undefined && { voterAddress: toTrimmedOrNull(v.voterAddress) }),
 
         // Party & Influencers
         ...(v.partyId !== undefined && { partyId: v.partyId || null }),
@@ -575,22 +581,22 @@ export const updateVoterAction = (voterData: Record<string, any>, t: Translate) 
         }),
         ...(v.socialInfluencerId !== undefined && { socialInfluencerId: v.socialInfluencerId || null }),
         ...(v.tags !== undefined && { tags: Array.isArray(v.tags) ? v.tags : [] }),
-        ...(v.migratedTo !== undefined && { migratedTo: v.migratedTo?.trim() || null }),
+        ...(v.migratedTo !== undefined && { migratedTo: toTrimmedOrNull(v.migratedTo) }),
 
         // Demographics & Contact
         ...((v.mobileNo !== undefined || v.mobile !== undefined) && {
-          mobileNo: v.mobileNo?.trim() || v.mobile?.trim() || null,
+          mobileNo: toTrimmedOrNull(v.mobileNo ?? v.mobile),
         }),
-        ...(v.email !== undefined && { email: v.email?.trim() || null }),
-        ...(v.aadhaarNo !== undefined && { aadhaarNo: v.aadhaarNo?.trim() || null }),
-        ...(v.panNo !== undefined && { panNo: v.panNo?.trim() || null }),
+        ...(v.email !== undefined && { email: toTrimmedOrNull(v.email) }),
+        ...(v.aadhaarNo !== undefined && { aadhaarNo: toTrimmedOrNull(v.aadhaarNo) }),
+        ...(v.panNo !== undefined && { panNo: toTrimmedOrNull(v.panNo) }),
         ...(v.religionId !== undefined && { religionId: v.religionId || null }),
-        ...(v.religionName !== undefined && { religionName: v.religionName?.trim() || null }),
+        ...(v.religionName !== undefined && { religionName: toTrimmedOrNull(v.religionName) }),
         ...(v.casteId !== undefined && { casteId: v.casteId || null }),
-        ...(v.casteName !== undefined && { casteName: v.casteName?.trim() || null }),
-        ...(v.subcasteName !== undefined && { subcasteName: v.subcasteName?.trim() || null }),
-        ...(v.professionType !== undefined && { professionType: v.professionType?.trim() || null }),
-        ...(v.profession !== undefined && { profession: v.profession?.trim() || null }),
+        ...(v.casteName !== undefined && { casteName: toTrimmedOrNull(v.casteName) }),
+        ...(v.subcasteName !== undefined && { subcasteName: toTrimmedOrNull(v.subcasteName) }),
+        ...(v.professionType !== undefined && { professionType: toTrimmedOrNull(v.professionType) }),
+        ...(v.profession !== undefined && { profession: toTrimmedOrNull(v.profession) }),
       };
 
       const response = await apiClient.put(`/mobile/voters/${v.id}`, payload);

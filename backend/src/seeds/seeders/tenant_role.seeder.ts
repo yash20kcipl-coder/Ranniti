@@ -1,7 +1,6 @@
-import fs from 'fs';
-import path from 'path';
 import { logger } from '../../utils/logger';
-import { query, closeDbPool } from '../../queries/dbPool';
+import { ensureTablesApplied } from '../../database/runner';
+import { dbPool, query, closeDbPool } from '../../queries/dbPool';
 
 /**
  * Seed Tier 1 Super Admin Tenant Role Packages (tenant_roles table).
@@ -12,25 +11,8 @@ export const seedTenantRoles = async (): Promise<void> => {
   logger.info('🛡️ Seeding Super Admin Tenant Role Packages (Tier 1)...');
   logger.info('==========================================');
 
-  // Ensure dependent migration tables exist
-  const migrationFiles = [
-    'create_master_tables.sql',
-    'create_admin_users_table.sql',
-    'create_roles_and_permissions_tables.sql',
-    'create_tenants_table.sql',
-  ];
-
-  for (const file of migrationFiles) {
-    const migrationPath = path.join(__dirname, '../../database/migrations', file);
-    if (fs.existsSync(migrationPath)) {
-      try {
-        const sqlContent = fs.readFileSync(migrationPath, 'utf8');
-        await query(sqlContent);
-      } catch (err: any) {
-        logger.warn(`Notice while running ${file}: ${err.message}`);
-      }
-    }
-  }
+  // Ensure dependent tables exist via unified table schema runner
+  await ensureTablesApplied(dbPool, ['tenant_roles.sql', 'tenants.sql'], 'master');
 
   // Seed or ensure standard Tier 1 tenant roles exist
   const existingRoles = await query(`SELECT id, role_name, is_default FROM tenant_roles`);

@@ -1,9 +1,11 @@
 import {
   SET_TEAM_MEMBERS,
+  APPEND_TEAM_MEMBERS,
   ADD_TEAM_MEMBER,
   UPDATE_TEAM_MEMBER,
   DELETE_TEAM_MEMBER,
   SET_TEAM_LOADING,
+  SET_TEAM_LOADING_MORE,
   SET_CREATABLE_ROLES,
   SET_CREATABLE_ROLES_LOADING,
   SET_TEAM_SUBMITTING,
@@ -18,36 +20,64 @@ export const fetchTeamMembersAction = (params?: {
   search?: string;
   page?: number;
   limit?: number;
+  append?: boolean;
 }) => {
   return async (dispatch: Dispatch) => {
-    dispatch({ type: SET_TEAM_LOADING, payload: true });
+    const requestedPage = Math.max(1, params?.page || 1);
+    const limit = params?.limit || 25;
+    const isAppend = Boolean(params?.append && requestedPage > 1);
+    dispatch({
+      type: isAppend ? SET_TEAM_LOADING_MORE : SET_TEAM_LOADING,
+      payload: true,
+    });
     try {
-      const response = await apiClient.get('/mobile/team', { params });
-      const data = response.data?.data;
-      dispatch({
-        type: SET_TEAM_MEMBERS,
-        payload: {
-          members: data?.teamMembers || [],
-          pagination: data?.pagination || {
-            total: 0,
-            page: 1,
-            limit: 25,
-            totalPages: 1,
-          },
+      const response = await apiClient.get('/mobile/team', {
+        params: {
+          role: params?.role,
+          search: params?.search,
+          page: requestedPage,
+          limit,
         },
+      });
+      const data = response.data?.data;
+      const members = data?.teamMembers || [];
+      const rawPagination = data?.pagination || {
+        total: members.length,
+        page: requestedPage,
+        limit,
+        totalPages: 1,
+      };
+      const currentPage = Number(rawPagination.page ?? requestedPage);
+      const totalPages = Number(rawPagination.totalPages ?? 1);
+      const pagination = {
+        total: Number(rawPagination.total ?? 0),
+        page: currentPage,
+        limit: Number(rawPagination.limit ?? limit),
+        totalPages,
+        hasMore: currentPage < totalPages && members.length > 0,
+      };
+
+      dispatch({
+        type: isAppend ? APPEND_TEAM_MEMBERS : SET_TEAM_MEMBERS,
+        payload: { members, pagination },
       });
     } catch (error: any) {
       const msg = error?.response?.data?.message || 'Failed to load team members';
       toast.error(msg);
-      dispatch({
-        type: SET_TEAM_MEMBERS,
-        payload: {
-          members: [],
-          pagination: { total: 0, page: 1, limit: 25, totalPages: 1 },
-        },
-      });
+      if (!isAppend) {
+        dispatch({
+          type: SET_TEAM_MEMBERS,
+          payload: {
+            members: [],
+            pagination: { total: 0, page: 1, limit, totalPages: 1, hasMore: false },
+          },
+        });
+      }
     } finally {
-      dispatch({ type: SET_TEAM_LOADING, payload: false });
+      dispatch({
+        type: isAppend ? SET_TEAM_LOADING_MORE : SET_TEAM_LOADING,
+        payload: false,
+      });
     }
   };
 };

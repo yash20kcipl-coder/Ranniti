@@ -1,15 +1,15 @@
 import toast from '../utils/toast';
 import React, { useState } from 'react';
-import { Theme } from '../constants/theme';
-import { getShadow } from '../utils/shadow';
+import { Theme, darkColors } from '../constants/theme';
 import { rfValue } from '../utils/responsive';
 import { FontFamily } from '../utils/typography';
 import { useAppTheme } from '../hooks/useAppTheme';
 import { useLanguage } from '../languages';
 import ImagePicker from 'react-native-image-crop-picker';
+import { Modal } from './Modal';
 import { MaterialDesignIcons } from './MaterialDesignIcons';
 import { pick, types, isErrorWithCode, errorCodes } from '@react-native-documents/picker';
-import { View, StyleSheet, Modal, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, StyleSheet, Modal as RNModal, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
 
 declare const VideoCompressor: any;
 declare const ImageCompressor: any;
@@ -32,6 +32,9 @@ export const AttachmentPickerModal: React.FC<AttachmentPickerModalProps> = ({
 }) => {
   const { theme, styles } = useAppTheme(getStyles);
   const { t } = useLanguage();
+  const isDark = theme.colors.background === darkColors.background;
+  const galleryIconBg = isDark ? 'rgba(16, 185, 129, 0.16)' : '#ECFDF5';
+  const galleryIconColor = isDark ? '#34D399' : '#059669';
   const [loadingText, setLoadingText] = useState('');
   const [isCompressing, setIsCompressing] = useState(false);
 
@@ -283,69 +286,64 @@ export const AttachmentPickerModal: React.FC<AttachmentPickerModalProps> = ({
   };
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
-      <TouchableOpacity
-        style={styles.modalOverlay}
-        activeOpacity={1}
-        onPress={onClose}
-      >
-        <TouchableOpacity
-          activeOpacity={1}
-          style={styles.bottomSheetContainer}
-        >
-          {/* Header Indicator */}
+    <>
+      <Modal visible={visible} position="bottom" onDismiss={onClose}>
+        <View style={styles.handleWrap}>
           <View style={styles.indicator} />
+        </View>
 
-          <Text style={styles.title}>{t('selectSource')}</Text>
-          <Text style={styles.subtitle}>{t('chooseUploadSourceDesc')}</Text>
-
+        <View style={styles.content}>
           <View style={styles.optionsContainer}>
             {/* Option 1: Document */}
             <TouchableOpacity
-              activeOpacity={0.8}
+              activeOpacity={0.75}
+              accessibilityRole="button"
               style={styles.optionButton}
               onPress={handleDocumentPick}
             >
-              <View style={[styles.iconWrapper, { backgroundColor: theme.colors.primary + '15' }]}>
-                <MaterialDesignIcons name="file-document-outline" size={24} color={theme.colors.primary} />
+              <View style={[styles.iconWrapper, { backgroundColor: theme.colors.vegBackground }]}>
+                <MaterialDesignIcons name="file-document-outline" size={22} color={theme.colors.primary} />
               </View>
-              <Text style={styles.optionLabel}>{t('documentLabel')}</Text>
+              <Text style={styles.optionLabel} numberOfLines={2}>
+                {t('documentLabel')}
+              </Text>
             </TouchableOpacity>
 
             {/* Option 2: Gallery */}
             <TouchableOpacity
-              activeOpacity={0.8}
+              activeOpacity={0.75}
+              accessibilityRole="button"
               onPress={handleGalleryPick}
               style={styles.optionButton}
             >
-              <View style={[styles.iconWrapper, { backgroundColor: theme.colors.info + '15' }]}>
-                <MaterialDesignIcons name="image-outline" size={24} color={theme.colors.info} />
+              <View style={[styles.iconWrapper, { backgroundColor: galleryIconBg }]}>
+                <MaterialDesignIcons name="image-outline" size={22} color={galleryIconColor} />
               </View>
-              <Text style={styles.optionLabel}>{t('galleryLabel')}</Text>
+              <Text style={styles.optionLabel} numberOfLines={2}>
+                {t('galleryLabel')}
+              </Text>
             </TouchableOpacity>
 
             {/* Option 3: Camera */}
             <TouchableOpacity
-              activeOpacity={0.8}
+              activeOpacity={0.75}
+              accessibilityRole="button"
               onPress={handleCameraPick}
               style={styles.optionButton}
             >
-              <View style={[styles.iconWrapper, { backgroundColor: theme.colors.warning + '15' }]}>
-                <MaterialDesignIcons name="camera-outline" size={24} color={theme.colors.warning} />
+              <View style={[styles.iconWrapper, { backgroundColor: theme.colors.warning + '1A' }]}>
+                <MaterialDesignIcons name="camera-outline" size={22} color={theme.colors.warning} />
               </View>
-              <Text style={styles.optionLabel}>{t('cameraLabel')}</Text>
+              <Text style={styles.optionLabel} numberOfLines={2}>
+                {t('cameraLabel')}
+              </Text>
             </TouchableOpacity>
           </View>
-        </TouchableOpacity>
-      </TouchableOpacity>
+        </View>
+      </Modal>
 
       {isCompressing && (
-        <Modal
+        <RNModal
           transparent
           animationType="fade"
           visible={isCompressing}
@@ -360,24 +358,13 @@ export const AttachmentPickerModal: React.FC<AttachmentPickerModalProps> = ({
             <Text style={styles.loaderText}>{loadingText}</Text>
             <Text style={styles.loaderSubtext}>{t('doNotCloseAppWarning')}</Text>
           </View>
-        </Modal>
+        </RNModal>
       )}
-    </Modal>
+    </>
   );
 };
 
 const getStyles = (theme: Theme) => StyleSheet.create({
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.4)',
-    justifyContent: 'flex-end',
-  },
-  loaderOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.4)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
   loaderCard: {
     backgroundColor: 'rgba(18, 18, 18, 0.88)',
     paddingHorizontal: 28,
@@ -415,64 +402,49 @@ const getStyles = (theme: Theme) => StyleSheet.create({
     color: 'rgba(255, 255, 255, 0.55)',
     textAlign: 'center',
   },
-  bottomSheetContainer: {
-    backgroundColor: theme.colors.surface,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingHorizontal: 24,
-    paddingBottom: 36,
-    paddingTop: 12,
+  handleWrap: {
     alignItems: 'center',
-    ...getShadow(5, theme.colors.shadowColor, 0.18),
+    paddingTop: 10,
+    paddingBottom: 14,
   },
   indicator: {
-    width: 40,
+    width: 36,
     height: 4,
     backgroundColor: theme.colors.border,
     borderRadius: 2,
-    marginBottom: 20,
   },
-  title: {
-    fontSize: rfValue(16),
-    fontFamily: FontFamily.heading,
-    color: theme.colors.text,
-    textAlign: 'center',
-    marginBottom: 4,
-  },
-  subtitle: {
-    fontSize: rfValue(11.5),
-    fontFamily: FontFamily.body,
-    color: theme.colors.textSecondary,
-    textAlign: 'center',
-    marginBottom: 24,
+  content: {
+    paddingHorizontal: 16,
+    paddingBottom: 16,
   },
   optionsContainer: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     width: '100%',
-    gap: 12,
+    gap: 10,
   },
   optionButton: {
     flex: 1,
-    backgroundColor: theme.colors.inputBackground,
-    borderRadius: 16,
-    paddingVertical: 20,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    ...getShadow(1, theme.colors.shadowColor, 0.02),
-  },
-  iconWrapper: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    minHeight: 102,
+    backgroundColor: theme.colors.background,
+    borderRadius: 10,
+    paddingVertical: 14,
+    paddingHorizontal: 8,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 10,
+    gap: 10,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  iconWrapper: {
+    width: 44,
+    height: 44,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   optionLabel: {
     fontSize: rfValue(12),
-    fontFamily: FontFamily.medium,
+    fontFamily: FontFamily.bold,
     color: theme.colors.text,
     textAlign: 'center',
   },

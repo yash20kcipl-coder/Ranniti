@@ -3,6 +3,7 @@ import { Response } from 'express';
 import { TenantPoolManager } from '../pool/tenantPoolManager';
 import { logger } from '../../utils/logger';
 import { volunteerAnalyticsService } from './volunteerAnalytics.service';
+import { buildVoterSearchCondition } from '../../queries/voter.queries';
 
 export interface VoterSyncReportFilters {
   page?: number;
@@ -877,12 +878,10 @@ export class TenantReportService {
       paramIdx++;
     }
     if (filters.search && filters.search.trim()) {
-      const q = `%${filters.search.trim()}%`;
-      baseConditions.push(
-        `(v.eng_first_name ILIKE $${paramIdx} OR v.eng_surname ILIKE $${paramIdx} OR v.first_name ILIKE $${paramIdx} OR v.epic_no ILIKE $${paramIdx} OR v.mobile_no ILIKE $${paramIdx} OR v.village ILIKE $${paramIdx} OR v.taluka ILIKE $${paramIdx})`
-      );
-      values.push(q);
-      paramIdx++;
+      const sr = buildVoterSearchCondition(filters.search, 'v', paramIdx, { extraColumns: ['village', 'taluka'] });
+      baseConditions.push(sr.clause);
+      values.push(...sr.values);
+      paramIdx = sr.nextParamIndex;
     }
 
     const baseWhere = baseConditions.length > 0 ? `WHERE ${baseConditions.join(' AND ')}` : '';
@@ -1054,12 +1053,10 @@ export class TenantReportService {
       paramIdx++;
     }
     if (filters.search && filters.search.trim()) {
-      const q = `%${filters.search.trim()}%`;
-      baseConditions.push(
-        `(v.eng_first_name ILIKE $${paramIdx} OR v.eng_surname ILIKE $${paramIdx} OR v.first_name ILIKE $${paramIdx} OR v.epic_no ILIKE $${paramIdx} OR v.mobile_no ILIKE $${paramIdx} OR v.village ILIKE $${paramIdx} OR v.taluka ILIKE $${paramIdx} OR v.migrated_to ILIKE $${paramIdx})`
-      );
-      values.push(q);
-      paramIdx++;
+      const sr = buildVoterSearchCondition(filters.search, 'v', paramIdx, { extraColumns: ['village', 'taluka', 'migrated_to'] });
+      baseConditions.push(sr.clause);
+      values.push(...sr.values);
+      paramIdx = sr.nextParamIndex;
     }
 
     const baseWhere = `WHERE ${baseConditions.join(' AND ')}`;
@@ -1232,10 +1229,12 @@ export class TenantReportService {
     }
 
     if (params.search && params.search.trim()) {
+      const sr = buildVoterSearchCondition(params.search, 'v', idx);
+      voterConds.push(sr.clause);
+      values.push(...sr.values);
+      idx = sr.nextParamIndex;
+
       const pattern = `%${params.search.trim()}%`;
-      voterConds.push(
-        `(v.epic_no ILIKE $${idx} OR v.mobile_no ILIKE $${idx} OR v.eng_first_name ILIKE $${idx} OR v.eng_middle_name ILIKE $${idx} OR v.eng_surname ILIKE $${idx} OR v.first_name ILIKE $${idx} OR v.middle_name ILIKE $${idx} OR v.surname ILIKE $${idx})`
-      );
       extConds.push(`(ei.name ILIKE $${idx} OR ei.mobile_no ILIKE $${idx})`);
       values.push(pattern);
       idx++;

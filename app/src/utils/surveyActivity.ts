@@ -7,6 +7,7 @@ export interface SurveyActivityGroup {
   voterId: string;
   voterName: string;
   voterEpicNo: string;
+  voterAvatar?: string | null;
   totalPts: number;
   latestAt: string;
   items: SurveyRecentUpdate[];
@@ -43,6 +44,7 @@ export const groupUpdatesByVoter = (updates: SurveyRecentUpdate[]): SurveyActivi
         voterId: item.voterId,
         voterName: item.voterName,
         voterEpicNo: item.voterEpicNo,
+        voterAvatar: item.voterAvatar || null,
         totalPts: 0,
         latestAt: item.createdAt,
         items: [],

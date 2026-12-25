@@ -1,41 +1,70 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { Skeleton } from '../../../components/Skeleton';
 import { useAppTheme } from '../../../hooks/useAppTheme';
+import { listSize } from '../../VoterModule/listTokens';
 
-export const TeamSkeleton: React.FC = () => {
+export const TeamSkeleton: React.FC = memo(() => {
   const { theme } = useAppTheme();
 
   return (
-    <View style={styles.container}>
-      {[1, 2, 3, 4].map((item) => (
-        <View key={item} style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
-          <Skeleton width={48} height={48} borderRadius={24} />
-          <View style={styles.infoCol}>
-            <Skeleton width={100} height={16} borderRadius={4} style={{ marginBottom: 6 }} />
-            <Skeleton width={160} height={14} borderRadius={4} style={{ marginBottom: 6 }} />
-            <Skeleton width={120} height={12} borderRadius={4} />
-          </View>
+    <View style={[styles.row, { borderBottomColor: theme.colors.border }]}>
+      <View style={styles.line}>
+        <Skeleton
+          width={listSize.avatar}
+          height={listSize.avatar}
+          borderRadius={listSize.avatar / 2}
+        />
+        <View style={styles.info}>
+          <Skeleton width={140} height={15} borderRadius={4} />
+          <Skeleton width={170} height={12} borderRadius={4} />
+          <Skeleton width={120} height={11} borderRadius={4} />
         </View>
-      ))}
+      </View>
+
+      <View style={styles.line}>
+        <View style={styles.actions}>
+          {[0, 1, 2, 3].map((key) => (
+            <Skeleton
+              key={key}
+              width={listSize.rowControl}
+              height={listSize.rowControl}
+              borderRadius={listSize.radius}
+            />
+          ))}
+        </View>
+        <View style={styles.rightMeta}>
+          <Skeleton width={90} height={12} borderRadius={4} />
+        </View>
+      </View>
     </View>
   );
-};
+});
+
+export default TeamSkeleton;
 
 const styles = StyleSheet.create({
-  container: {
-    padding: 14,
-    gap: 12,
+  row: {
+    gap: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderBottomWidth: 0.5,
   },
-  card: {
+  line: {
+    gap: 12,
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 14,
-    borderRadius: 16,
-    borderWidth: 1,
-    gap: 12,
   },
-  infoCol: {
+  info: {
     flex: 1,
+    gap: 5,
+  },
+  actions: {
+    gap: 8,
+    flexDirection: 'row',
+  },
+  rightMeta: {
+    flex: 1,
+    alignItems: 'flex-end',
   },
 });

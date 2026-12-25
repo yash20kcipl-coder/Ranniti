@@ -1,8 +1,7 @@
-import fs from 'fs';
-import path from 'path';
 import { logger } from '../../utils/logger';
-import { query as mainQuery, closeDbPool } from '../../queries/dbPool';
+import { ensureTablesApplied } from '../../database/runner';
 import { TenantPoolManager } from '../../services/pool/tenantPoolManager';
+import { dbPool, query as mainQuery, closeDbPool } from '../../queries/dbPool';
 
 export interface DefaultWhatsAppTemplate {
   metaTemplateId: string;
@@ -64,24 +63,11 @@ export const seedSettings = async (tenantDbName?: string): Promise<void> => {
   };
 
   try {
-    // 0. Ensure tables exist by running migration schema if missing
-    const migrationPath = path.join(__dirname, '../../database/migrations/create_campaign_settings_tables.sql');
-    if (fs.existsSync(migrationPath)) {
-      const sqlContent = fs.readFileSync(migrationPath, 'utf8');
-      await queryFn(sqlContent);
-    }
-    if (tenantDbName) {
-      const cleanupPath = path.join(__dirname, '../../database/migrations/remove_tenant_whatsapp_config_and_templates.sql');
-      if (fs.existsSync(cleanupPath)) {
-        const cleanupSql = fs.readFileSync(cleanupPath, 'utf8');
-        await queryFn(cleanupSql);
-      }
-    }
-    const appVersionMigrationPath = path.join(__dirname, '../../database/migrations/create_app_versions_table.sql');
-    if (fs.existsSync(appVersionMigrationPath)) {
-      const sqlContent = fs.readFileSync(appVersionMigrationPath, 'utf8');
-      await queryFn(sqlContent);
-    }
+    // 0. Ensure required tables exist via unified table schema runner
+    const targetPool = tenantDbName && tenantDbName.trim()
+      ? TenantPoolManager.getPool(tenantDbName.trim())
+      : dbPool;
+    await ensureTablesApplied(targetPool, ['campaign_settings.sql', 'whatsapp_templates.sql'], dbLabel);
     // 1. Seed Campaign Settings if empty
     const csRes = await queryFn(`SELECT id FROM campaign_settings LIMIT 1`);
     if (csRes.rows.length === 0) {

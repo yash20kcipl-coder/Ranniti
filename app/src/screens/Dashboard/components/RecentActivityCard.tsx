@@ -5,7 +5,8 @@ import { rfValue } from '../../../utils/responsive';
 import { SectionContainer } from './SectionContainer';
 import { FontFamily } from '../../../utils/typography';
 import { useAppTheme } from '../../../hooks/useAppTheme';
-import { ChevronRight, History } from 'lucide-react-native';
+import { SafeImage } from '../../../components/SafeImage';
+import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { VolunteerSurveyStatsPayload } from '../../../store/reducers/dashboard';
 import {
@@ -67,6 +68,13 @@ export const RecentActivityCard: React.FC<RecentActivityCardProps> = ({
           },
         ]}
       >
+        <SafeImage
+          uri={row.voterAvatar}
+          name={row.voterName}
+          placeholderType="avatar"
+          style={styles.avatar}
+          containerStyles={styles.avatar}
+        />
         <View style={styles.rowMain}>
           <Text style={[styles.name, { color: theme.colors.text }]} numberOfLines={1}>
             {row.voterName}
@@ -91,9 +99,11 @@ export const RecentActivityCard: React.FC<RecentActivityCardProps> = ({
     <TouchableOpacity activeOpacity={0.85} accessibilityRole="button" onPress={onPress}>
       <SectionContainer
         title={t('recentActivity')}
-        accentColor={theme.colors.primary}
-        icon={<History size={18} color={theme.colors.primary} />}
-        rightElement={<ChevronRight size={16} color={theme.colors.textSecondary} />}
+        icon={<MaterialDesignIcons name="list" size={14} color={theme.colors.primary} />}
+        rightElement={
+          <MaterialDesignIcons name="chevron-right" size={15} color={theme.colors.textSecondary} />
+        }
+        contentStyle={styles.cardBody}
       >
         {renderBody()}
       </SectionContainer>
@@ -102,14 +112,23 @@ export const RecentActivityCard: React.FC<RecentActivityCardProps> = ({
 };
 
 const styles = StyleSheet.create({
+  cardBody: {
+    paddingVertical: 4,
+  },
   skeletonWrap: {
-    gap: 10,
+    gap: 8,
+    paddingVertical: 6,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingVertical: 8,
+    gap: 10,
+    paddingVertical: 7,
+  },
+  avatar: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
   },
   rowMain: {
     flex: 1,
@@ -121,7 +140,7 @@ const styles = StyleSheet.create({
   },
   name: {
     fontFamily: FontFamily.bold,
-    fontSize: rfValue(13),
+    fontSize: rfValue(12),
   },
   detail: {
     fontFamily: FontFamily.medium,
@@ -129,7 +148,8 @@ const styles = StyleSheet.create({
   },
   points: {
     fontFamily: FontFamily.bold,
-    fontSize: rfValue(13),
+    fontSize: rfValue(12),
     color: '#059669',
+    fontVariant: ['tabular-nums'],
   },
 });

@@ -1,6 +1,6 @@
 # Project Architecture & Folder Structure Rule
 
-The Ranniti repository is structured as a full-stack dual-workspace monorepo containing `backend/` and `web/`. All development must strictly adhere to the layered folder structure below.
+The Ranniti repository is structured as a full-stack monorepo containing `backend/`, `web/`, and `app/`. All development must strictly adhere to the layered folder structure below.
 
 ## Directory Structure Overview
 
@@ -20,8 +20,11 @@ Ranniti Workspace Root/
 │   │   ├── middlewares/     # Middleware (`responseTimeLogger`, `errorHandler`, `fileUrl`)
 │   │   ├── utils/           # Utilities (`fileUrl.ts`, `bulkImporter.ts`, `apiError.ts`, `apiResponse.ts`)
 │   │   ├── database/
-│   │   │   └── migrations/  # SQL schema migrations (`snake_case.sql` WITHOUT timestamp prefixes)
-│   │   └── seeds/           # CLI data seeding scripts (`npm run seed`)
+│   │   │   ├── manifest.ts  # Single source of truth (FK order + target: 'master' | 'tenant' | 'both')
+│   │   │   ├── runner.ts    # Transactional SHA-256 checksum runner (`schema_migrations`)
+│   │   │   ├── parityCheck.ts # Static rule checks + live Master-vs-Tenant schema parity
+│   │   │   └── tables/      # One non-destructive `snake_case` `<table_name>.sql` file per table
+│   │   └── seeds/           # CLI data seeding scripts (`npm run seed`, dev-only reset guarded)
 │   └── docs/database/       # Schema reference docs (`schema.md`, `tables/*.md`)
 │
 ├── web/                      # React + TypeScript + Vite + Redux Toolkit Frontend

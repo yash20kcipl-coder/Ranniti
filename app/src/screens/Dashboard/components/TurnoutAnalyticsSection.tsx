@@ -1,10 +1,10 @@
 import React, { memo } from 'react';
-import { Activity } from 'lucide-react-native';
 import { useLanguage } from '../../../languages';
 import { rfValue } from '../../../utils/responsive';
 import { SectionContainer } from './SectionContainer';
 import { FontFamily } from '../../../utils/typography';
 import { useAppTheme } from '../../../hooks/useAppTheme';
+import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 
 export interface TurnoutAnalyticsProps {
@@ -23,8 +23,8 @@ export const TurnoutAnalyticsSection: React.FC<TurnoutAnalyticsProps> = memo(({
 }) => {
   const { t } = useLanguage();
   const { theme } = useAppTheme(() => ({}));
+  const isDark = theme.colors.background === '#0F172A';
 
-  // If there is no active election, do not display turnout analytics
   if (!electionName) {
     return null;
   }
@@ -37,20 +37,27 @@ export const TurnoutAnalyticsSection: React.FC<TurnoutAnalyticsProps> = memo(({
   const remainingCount = Math.max(totalVoters - votedCount, 0);
 
   const liveBadge = (
-    <View style={styles.liveBadge}>
+    <View
+      style={[
+        styles.liveBadge,
+        {
+          backgroundColor: isDark ? 'rgba(16, 185, 129, 0.18)' : '#ECFDF5',
+          borderColor: isDark ? 'rgba(16, 185, 129, 0.3)' : '#A7F3D0',
+        },
+      ]}
+    >
       <View style={styles.pulseDot} />
-      <Text style={styles.liveBadgeText}>{t('live')}</Text>
+      <Text style={[styles.liveBadgeText, { color: isDark ? '#6EE7B7' : '#065F46' }]}>
+        {t('live')}
+      </Text>
     </View>
   );
 
   return (
     <SectionContainer
-      accentColor="#F59E0B"
-      title={electionName || t('turnoutAnalytics')}
-      subtitle={t('turnoutSubtitle')}
-      rightElement={liveBadge}
       onPressHeader={onPressTurnout}
-      icon={<Activity {...({ size: 18, color: '#F59E0B' } as any)} />}
+      title={electionName || t('turnoutAnalytics')}
+      icon={<MaterialDesignIcons name="check-circle" size={14} color="#059669" />}
     >
       <TouchableOpacity
         onPress={onPressTurnout}
@@ -62,11 +69,16 @@ export const TurnoutAnalyticsSection: React.FC<TurnoutAnalyticsProps> = memo(({
             {t('voted')}: <Text style={styles.boldText}>{votedCount.toLocaleString()}</Text> ({votedPercent}%)
           </Text>
           <Text style={[styles.turnoutLabel, { color: theme.colors.textSecondary || '#64748B' }]}>
-            {t('totalVoters')}: <Text style={styles.boldText}>{totalVoters.toLocaleString()}</Text>
+            <Text style={styles.boldText}>{totalVoters.toLocaleString()}</Text>
           </Text>
         </View>
 
-        <View style={styles.progressTrack}>
+        <View
+          style={[
+            styles.progressTrack,
+            { backgroundColor: isDark ? '#334155' : '#E2E8F0' },
+          ]}
+        >
           <View
             style={[
               styles.progressSegment,
@@ -78,7 +90,7 @@ export const TurnoutAnalyticsSection: React.FC<TurnoutAnalyticsProps> = memo(({
               styles.progressSegment,
               {
                 flex: totalVoters === 0 ? 1 : remainingCount,
-                backgroundColor: '#E2E8F0',
+                backgroundColor: 'transparent',
               },
             ]}
           />
@@ -92,8 +104,7 @@ export default TurnoutAnalyticsSection;
 
 const styles = StyleSheet.create({
   container: {
-    gap: 10,
-    paddingVertical: 2,
+    gap: 7,
   },
   turnoutHeader: {
     flexDirection: 'row',
@@ -102,14 +113,15 @@ const styles = StyleSheet.create({
   },
   turnoutLabel: {
     fontFamily: FontFamily.medium,
-    fontSize: rfValue(11),
+    fontSize: rfValue(12),
+    fontVariant: ['tabular-nums'],
   },
   boldText: {
     fontFamily: FontFamily.bold,
   },
   progressTrack: {
-    height: 10,
-    borderRadius: 5,
+    height: 8,
+    borderRadius: 4,
     flexDirection: 'row',
     overflow: 'hidden',
   },
@@ -120,23 +132,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#ECFDF5',
     borderWidth: 1,
-    borderColor: '#A7F3D0',
-    borderRadius: 6,
+    borderRadius: 999,
     paddingHorizontal: 7,
-    paddingVertical: 2.5,
+    paddingVertical: 2,
   },
   pulseDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#059669',
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    backgroundColor: '#10B981',
   },
   liveBadgeText: {
     fontFamily: FontFamily.bold,
-    fontSize: rfValue(9.5),
-    color: '#065F46',
-    letterSpacing: 0.5,
+    fontSize: rfValue(11),
+    letterSpacing: 0.3,
   },
 });

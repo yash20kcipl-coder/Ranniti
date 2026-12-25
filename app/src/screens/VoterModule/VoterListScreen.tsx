@@ -14,6 +14,7 @@ import {
   isVoterListStale,
   isSocietyListStale,
 } from '../../store/actions/voters';
+import { SET_VOTER_FILTERS } from '../../store/reducers/voters';
 import toast from '../../utils/toast';
 import { listSize } from './listTokens';
 import { voterListStyles } from './styles';
@@ -29,6 +30,7 @@ import { Tag, X } from 'lucide-react-native';
 import VoterFilterModal from './components/VoterFilterModal';
 import AppliedFiltersBar from './components/AppliedFiltersBar';
 import { hasVoterPermission } from '../../utils/permissionUtils';
+import { canEditAnyVoterField } from './voterForm';
 import VoterListEmptyState from './components/VoterListEmptyState';
 import SocietyCardSkeleton from './components/SocietyCardSkeleton';
 import VoterListHeader from './components/VoterListHeader';
@@ -38,6 +40,20 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { View, Text, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { WhatsAppTemplatePickerModal } from './components/WhatsAppTemplatePickerModal';
 import { fetchFilterMasterDataAction, fetchMasterPartiesAction } from '../../store/actions/master';
+
+const EMPTY_FILTERS = {
+  search: '',
+  boothNo: 'All',
+  acId: '',
+  supportingParty: 'All',
+  politicalView: 'All',
+  gender: 'all',
+  ageGroup: '',
+  voterType: '',
+  isDead: '',
+  influencerRole: '',
+  society: '',
+};
 
 export const VoterListScreen: React.FC<any> = ({ navigation, route }) => {
   const { t } = useLanguage();
@@ -66,10 +82,7 @@ export const VoterListScreen: React.FC<any> = ({ navigation, route }) => {
   const [isBulkTagSaving, setIsBulkTagSaving] = useState(false);
   const canCreateVoter = hasVoterPermission(access, 'canCreateVoter');
   const canEditParty = hasVoterPermission(access, 'canEditInclination');
-  const canEditVoter =
-    hasVoterPermission(access, 'canEditContact') ||
-    hasVoterPermission(access, 'canEditDemographics') ||
-    canEditParty;
+  const canEditVoter = canEditAnyVoterField((permission) => hasVoterPermission(access, permission));
   const [templateModalVoter, setTemplateModalVoter] = useState<any>(null);
   const [partyModalVoterId, setPartyModalVoterId] = useState<string | null>(null);
   const [bulkSelectedTags, setBulkSelectedTags] = useState<string[]>(['booth_team']);
@@ -117,12 +130,20 @@ export const VoterListScreen: React.FC<any> = ({ navigation, route }) => {
   }, [viewMode]);
 
   const handleIndexChange = useCallback(
-    (newIndex: number) => {
+    (newIndex: number, preserveFilters: boolean = false) => {
+      if (newIndex === tabIndex) return;
+      if (newIndex === 1 && selectionMode) {
+        setSelectionMode(false);
+        setSelectedVoterIds([]);
+      }
       setTabIndex(newIndex);
+      if (!preserveFilters) {
+        dispatch({ type: SET_VOTER_FILTERS, payload: EMPTY_FILTERS });
+      }
       const newMode = newIndex === 1 ? 'societies' : 'voters';
       dispatch(setVoterViewModeAction(newMode));
     },
-    [dispatch]
+    [dispatch, tabIndex, selectionMode]
   );
 
   useEffect(() => {
@@ -193,7 +214,7 @@ export const VoterListScreen: React.FC<any> = ({ navigation, route }) => {
     (societyName: string) => {
       // Set the filter first, so switching to the voters view loads the list once
       dispatch(setVoterFiltersAction({ society: societyName }));
-      handleIndexChange(0);
+      handleIndexChange(0, true);
     },
     [handleIndexChange, dispatch]
   );
@@ -218,21 +239,7 @@ export const VoterListScreen: React.FC<any> = ({ navigation, route }) => {
   };
 
   const handleResetFilters = useCallback(() => {
-    dispatch(
-      setVoterFiltersAction({
-        search: '',
-        boothNo: 'All',
-        acId: '',
-        supportingParty: 'All',
-        politicalView: 'All',
-        gender: 'all',
-        ageGroup: '',
-        voterType: '',
-        isDead: '',
-        influencerRole: '',
-        society: '',
-      })
-    );
+    dispatch(setVoterFiltersAction(EMPTY_FILTERS));
   }, [dispatch]);
 
   const handleRemoveFilter = useCallback((filterKey: string) => {
@@ -256,6 +263,7 @@ export const VoterListScreen: React.FC<any> = ({ navigation, route }) => {
       (filters.boothNo && filters.boothNo !== 'All') ||
       (filters.acId && filters.acId !== 'All') ||
       (filters.supportingParty && filters.supportingParty !== 'All') ||
+      (filters.politicalView && filters.politicalView !== 'All') ||
       (filters.gender && filters.gender !== 'all') ||
       Boolean(filters.ageGroup) ||
       Boolean(filters.voterType) ||
@@ -323,21 +331,21 @@ export const VoterListScreen: React.FC<any> = ({ navigation, route }) => {
       voter={item}
       canEdit={canEditVoter}
       canEditParty={canEditParty}
-      partyLogo={partyLogos.get(item.partyId)}
-      onSelectParty={handleOpenPartyModal}
-      onWhatsAppPress={handleOpenWhatsAppModal}
-      onSmsPress={handleOpenSmsModal}
       selectionMode={selectionMode}
-      isSelected={selectedVoterIds.includes(item.id)}
+      onSmsPress={handleOpenSmsModal}
+      onSelectParty={handleOpenPartyModal}
       onToggleSelect={handleToggleSelectVoter}
+      partyLogo={partyLogos.get(item.partyId)}
+      onWhatsAppPress={handleOpenWhatsAppModal}
+      isSelected={selectedVoterIds.includes(item.id)}
     />
   ), [canEditParty, canEditVoter, handleOpenPartyModal, handleOpenWhatsAppModal, handleOpenSmsModal, handleToggleSelectVoter, partyLogos, selectedVoterIds, selectionMode, t]);
 
   const renderSocietyItem = useCallback(({ item }: { item: any }) => (
     <SocietyCard
+      t={t}
       item={item}
       onViewVoters={handleSelectSociety}
-      t={t}
     />
   ), [handleSelectSociety, t]);
 

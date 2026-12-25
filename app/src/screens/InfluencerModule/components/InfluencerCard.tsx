@@ -1,18 +1,25 @@
-import React, { useState, useEffect } from 'react';
+import {
+  View,
+  Text,
+  Platform,
+  UIManager,
+  StyleSheet,
+  TouchableOpacity,
+  LayoutAnimation,
+  ActivityIndicator,
+} from 'react-native';
 import { useDispatch } from 'react-redux';
 import { useLanguage } from '../../../languages';
 import { Theme } from '../../../constants/theme';
-import { getShadow } from '../../../utils/shadow';
-import { rfValue } from '../../../utils/responsive';
-import { FontFamily } from '../../../utils/typography';
 import { useAppTheme } from '../../../hooks/useAppTheme';
+import React, { useState, useEffect, memo } from 'react';
 import { SafeImage } from '../../../components/SafeImage';
+import { listSize, listText } from '../../VoterModule/listTokens';
 import { SocialInfluencer } from '../../../store/reducers/influencers';
-import { View, Text, StyleSheet, TouchableOpacity, LayoutAnimation, Platform, UIManager, ActivityIndicator } from 'react-native';
-import { fetchInfluencedVotersAction } from '../../../store/actions/influencers';
-import { Globe, Users, UserPlus, UserMinus, Trash2, Star, Home, Briefcase, MapPin, Phone, MessageCircle, ChevronDown, ChevronUp, Info } from 'lucide-react-native';
+import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
 import { openPhoneDialer, openWhatsAppChat } from '../../../utils/linkingUtils';
-import { formatPhoneNumber } from '../../../utils/phoneUtils';
+import { fetchInfluencedVotersAction } from '../../../store/actions/influencers';
+import { Phone, Trash2, UserPlus, UserMinus, ChevronDown, ChevronUp, Info, Star, } from 'lucide-react-native';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -26,568 +33,468 @@ interface InfluencerCardProps {
   refreshTick?: number;
 }
 
-  export const InfluencerCard: React.FC<InfluencerCardProps> = ({
-    item,
-    onDeleteExternal,
-    onAssignVoters,
-    onUnassignVoter,
-    refreshTick = 0,
-  }) => {
-    const { t } = useLanguage();
-    const dispatch = useDispatch<any>();
-    const [isExpanded, setIsExpanded] = useState(false);
-    const [loadedVoters, setLoadedVoters] = useState<any[] | null>(null);
-    const [loadingVoters, setLoadingVoters] = useState(false);
-    const { theme, styles } = useAppTheme(createStyles);
+export const InfluencerCard: React.FC<InfluencerCardProps> = memo(({
+  item,
+  onDeleteExternal,
+  onAssignVoters,
+  onUnassignVoter,
+  refreshTick = 0,
+}) => {
+  const { t } = useLanguage();
+  const dispatch = useDispatch<any>();
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [loadedVoters, setLoadedVoters] = useState<any[] | null>(null);
+  const [loadingVoters, setLoadingVoters] = useState(false);
+  const { theme, styles } = useAppTheme<ReturnType<typeof createStyles>>(createStyles);
 
-    const voters = loadedVoters ?? item.influencedVoters ?? [];
-    const totalInfluenced = item.influencedVotersCount || voters.length;
+  const voters = loadedVoters ?? item.influencedVoters ?? [];
+  const totalInfluenced = item.influencedVotersCount || voters.length;
+  const displayName = item.englishName || item.name;
+  const nativeName = item.hindiName && displayName && item.hindiName !== displayName ? item.hindiName : '';
 
-    useEffect(() => {
-      if (refreshTick > 0 && isExpanded) {
+  const tagParts: string[] = [];
+  if (item.isExternal) tagParts.push(t('externalBadge'));
+  if (item.socialInfluencerScope === 'ac') tagParts.push(t('acWise'));
+  if (item.isFamilyInfluencer) tagParts.push(t('familyHead'));
+  const tagLine = tagParts.join(' · ');
+
+  const metaParts: string[] = [];
+  if (item.profession) metaParts.push(item.profession);
+  if (item.influenceArea) metaParts.push(item.influenceArea);
+  const metaLine = metaParts.join(' · ');
+
+  const partyShortName = item.partyAbbreviation || item.supportingParty || '';
+  const isUndecided = !partyShortName || partyShortName.trim().toLowerCase() === 'undecided';
+
+  useEffect(() => {
+    if (refreshTick > 0 && isExpanded) {
+      setLoadingVoters(true);
+      dispatch(fetchInfluencedVotersAction(item.id))
+        .then((fetched: any[]) => setLoadedVoters(fetched || []))
+        .catch(() => { })
+        .finally(() => setLoadingVoters(false));
+    } else if (refreshTick > 0) {
+      setLoadedVoters(null);
+    }
+  }, [refreshTick]);
+
+  const handleToggleExpand = async () => {
+    const nextExpanded = !isExpanded;
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setIsExpanded(nextExpanded);
+
+    if (nextExpanded && loadedVoters === null && voters.length === 0) {
+      try {
         setLoadingVoters(true);
-        dispatch(fetchInfluencedVotersAction(item.id))
-          .then((fetched: any[]) => setLoadedVoters(fetched || []))
-          .catch(() => {})
-          .finally(() => setLoadingVoters(false));
-      } else if (refreshTick > 0) {
-        setLoadedVoters(null);
+        const fetched = await dispatch(fetchInfluencedVotersAction(item.id));
+        setLoadedVoters(fetched || []);
+      } catch {
+        setLoadedVoters([]);
+      } finally {
+        setLoadingVoters(false);
       }
-    }, [refreshTick]);
+    }
+  };
 
-    const handleToggleExpand = async () => {
-      const nextExpanded = !isExpanded;
-      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-      setIsExpanded(nextExpanded);
-
-      if (nextExpanded && loadedVoters === null && voters.length === 0) {
-        try {
-          setLoadingVoters(true);
-          const fetched = await dispatch(fetchInfluencedVotersAction(item.id));
-          setLoadedVoters(fetched || []);
-        } catch {
-          setLoadedVoters([]);
-        } finally {
-          setLoadingVoters(false);
-        }
-      }
-    };
-
-    return (
-      <View style={styles.card}>
-        {/* Influencer Header Details */}
-        <View style={styles.headerRow}>
-          <View style={styles.avatarWrapper}>
+  return (
+    <View style={styles.row}>
+      {/* Top Row matching VoterCard.cardHeader */}
+      <View style={styles.cardHeader}>
+        <TouchableOpacity
+          style={styles.personPressable}
+          activeOpacity={0.7}
+          onPress={handleToggleExpand}
+        >
+          <View style={styles.avatarWrap}>
             <SafeImage
-              src={item.photo || item.avatar}
-              name={item.englishName || item.name}
-              alt={item.englishName || item.name}
               placeholderType="avatar"
-              style={styles.photo}
+              style={styles.avatar}
+              containerStyles={styles.avatar}
+              name={displayName}
+              src={item.photo || item.avatar}
+              alt={displayName}
             />
-            <View style={styles.starBadgeDot}>
-              <Star {...({ size: 10, color: '#FFFFFF', fill: '#FFFFFF' } as any)} />
+            <View style={styles.starDot}>
+              <Star {...({ size: 9, color: '#FFFFFF', fill: '#FFFFFF' } as any)} />
             </View>
           </View>
 
           <View style={styles.infoCol}>
-            {/* Badges Row */}
-            <View style={styles.badgeRow}>
-              {Boolean(item.socialInfluencerScope) && (
-                <View style={[styles.typeBadge, styles.socialBadge]}>
-                  <Star {...({ size: 10, color: '#4338CA' } as any)} />
-                  <Text style={styles.socialBadgeText}>{t('socialInfluencer') || 'Social'}</Text>
-                </View>
-              )}
-              {item.isExternal && (
-                <View style={[styles.typeBadge, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }]}>
-                  <Text style={[styles.socialBadgeText, { color: '#047857' }]}>{t('externalBadge')}</Text>
-                </View>
-              )}
-              {item.socialInfluencerScope === 'ac' && (
-                <View style={[styles.typeBadge, { backgroundColor: '#E0E7FF', borderColor: '#C7D2FE' }]}>
-                  <Globe {...({ size: 10, color: '#4338CA' } as any)} />
-                  <Text style={[styles.socialBadgeText, { color: '#3730A3' }]}>{t('acWise')}</Text>
-                </View>
-              )}
-              {item.isFamilyInfluencer && (
-                <View style={[styles.typeBadge, styles.familyBadge]}>
-                  <Home {...({ size: 10, color: '#B45309' } as any)} />
-                  <Text style={styles.familyBadgeText}>{t('familyHead') || 'Family Head'}</Text>
-                </View>
-              )}
-              {Boolean(item.supportingParty) && (
-                <View style={[styles.typeBadge, styles.partyBadge]}>
-                  <Text style={styles.partyBadgeText}>{item.supportingParty}</Text>
-                </View>
-              )}
-            </View>
-
-            <Text style={[styles.nameText, { color: theme.colors.text }]} numberOfLines={1}>
-              {item.englishName || item.name}
+            <Text style={styles.nameText} numberOfLines={1}>
+              {displayName}
             </Text>
-            {Boolean(item.hindiName && (item.englishName || item.name) && item.hindiName !== (item.englishName || item.name)) && (
-              <Text style={[styles.professionText, { color: theme.colors.textSecondary }]} numberOfLines={1}>
-                {item.hindiName}
+            {Boolean(nativeName) && (
+              <Text style={styles.nativeName} numberOfLines={1}>
+                {nativeName}
               </Text>
             )}
-
-            {Boolean(item.mobile) && (
-              <View style={styles.professionRow}>
-                <Phone {...({ size: 11, color: theme.colors.textSecondary } as any)} />
-                <Text style={[styles.professionText, { color: theme.colors.textSecondary }]} numberOfLines={1}>
-                  {formatPhoneNumber(item.mobile)}
-                </Text>
-              </View>
+            {Boolean(tagLine) && (
+              <Text style={styles.tagText} numberOfLines={1}>
+                {tagLine}
+              </Text>
             )}
-
-            {Boolean(item.profession) && (
-              <View style={styles.professionRow}>
-                <Briefcase {...({ size: 11, color: theme.colors.textSecondary } as any)} />
-                <Text style={[styles.professionText, { color: theme.colors.textSecondary }]} numberOfLines={1}>
-                  {item.profession}
-                </Text>
-              </View>
-            )}
-
-            {Boolean(item.influenceArea) && (
-              <View style={styles.areaRow}>
-                <MapPin {...({ size: 11, color: theme.colors.textSecondary } as any)} />
-                <Text style={[styles.areaText, { color: theme.colors.textSecondary }]} numberOfLines={1}>
-                  {item.influenceArea}
-                </Text>
-              </View>
-            )}
-          </View>
-        </View>
-
-        {/* Action Pills Row: Call, WhatsApp, Assign, Delete */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', flex: 1 }}>
-            {Boolean(item.mobile) && (
-              <>
-                <TouchableOpacity
-                  onPress={() => openPhoneDialer(item.mobile)}
-                  activeOpacity={0.75}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 4,
-                    paddingHorizontal: 10,
-                    paddingVertical: 6,
-                    borderRadius: 8,
-                    backgroundColor: '#EFF6FF',
-                  }}
-                >
-                  <Phone {...({ size: 12, color: '#2563EB' } as any)} />
-                  <Text style={{ fontSize: 11.5, fontWeight: '600', color: '#2563EB' }}>{t('call')}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={() => openWhatsAppChat(item.mobile)}
-                  activeOpacity={0.75}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 4,
-                    paddingHorizontal: 10,
-                    paddingVertical: 6,
-                    borderRadius: 8,
-                    backgroundColor: '#F0FDF4',
-                  }}
-                >
-                  <MessageCircle {...({ size: 12, color: '#16A34A' } as any)} />
-                  <Text style={{ fontSize: 11.5, fontWeight: '600', color: '#16A34A' }}>{t('whatsApp')}</Text>
-                </TouchableOpacity>
-              </>
-            )}
-            {Boolean(onAssignVoters) && (
-              <TouchableOpacity
-                onPress={() => onAssignVoters?.(item)}
-                activeOpacity={0.8}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 4,
-                  paddingHorizontal: 10,
-                  paddingVertical: 6,
-                  borderRadius: 8,
-                  backgroundColor: '#EEF2FF',
-                }}
-              >
-                <UserPlus {...({ size: 12, color: '#4F46E5' } as any)} />
-                <Text style={{ fontSize: 11.5, fontWeight: '600', color: '#4338CA' }}>
-                  {t('assignVoters')}
-                </Text>
-              </TouchableOpacity>
-            )}
-          </View>
-
-          {Boolean(item.isExternal && onDeleteExternal) && (
-            <TouchableOpacity
-              style={[styles.actionIconBtn, { backgroundColor: '#FEF2F2', width: 30, height: 30, borderRadius: 8 }]}
-              onPress={() => onDeleteExternal?.(item)}
-              activeOpacity={0.75}
-              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-            >
-              <Trash2 {...({ size: 14, color: '#DC2626' } as any)} />
-            </TouchableOpacity>
-          )}
-        </View>
-
-        {/* Influenced Voters Accordion Toggle */}
-        <TouchableOpacity
-          style={[styles.accordionHeader, { backgroundColor: theme.colors.inputBackground }]}
-          onPress={handleToggleExpand}
-          activeOpacity={0.8}
-        >
-          <View style={styles.accordionLabelRow}>
-            <Users {...({ size: 15, color: theme.colors.primary } as any)} />
-            <Text style={[styles.accordionTitle, { color: theme.colors.text }]}>
-              {t('influencedVoters') || 'Influenced Voters'} ({totalInfluenced})
-            </Text>
-          </View>
-
-          <View style={styles.accordionRightRow}>
-            {isExpanded ? (
-              <ChevronUp {...({ size: 16, color: theme.colors.textSecondary } as any)} />
-            ) : (
-              <ChevronDown {...({ size: 16, color: theme.colors.textSecondary } as any)} />
+            {Boolean(metaLine) && (
+              <Text style={styles.metaText} numberOfLines={1}>
+                {metaLine}
+              </Text>
             )}
           </View>
         </TouchableOpacity>
 
-        {/* Expanded Influenced Voters List */}
-        {isExpanded && (
-          <View style={styles.votersListContainer}>
-            {loadingVoters ? (
-              <View style={styles.emptyVotersBox}>
-                <ActivityIndicator size="small" color={theme.colors.primary} />
-                <Text style={[styles.emptyVotersText, { color: theme.colors.textSecondary }]}>
-                  {t('loading') || 'Loading...'}
-                </Text>
-              </View>
-            ) : voters.length === 0 ? (
-              <View style={styles.emptyVotersBox}>
-                <Info {...({ size: 15, color: theme.colors.textSecondary } as any)} />
-                <Text style={[styles.emptyVotersText, { color: theme.colors.textSecondary }]}>
-                  {t('noInfluencedVoters') || 'No voters mapped under this influencer yet.'}
-                </Text>
-              </View>
-            ) : (
-              voters.map((voter: any) => (
+        {/* Right slot: influenced voters count + chevron (matches VoterCard.partyTag placement) */}
+        <TouchableOpacity
+          style={styles.countToggle}
+          activeOpacity={0.7}
+          onPress={handleToggleExpand}
+          accessibilityRole="button"
+          accessibilityLabel={`${t('influencedVoters')} ${totalInfluenced}`}
+        >
+          <View style={styles.countTexts}>
+            <Text style={styles.countNumber}>{totalInfluenced.toLocaleString()}</Text>
+            <Text style={styles.countCaption} numberOfLines={1}>
+              {t('votersCount')}
+            </Text>
+          </View>
+          {isExpanded ? (
+            <ChevronUp {...({ size: listSize.icon, color: theme.colors.textSecondary } as any)} />
+          ) : (
+            <ChevronDown {...({ size: listSize.icon, color: theme.colors.textSecondary } as any)} />
+          )}
+        </TouchableOpacity>
+      </View>
+
+      {/* Bottom Row matching VoterCard.bottomRow */}
+      <View style={styles.bottomRow}>
+        <View style={styles.actionsBar}>
+          {Boolean(item.mobile) && (
+            <>
+              <TouchableOpacity
+                hitSlop={4}
+                activeOpacity={0.7}
+                style={[styles.actionBtn, { backgroundColor: '#E8EEFD' }]}
+                onPress={() => openPhoneDialer(item.mobile)}
+                accessibilityRole="button"
+                accessibilityLabel={t('call')}
+              >
+                <Phone {...({ size: 16, color: '#1E40AF' } as any)} />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                hitSlop={4}
+                activeOpacity={0.7}
+                style={[styles.actionBtn, { backgroundColor: '#E3F6EA' }]}
+                onPress={() => openWhatsAppChat(item.mobile)}
+                accessibilityRole="button"
+                accessibilityLabel={t('whatsApp')}
+              >
+                <MaterialDesignIcons name="whatsapp" size={16} color="#157A3C" />
+              </TouchableOpacity>
+            </>
+          )}
+
+          {Boolean(onAssignVoters) && (
+            <TouchableOpacity
+              hitSlop={4}
+              activeOpacity={0.7}
+              style={[styles.actionBtn, { backgroundColor: '#EEF2FF' }]}
+              onPress={() => onAssignVoters?.(item)}
+              accessibilityRole="button"
+              accessibilityLabel={t('assignVoters')}
+            >
+              <UserPlus {...({ size: 16, color: '#4338CA' } as any)} />
+            </TouchableOpacity>
+          )}
+
+          {Boolean(item.isExternal && onDeleteExternal) && (
+            <TouchableOpacity
+              hitSlop={4}
+              activeOpacity={0.7}
+              style={[styles.actionBtn, { backgroundColor: '#FEE2E2' }]}
+              onPress={() => onDeleteExternal?.(item)}
+              accessibilityRole="button"
+              accessibilityLabel={t('delete')}
+            >
+              <Trash2 {...({ size: 16, color: '#DC2626' } as any)} />
+            </TouchableOpacity>
+          )}
+        </View>
+
+        <View style={styles.rightMeta}>
+          {Boolean(partyShortName && !isUndecided) && (
+            <View style={styles.partyTag} accessibilityLabel={partyShortName}>
+              {item.partySymbol ? (
+                <SafeImage
+                  uri={item.partySymbol}
+                  name={partyShortName}
+                  resizeMode="contain"
+                  style={styles.partyLogo}
+                  containerStyles={styles.partyLogo}
+                />
+              ) : (
+                <MaterialDesignIcons name="flag-variant-outline" size={listSize.icon} color="#64748B" />
+              )}
+              <Text style={styles.partyText} numberOfLines={1}>
+                {partyShortName}
+              </Text>
+            </View>
+          )}
+        </View>
+      </View>
+
+      {/* Expanded Influenced Voters List (clean flat indented rows) */}
+      {isExpanded && (
+        <View style={styles.expandedList}>
+          {loadingVoters ? (
+            <View style={styles.emptyBox}>
+              <ActivityIndicator size="small" color={theme.colors.primary} />
+              <Text style={styles.emptyText}>{t('loading')}</Text>
+            </View>
+          ) : voters.length === 0 ? (
+            <View style={styles.emptyBox}>
+              <Info {...({ size: listSize.smallIcon, color: theme.colors.textSecondary } as any)} />
+              <Text style={styles.emptyText}>{t('noInfluencedVoters')}</Text>
+            </View>
+          ) : (
+            voters.map((voter: any, index: number) => {
+              const vName = voter.englishName || voter.name;
+              const vNative = voter.hindiName && vName && voter.hindiName !== vName ? voter.hindiName : '';
+              const isLast = index === voters.length - 1;
+              return (
                 <View
                   key={voter.id}
-                  style={[
-                    styles.voterItemCard,
-                    {
-                      backgroundColor: theme.colors.surface,
-                      borderColor: theme.colors.border,
-                      borderLeftColor: theme.colors.primary,
-                    },
-                  ]}
+                  style={[styles.subRow, !isLast && styles.subRowBorder]}
                 >
-                  <View style={styles.voterDetails}>
-                    <Text style={[styles.voterNameText, { color: theme.colors.text }]} numberOfLines={1}>
-                      {voter.englishName || voter.name}
+                  <SafeImage
+                    name={vName}
+                    alt={vName}
+                    src={voter.avatar}
+                    placeholderType="avatar"
+                    style={styles.subAvatar}
+                    containerStyles={styles.subAvatar}
+                  />
+                  <View style={styles.subInfo}>
+                    <Text style={styles.subName} numberOfLines={1}>
+                      {vName}
                     </Text>
-                    {Boolean(voter.hindiName && (voter.englishName || voter.name) && voter.hindiName !== (voter.englishName || voter.name)) && (
-                      <Text style={[styles.boothText, { color: theme.colors.textSecondary }]} numberOfLines={1}>
-                        {voter.hindiName}
+                    {Boolean(vNative) && (
+                      <Text style={styles.subCaption} numberOfLines={1}>
+                        {vNative}
                       </Text>
                     )}
-                    <View style={styles.voterMetaRow}>
-                      <View style={styles.epicPill}>
-                        <Text style={styles.epicText}>{voter.epicNo || 'NO EPIC'}</Text>
-                      </View>
-                      {Boolean(voter.boothNo) && (
-                        <Text style={[styles.boothText, { color: theme.colors.textSecondary }]}>
-                          {voter.boothNo}
-                        </Text>
-                      )}
-                    </View>
+                    <Text style={styles.subCaption} numberOfLines={1}>
+                      {[voter.epicNo, voter.boothNo].filter(Boolean).join(' · ')}
+                    </Text>
                   </View>
 
-                  {/* Quick actions */}
-                  <View style={styles.voterActionsRow}>
+                  <View style={styles.subActions}>
                     {Boolean(voter.mobile) && (
                       <TouchableOpacity
-                        style={styles.voterCallBtn}
+                        hitSlop={6}
+                        activeOpacity={0.7}
+                        style={[styles.subActionBtn, { backgroundColor: '#E8EEFD' }]}
                         onPress={() => openPhoneDialer(voter.mobile)}
-                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                        accessibilityRole="button"
+                        accessibilityLabel={t('call')}
                       >
-                        <Phone {...({ size: 13, color: '#2563EB' } as any)} />
+                        <Phone {...({ size: 14, color: '#1E40AF' } as any)} />
                       </TouchableOpacity>
                     )}
                     {Boolean(onUnassignVoter) && (
                       <TouchableOpacity
-                        style={styles.voterUnassignBtn}
+                        hitSlop={6}
+                        activeOpacity={0.7}
+                        style={[styles.subActionBtn, { backgroundColor: '#FEE2E2' }]}
                         onPress={() => onUnassignVoter?.(voter, item)}
-                        activeOpacity={0.75}
-                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                        accessibilityRole="button"
+                        accessibilityLabel={t('unlinkVoter')}
                       >
-                        <UserMinus {...({ size: 13, color: '#DC2626' } as any)} />
+                        <UserMinus {...({ size: 14, color: '#DC2626' } as any)} />
                       </TouchableOpacity>
                     )}
                   </View>
                 </View>
-              ))
-            )}
-          </View>
-        )}
-      </View>
-    );
-  };
+              );
+            })
+          )}
+        </View>
+      )}
+    </View>
+  );
+});
 
-  const createStyles = (theme: Theme) =>
-    StyleSheet.create({
-      card: {
-        backgroundColor: theme.colors.surface || '#FFFFFF',
-        borderRadius: 12,
-        borderWidth: 1,
-        borderColor: theme.colors.border || '#E2E8F0',
-        padding: 14,
-        marginBottom: 10,
-        gap: 12,
-        ...getShadow(2, '#000000', 0.04),
-      },
-      headerRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-      },
-      avatarWrapper: {
-        position: 'relative',
-      },
-      photo: {
-        width: 52,
-        height: 52,
-        borderRadius: 26,
-      },
-      starBadgeDot: {
-        position: 'absolute',
-        bottom: -2,
-        right: -2,
-        width: 18,
-        height: 18,
-        borderRadius: 9,
-        backgroundColor: '#4F46E5',
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 2,
-        borderColor: theme.colors.surface || '#FFFFFF',
-      },
-      infoCol: {
-        flex: 1,
-        gap: 3,
-      },
-      badgeRow: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 5,
-        marginBottom: 2,
-      },
-      typeBadge: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 3,
-        paddingHorizontal: 7,
-        paddingVertical: 2,
-        borderRadius: 8,
-      },
-      socialBadge: {
-        backgroundColor: '#EEF2FF',
-      },
-      socialBadgeText: {
-        fontFamily: FontFamily.bold,
-        fontSize: rfValue(9.5),
-        color: '#4338CA',
-      },
-      familyBadge: {
-        backgroundColor: '#FEF3C7',
-      },
-      familyBadgeText: {
-        fontFamily: FontFamily.bold,
-        fontSize: rfValue(9.5),
-        color: '#B45309',
-      },
-      partyBadge: {
-        backgroundColor: '#F1F5F9',
-      },
-      partyBadgeText: {
-        fontFamily: FontFamily.medium,
-        fontSize: rfValue(9.5),
-        color: '#475569',
-      },
-      nameText: {
-        fontFamily: FontFamily.bold,
-        fontSize: rfValue(15),
-        letterSpacing: -0.2,
-      },
-      professionRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 4,
-      },
-      professionText: {
-        fontFamily: FontFamily.medium,
-        fontSize: rfValue(11.5),
-      },
-      areaRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 4,
-      },
-      areaText: {
-        fontFamily: FontFamily.medium,
-        fontSize: rfValue(11),
-      },
-      quickContactCol: {
-        flexDirection: 'column',
-        gap: 6,
-        alignItems: 'center',
-      },
-      actionIconBtn: {
-        width: 34,
-        height: 34,
-        borderRadius: 17,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 1,
-        borderColor: 'rgba(0, 0, 0, 0.05)',
-      },
-      accordionHeader: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingVertical: 9,
-        paddingHorizontal: 12,
-        borderRadius: 12,
-      },
-      accordionLabelRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-      },
-      accordionTitle: {
-        fontFamily: FontFamily.bold,
-        fontSize: rfValue(12.5),
-      },
-      accordionRightRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-      },
-      turnoutPill: {
-        paddingHorizontal: 7,
-        paddingVertical: 2,
-        borderRadius: 8,
-      },
-      turnoutPillText: {
-        fontFamily: FontFamily.bold,
-        fontSize: rfValue(10),
-      },
-      votersListContainer: {
-        gap: 8,
-        paddingTop: 4,
-      },
-      emptyVotersBox: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        padding: 10,
-        backgroundColor: 'rgba(0,0,0,0.02)',
-        borderRadius: 10,
-      },
-      emptyVotersText: {
-        fontFamily: FontFamily.medium,
-        fontSize: rfValue(11.5),
-        flex: 1,
-      },
-      voterItemCard: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: 10,
-        borderRadius: 12,
-        borderWidth: 1,
-        borderLeftWidth: 3.5,
-        gap: 8,
-      },
-      voterDetails: {
-        flex: 1,
-        gap: 3,
-      },
-      voterNameText: {
-        fontFamily: FontFamily.bold,
-        fontSize: rfValue(13),
-      },
-      voterMetaRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-      },
-      epicPill: {
-        backgroundColor: '#F1F5F9',
-        paddingHorizontal: 6,
-        paddingVertical: 1.5,
-        borderRadius: 6,
-      },
-      epicText: {
-        fontFamily: FontFamily.medium,
-        fontSize: rfValue(10),
-        color: '#475569',
-      },
-      boothText: {
-        fontFamily: FontFamily.medium,
-        fontSize: rfValue(10.5),
-      },
-      voterActionsRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-      },
-      voterCallBtn: {
-        width: 28,
-        height: 28,
-        borderRadius: 14,
-        backgroundColor: '#EFF6FF',
-        alignItems: 'center',
-        justifyContent: 'center',
-      },
-      voterUnassignBtn: {
-        width: 28,
-        height: 28,
-        borderRadius: 14,
-        backgroundColor: '#FEF2F2',
-        alignItems: 'center',
-        justifyContent: 'center',
-      },
-      votedBadgeBtn: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 4,
-        paddingHorizontal: 8,
-        paddingVertical: 5,
-        borderRadius: 8,
-        borderWidth: 1,
-      },
-      votedActive: {
-        backgroundColor: '#DCFCE7',
-        borderColor: '#86EFAC',
-      },
-      votedInactive: {
-        backgroundColor: '#F8FAFC',
-        borderColor: '#E2E8F0',
-      },
-      votedBadgeText: {
-        fontFamily: FontFamily.bold,
-        fontSize: rfValue(10),
-        letterSpacing: 0.3,
-      },
-      votedTextActive: {
-        color: '#15803D',
-      },
-      votedTextInactive: {
-        color: '#64748B',
-      },
-    });
+export default InfluencerCard;
+
+const createStyles = (theme: Theme) =>
+  StyleSheet.create({
+    row: {
+      gap: 8,
+      paddingVertical: 12,
+      paddingHorizontal: 16,
+      borderBottomWidth: 0.5,
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.surface,
+    },
+    cardHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+    },
+    personPressable: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+    },
+    avatarWrap: {
+      position: 'relative',
+    },
+    avatar: {
+      width: listSize.avatar,
+      height: listSize.avatar,
+      borderRadius: listSize.avatar / 2,
+    },
+    starDot: {
+      position: 'absolute',
+      bottom: -1,
+      right: -1,
+      width: 16,
+      height: 16,
+      borderRadius: 8,
+      backgroundColor: '#4F46E5',
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1.5,
+      borderColor: theme.colors.surface,
+    },
+    infoCol: {
+      flex: 1,
+    },
+    nameText: {
+      ...listText.name,
+      color: theme.colors.text,
+    },
+    nativeName: {
+      ...listText.body,
+      color: theme.colors.textSecondary,
+    },
+    tagText: {
+      ...listText.captionStrong,
+      color: '#0F766E',
+    },
+    metaText: {
+      ...listText.caption,
+      color: theme.colors.textSecondary,
+    },
+    countToggle: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      minHeight: listSize.rowControl,
+    },
+    countTexts: {
+      alignItems: 'flex-end',
+    },
+    countNumber: {
+      ...listText.name,
+      color: theme.colors.text,
+      fontVariant: ['tabular-nums'],
+    },
+    countCaption: {
+      ...listText.caption,
+      color: theme.colors.textSecondary,
+    },
+    bottomRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+    },
+    actionsBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    actionBtn: {
+      width: listSize.rowControl,
+      height: listSize.rowControl,
+      borderRadius: listSize.radius,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    rightMeta: {
+      flex: 1,
+      alignItems: 'flex-end',
+    },
+    partyTag: {
+      gap: 6,
+      maxWidth: 112,
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    partyLogo: {
+      width: 22,
+      height: 22,
+      borderRadius: 0,
+      backgroundColor: 'transparent',
+    },
+    partyText: {
+      ...listText.bodyStrong,
+      flexShrink: 1,
+      color: theme.colors.text,
+    },
+    expandedList: {
+      marginTop: 4,
+      marginLeft: 12,
+      paddingLeft: 12,
+      borderLeftWidth: 2,
+      borderLeftColor: theme.colors.primary,
+    },
+    emptyBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingVertical: 10,
+    },
+    emptyText: {
+      ...listText.caption,
+      color: theme.colors.textSecondary,
+      flex: 1,
+    },
+    subRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingVertical: 8,
+    },
+    subAvatar: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+    },
+    subRowBorder: {
+      borderBottomWidth: 0.5,
+      borderBottomColor: theme.colors.border,
+    },
+    subInfo: {
+      flex: 1,
+    },
+    subName: {
+      ...listText.name,
+      color: theme.colors.text,
+    },
+    subCaption: {
+      ...listText.caption,
+      color: theme.colors.textSecondary,
+    },
+    subActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    subActionBtn: {
+      width: 32,
+      height: 32,
+      borderRadius: 10,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+  });

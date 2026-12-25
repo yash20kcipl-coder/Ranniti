@@ -27,7 +27,9 @@ This document outlines the master creation plan, indexing strategy, data partiti
 
 ---
 
-## 🔄 Migration & Documentation Sync Rules
+## 🔄 Per-Table Schema & Documentation Sync Rules
 
-1. Every schema change must be created as a versioned migration under `src/database/migrations/`.
-2. Any table or column addition, alteration, or index modification **MUST** be reflected in `backend/docs/database/schema.md`.
+1. Every table schema lives in a single file under `src/database/tables/<table_name>.sql` (with `CREATE TABLE IF NOT EXISTS` plus idempotent `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` for existing databases). Heavy one-time data backfills live in `src/scripts/backfillSchemaData.ts` (`npm run db:backfill`), and heavy GIN trigram indexes stay deferred to `VoterProvisionService.buildSearchIndexes`.
+2. Every table file must be registered once in `src/database/manifest.ts` with dependency order and `target: 'master' | 'tenant' | 'both'`. The runner (`src/database/runner.ts`) tracks SHA-256 checksums in `schema_migrations` so unchanged files are skipped and edited files re-apply transactionally.
+3. Run `npm run db:check` (or `npm run db:check:static` in CI) to verify manifest sync and Master–Tenant column/type parity before provisioning.
+4. Any table or column addition, alteration, or index modification **MUST** be reflected in `backend/docs/database/tables/<table_name>.md` and `backend/docs/database/schema.md`.

@@ -228,7 +228,7 @@ export class MobileTeamService {
         LEFT JOIN assembly_constituencies ac ON ac.id = u.assigned_ac_id
         LEFT JOIN voters v ON v.id = u.voter_id
         ${whereClause}
-        ORDER BY u.created_at DESC
+        ORDER BY u.created_at DESC, u.id ASC
         LIMIT $${paramIndex} OFFSET $${paramIndex + 1}
       `;
 
@@ -269,7 +269,7 @@ export class MobileTeamService {
       FROM admin_users u
       LEFT JOIN admin_users pu ON pu.id = u.parent_leader_id
       ${whereClause}
-      ORDER BY u.created_at DESC
+      ORDER BY u.created_at DESC, u.id ASC
       LIMIT $${paramIndex} OFFSET $${paramIndex + 1}
     `;
 

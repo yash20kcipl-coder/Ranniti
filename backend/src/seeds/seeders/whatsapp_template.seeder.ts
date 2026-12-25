@@ -1,6 +1,7 @@
 import { logger } from '../../utils/logger';
-import { query as mainQuery, closeDbPool } from '../../queries/dbPool';
+import { ensureTablesApplied } from '../../database/runner';
 import { DEFAULT_WHATSAPP_TEMPLATES } from './setting.seeder';
+import { dbPool, query as mainQuery, closeDbPool } from '../../queries/dbPool';
 
 /**
  * Discrete runner to seed ONLY WhatsApp / SMS templates in Master DB.
@@ -9,34 +10,10 @@ export const seedWhatsAppTemplatesOnly = async (): Promise<void> => {
   logger.info('📱 Seeding WhatsApp & SMS Text Templates for Master DB...');
 
   try {
-    // 1. Ensure table exists
-    await mainQuery(`
-      CREATE TABLE IF NOT EXISTS whatsapp_templates (
-        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        meta_template_id VARCHAR(100),
-        name VARCHAR(100) NOT NULL,
-        category VARCHAR(50) NOT NULL,
-        language VARCHAR(10) NOT NULL,
-        header_type VARCHAR(20) DEFAULT 'NONE',
-        header_content TEXT,
-        body_text TEXT NOT NULL,
-        footer_text TEXT,
-        buttons JSONB DEFAULT '[]'::jsonb,
-        variables JSONB DEFAULT '[]'::jsonb,
-        meta_status VARCHAR(20) DEFAULT 'APPROVED',
-        created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-        updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-      );
-    `);
+    // 1. Ensure table exists via unified table schema runner
+    await ensureTablesApplied(dbPool, ['whatsapp_templates.sql'], 'master');
 
-    // 2. Ensure unique index on (name, language)
-    try {
-      await mainQuery(`CREATE UNIQUE INDEX IF NOT EXISTS uq_whatsapp_templates_name_lang ON whatsapp_templates(name, language);`);
-    } catch (_idxErr) {
-      // index already exists
-    }
-
-    // 3. Remove obsolete media templates and old mock template names
+    // 2. Remove obsolete media templates and old mock template names
     await mainQuery(
       `DELETE FROM whatsapp_templates WHERE header_type IN ('IMAGE', 'VIDEO', 'DOCUMENT') OR name IN ('voter_slip_delivery', 'campaign_rally_invite', 'booth_worker_briefing', 'booth_turnout_alert', 'festive_greetings', 'poll_day_reminder');`
     );

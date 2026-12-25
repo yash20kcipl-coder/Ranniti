@@ -1,8 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Theme } from '../../../constants/theme';
-import { rfValue } from '../../../utils/responsive';
-import { FontFamily } from '../../../utils/typography';
+import { listSize, listText } from '../../VoterModule/listTokens';
 import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
 
 interface ProfileLogoutSectionProps {
@@ -14,16 +13,17 @@ interface ProfileLogoutSectionProps {
 export const ProfileLogoutSection: React.FC<ProfileLogoutSectionProps> = ({
   onPressLogout,
   t,
-  theme,
 }) => {
   return (
     <View style={styles.container}>
       <TouchableOpacity
-        activeOpacity={0.8}
+        activeOpacity={0.75}
         style={styles.logoutBtn}
         onPress={onPressLogout}
+        accessibilityRole="button"
+        accessibilityLabel={t('logout')}
       >
-        <MaterialDesignIcons name="logout" size={18} color="#EF4444" />
+        <MaterialDesignIcons name="logout" size={18} color="#DC2626" />
         <Text style={styles.logoutText}>{t('logout')}</Text>
       </TouchableOpacity>
     </View>
@@ -32,23 +32,20 @@ export const ProfileLogoutSection: React.FC<ProfileLogoutSectionProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    marginTop: 4,
-    marginBottom: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
   },
   logoutBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
+    height: 44,
+    borderRadius: listSize.radius,
     backgroundColor: '#FEE2E2',
-    borderWidth: 1,
-    borderColor: '#FECACA',
-    paddingVertical: 14,
-    borderRadius: 16,
   },
   logoutText: {
-    fontFamily: FontFamily.bodyBold,
-    fontSize: rfValue(15),
-    color: '#EF4444',
+    ...listText.bodyStrong,
+    color: '#DC2626',
   },
 });

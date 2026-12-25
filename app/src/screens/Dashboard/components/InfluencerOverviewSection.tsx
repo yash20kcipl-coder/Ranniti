@@ -4,7 +4,7 @@ import { rfValue } from '../../../utils/responsive';
 import { SectionContainer } from './SectionContainer';
 import { FontFamily } from '../../../utils/typography';
 import { useAppTheme } from '../../../hooks/useAppTheme';
-import { Sparkles, Users, PhoneCall } from 'lucide-react-native';
+import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 
 interface InfluencerOverviewSectionProps {
@@ -13,7 +13,6 @@ interface InfluencerOverviewSectionProps {
     socialInfluencersCount: number;
   };
   syncedContactsVotersCount: number;
-  subtitle?: string;
   onPressFamily?: () => void;
   onPressSocial?: () => void;
   onPressContactSync?: () => void;
@@ -23,7 +22,6 @@ interface InfluencerOverviewSectionProps {
 export const InfluencerOverviewSection: React.FC<InfluencerOverviewSectionProps> = ({
   influencers,
   syncedContactsVotersCount,
-  subtitle,
   onPressFamily,
   onPressSocial,
   onPressContactSync,
@@ -31,89 +29,106 @@ export const InfluencerOverviewSection: React.FC<InfluencerOverviewSectionProps>
 }) => {
   const { t } = useLanguage();
   const { theme } = useAppTheme(() => ({}));
+  const isDark = theme.colors.background === '#0F172A';
+  const dividerColor = isDark ? 'rgba(148, 163, 184, 0.14)' : '#F1F5F9';
+
+  const items = [
+    {
+      key: 'family',
+      icon: 'crown',
+      value: influencers?.familyInfluencersCount || 0,
+      label: t('familyInfluencers'),
+      onPress: onPressFamily,
+    },
+    {
+      key: 'social',
+      icon: 'user-star',
+      value: influencers?.socialInfluencersCount || 0,
+      label: t('socialInfluencers'),
+      onPress: onPressSocial,
+    },
+    {
+      key: 'contacts',
+      icon: 'phone',
+      value: syncedContactsVotersCount || 0,
+      label: t('contactSyncVoters'),
+      onPress: onPressContactSync,
+    },
+  ];
 
   return (
     <SectionContainer
       title={t('influencerOverview')}
-      subtitle={subtitle || t('influencerOverviewSubtitle')}
-      icon={<Sparkles {...({ size: 18, color: '#F59E0B' } as any)} />}
-      accentColor="#F59E0B"
+      icon={<MaterialDesignIcons name="users" size={13} color={theme.colors.primary} />}
       onPressHeader={onPressHeader}
+      contentStyle={styles.bodyPadding}
     >
-      <View style={styles.influencerGrid}>
-        <TouchableOpacity
-          activeOpacity={0.75}
-          onPress={onPressFamily}
-          style={[styles.influencerBox, { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' }]}
-        >
-          <View style={styles.boxHeaderRow}>
-            <Sparkles {...({ size: 14, color: '#D97706' } as any)} />
-            <Text style={[styles.influencerVal, { color: '#D97706' }]}>
-              {influencers?.familyInfluencersCount || 0}
+      <View style={styles.strip}>
+        {items.map((item, idx) => (
+          <TouchableOpacity
+            key={item.key}
+            activeOpacity={0.75}
+            onPress={item.onPress}
+            style={[
+              styles.cell,
+              idx < items.length - 1 && {
+                borderRightWidth: 1,
+                borderRightColor: dividerColor,
+              },
+            ]}
+          >
+            <Text style={[styles.value, { color: theme.colors.text }]}>
+              {item.value.toLocaleString()}
             </Text>
-          </View>
-          <Text style={styles.influencerLbl}>{t('familyInfluencers')}</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          activeOpacity={0.75}
-          onPress={onPressSocial}
-          style={[styles.influencerBox, { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' }]}
-        >
-          <View style={styles.boxHeaderRow}>
-            <Users {...({ size: 14, color: '#16A34A' } as any)} />
-            <Text style={[styles.influencerVal, { color: '#16A34A' }]}>
-              {influencers?.socialInfluencersCount || 0}
-            </Text>
-          </View>
-          <Text style={styles.influencerLbl}>{t('socialInfluencers')}</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          activeOpacity={0.75}
-          onPress={onPressContactSync}
-          style={[styles.influencerBox, { backgroundColor: '#F0F9FF', borderColor: '#BAE6FD' }]}
-        >
-          <View style={styles.boxHeaderRow}>
-            <PhoneCall {...({ size: 14, color: '#0284C7' } as any)} />
-            <Text style={[styles.influencerVal, { color: '#0284C7' }]}>
-              {syncedContactsVotersCount || 0}
-            </Text>
-          </View>
-          <Text style={styles.influencerLbl}>{t('contactSyncVoters')}</Text>
-        </TouchableOpacity>
+            <View style={styles.labelRow}>
+              <MaterialDesignIcons
+                size={12}
+                name={item.icon}
+                color={theme.colors.textSecondary}
+              />
+              <Text
+                style={[styles.label, { color: theme.colors.textSecondary }]}
+                numberOfLines={1}
+              >
+                {item.label}
+              </Text>
+            </View>
+          </TouchableOpacity>
+        ))}
       </View>
     </SectionContainer>
   );
 };
 
 const styles = StyleSheet.create({
-  influencerGrid: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 4,
+  bodyPadding: {
+    paddingHorizontal: 4,
+    paddingVertical: 10,
   },
-  influencerBox: {
-    gap: 6,
+  strip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  cell: {
     flex: 1,
-    padding: 10,
-    borderWidth: .5,
-    borderRadius: 10,
     alignItems: 'center',
+    paddingHorizontal: 6,
+    gap: 3,
   },
-  boxHeaderRow: {
+  value: {
+    fontFamily: FontFamily.bold,
+    fontSize: rfValue(16),
+    fontVariant: ['tabular-nums'],
+  },
+  labelRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 3,
+    maxWidth: '100%',
   },
-  influencerVal: {
-    fontFamily: FontFamily.black,
-    fontSize: rfValue(16),
-  },
-  influencerLbl: {
-    fontFamily: FontFamily.extraBold,
-    fontSize: rfValue(9),
-    color: '#475569',
-    textAlign: 'center',
+  label: {
+    fontFamily: FontFamily.medium,
+    fontSize: rfValue(11),
+    flexShrink: 1,
   },
 });

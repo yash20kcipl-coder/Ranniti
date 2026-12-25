@@ -1,22 +1,21 @@
-import { Modal } from '../Modal';
+import React, { useEffect, useMemo, useState } from 'react';
+import { View, Text, TouchableOpacity, Image, ScrollView } from 'react-native';
+import { DrawerContentComponentProps } from '@react-navigation/drawer';
+import { useSelector, useDispatch } from 'react-redux';
 import { SafeImage } from '../SafeImage';
+import { ConfirmModal } from '../ConfirmModal';
 import { customDrawerStyles } from './styles';
 import { useLanguage } from '../../languages';
-import { formatRoleLabel } from '../../utils/roleLabel';
 import { getAppVersion } from '../../utils/version';
-import React, { useState, useContext, useEffect } from 'react';
+import { formatRoleLabel } from '../../utils/roleLabel';
 import { useAppTheme } from '../../hooks/useAppTheme';
-import { useSelector, useDispatch } from 'react-redux';
-import { logoutAction, fetchLinkedProfilesAction } from '../../store/actions/auth';
-import { ThemeContext } from '../../context/ThemeContext';
 import { MaterialDesignIcons } from '../MaterialDesignIcons';
 import { hasScreenAccess } from '../../utils/permissionUtils';
 import { navigationRef } from '../../navigation/navigationUtils';
 import { DRAWER_MENU, SCREENS } from '../../navigation/constants';
-import { DrawerContentComponentProps } from '@react-navigation/drawer';
-import { View, Text, TouchableOpacity, Image, ScrollView } from 'react-native';
+import { logoutAction, fetchLinkedProfilesAction } from '../../store/actions/auth';
 
-// Map stack child routes to their parent drawer menu item so the active nav pill is never hidden
+// Map stack child routes to their parent drawer menu item so the active highlight stays accurate
 const SUB_ROUTE_TO_DRAWER_MAP: Record<string, string> = {
   [SCREENS.VOTER_DETAIL]: SCREENS.VOTER_LIST,
   [SCREENS.ADD_EDIT_VOTER]: SCREENS.VOTER_LIST,
@@ -28,9 +27,7 @@ const CustomDrawer = (props: DrawerContentComponentProps) => {
   const { state } = props;
   const { t } = useLanguage();
   const dispatch = useDispatch();
-  const { mode, setMode } = useContext(ThemeContext);
-  const isDarkMode = mode === 'dark';
-  const { user, access } = useSelector((state: any) => state.auth);
+  const { user, access } = useSelector((s: any) => s.auth);
   const [logoutModalVisible, setLogoutModalVisible] = useState(false);
   const { theme, styles } = useAppTheme<ReturnType<typeof customDrawerStyles>>(customDrawerStyles);
 
@@ -40,7 +37,6 @@ const CustomDrawer = (props: DrawerContentComponentProps) => {
     }
   }, [dispatch, user?.id, user?.userId]);
 
-  // Compute active route robustly across drawer and root stack screens
   const drawerCurrentRoute = (state?.routes?.[state?.index ?? 0]?.name || '').toLowerCase();
   const globalCurrentRoute = (
     navigationRef.isReady() ? navigationRef.getCurrentRoute()?.name || '' : ''
@@ -55,17 +51,13 @@ const CustomDrawer = (props: DrawerContentComponentProps) => {
     return false;
   };
 
-  const handleNavigation = (routeName: string) => {
-    props.navigation.navigate(routeName);
+  const handleItemPress = (item: any) => {
+    if (item?.onPress) {
+      item.onPress();
+    } else {
+      props.navigation.navigate(item.name);
+    }
     props.navigation.closeDrawer();
-  };
-
-  const handleToggleTheme = () => {
-    setMode(isDarkMode ? 'light' : 'dark');
-  };
-
-  const handleLogoutPress = () => {
-    setLogoutModalVisible(true);
   };
 
   const handleConfirmLogout = () => {
@@ -74,58 +66,47 @@ const CustomDrawer = (props: DrawerContentComponentProps) => {
     dispatch(logoutAction() as any);
   };
 
-  // Group drawer menu items by category, filtered by user's role and tab access permissions
-  const menuCategories = React.useMemo(() => {
-    const categories: { [key: string]: any[] } = {};
+  const menuCategories = useMemo(() => {
+    const categories: Record<string, any[]> = {};
     DRAWER_MENU.forEach((item: any) => {
-      if (!hasScreenAccess(access, item.name)) {
-        return;
-      }
+      if (!hasScreenAccess(access, item.name)) return;
       const cat = item.category || 'MENU';
-      if (!categories[cat]) {
-        categories[cat] = [];
-      }
+      if (!categories[cat]) categories[cat] = [];
       categories[cat].push(item);
     });
-    return categories;
+    return Object.entries(categories);
   }, [access]);
 
   return (
     <View style={styles.container}>
-      {/* Header Section */}
+      {/* Flat Navy Header matching list screens */}
       <View style={styles.header}>
-        <View style={styles.topBrandRow}>
-          <Image
-            source={require('../../assets/images/ranniti-logo.png')}
-            style={styles.logo}
-            resizeMode="contain"
-          />
-        </View>
+        <Image
+          source={require('../../assets/images/ranniti-logo.png')}
+          style={styles.logo}
+          resizeMode="contain"
+        />
 
-        {/* Profile Card */}
         <View style={styles.profileSection}>
-          <View style={styles.avatarContainer}>
+          <View style={styles.avatarWrap}>
             <SafeImage
               name={user?.name}
               src={user?.avatar}
               style={styles.avatar}
               placeholderType="avatar"
               alt={user?.name || 'User'}
-              containerStyles={[
-                !isDarkMode
-                  ? { borderColor: 'rgba(255,255,255,0.40)', backgroundColor: 'rgba(255,255,255,0.14)' }
-                  : { borderColor: 'rgba(255,255,255,0.40)', backgroundColor: 'rgba(255,255,255,0.14)' },
-              ]}
+              containerStyles={styles.avatarContainer}
             />
             <View style={styles.statusDot} />
           </View>
+
           <View style={styles.userInfo}>
             <Text style={styles.userName} numberOfLines={1}>
               {user?.name || ''}
             </Text>
             <View style={styles.rolePill}>
               <Text style={styles.userRole} numberOfLines={1}>
-                {formatRoleLabel(user?.role, user?.roleName, t('acLeader')) || t('pcLeader') || 'LEADER'}
+                {formatRoleLabel(user?.role, user?.roleName, t('acLeader')) || t('pcLeader')}
               </Text>
             </View>
           </View>
@@ -138,41 +119,42 @@ const CustomDrawer = (props: DrawerContentComponentProps) => {
         contentContainerStyle={styles.drawerContent}
         showsVerticalScrollIndicator={false}
       >
-        {Object.entries(menuCategories).map(([category, items]) => (
-          <View key={category}>
-            <View style={styles.categoryHeader}>
-              <Text style={styles.categoryHeaderText}>
-                {items[0]?.categoryKey ? t(items[0].categoryKey) : category}
-              </Text>
-            </View>
+        {menuCategories.map(([category, items], groupIndex) => (
+          <View
+            key={category}
+            style={[styles.group, groupIndex > 0 && styles.groupBorder]}
+          >
+            <Text style={styles.categoryHeaderText} numberOfLines={1}>
+              {items[0]?.categoryKey ? t(items[0].categoryKey) : category}
+            </Text>
 
             {items.map((item: any) => {
               const isActive = isItemActive(item.name);
               return (
                 <TouchableOpacity
                   key={item.name}
-                  activeOpacity={0.75}
-                  onPress={() => {
-                    if (item?.onPress) { item?.onPress() }
-                    handleNavigation(item.name)
-                  }}
+                  activeOpacity={0.7}
+                  onPress={() => handleItemPress(item)}
                   style={[styles.drawerItem, isActive && styles.drawerItemActive]}
                 >
-                  {/* Left Pill Highlight Indicator Bar */}
-                  {isActive && <View style={styles.activePillIndicator} />}
+                  {isActive && <View style={styles.activeBar} />}
 
                   <View style={[styles.drawerItemIcon, isActive && styles.drawerItemIconActive]}>
                     <MaterialDesignIcons
-                      size={16}
+                      size={18}
                       name={item.icon}
                       color={isActive ? '#FFFFFF' : theme.colors.textSecondary}
                     />
                   </View>
-                  <Text style={[styles.drawerItemText, isActive && styles.drawerItemTextActive]}>
+
+                  <Text
+                    style={[styles.drawerItemText, isActive && styles.drawerItemTextActive]}
+                    numberOfLines={1}
+                  >
                     {item.labelKey ? t(item.labelKey) : item.label}
                   </Text>
 
-                  {item.badge && (
+                  {Boolean(item.badge) && (
                     <View style={styles.badgeContainer}>
                       <Text style={styles.badgeText}>{item.badge}</Text>
                     </View>
@@ -184,53 +166,36 @@ const CustomDrawer = (props: DrawerContentComponentProps) => {
         ))}
       </ScrollView>
 
-      {/* Footer Controls */}
+      {/* Footer */}
       <View style={styles.footer}>
-        <View style={styles.quickActionRow}>
-          {/* Logout Button */}
-          <TouchableOpacity
-            style={styles.logoutButton}
-            onPress={handleLogoutPress}
-            activeOpacity={0.7}
-          >
-            <MaterialDesignIcons name="logout" size={18} color={theme.colors.error} />
-            <Text style={styles.logoutText}>{t('logout')}</Text>
-          </TouchableOpacity>
-        </View>
+        <TouchableOpacity
+          activeOpacity={0.75}
+          style={styles.logoutButton}
+          onPress={() => setLogoutModalVisible(true)}
+          accessibilityRole="button"
+          accessibilityLabel={t('logout')}
+        >
+          <MaterialDesignIcons name="logout" size={18} color="#DC2626" />
+          <Text style={styles.logoutText}>{t('logout')}</Text>
+        </TouchableOpacity>
 
-        <Text style={styles.version}>{t('appName')} {t('campaignOs')} • v{getAppVersion()}</Text>
+        <Text style={styles.version}>
+          {t('appName')} {t('campaignOs')} · v{getAppVersion()}
+        </Text>
       </View>
 
-      {/* Logout Confirmation Modal */}
-      <Modal
+      {/* Reusable Logout Confirmation Modal (Rule #24) */}
+      <ConfirmModal
         visible={logoutModalVisible}
         onDismiss={() => setLogoutModalVisible(false)}
-        contentContainerStyle={styles.modalCard}
-      >
-        <View style={styles.modalIconContainer}>
-          <MaterialDesignIcons name="alert" size={28} color={theme.colors.error} />
-        </View>
-        <Text style={styles.modalTitle}>{t('confirmLogout')}</Text>
-        <Text style={styles.modalDescription}>
-          {t('logoutConfirmMessage')}
-        </Text>
-        <View style={styles.modalButtonRow}>
-          <TouchableOpacity
-            style={styles.cancelBtn}
-            onPress={() => setLogoutModalVisible(false)}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.cancelBtnText}>{t('cancel')}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.confirmBtn}
-            onPress={handleConfirmLogout}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.confirmBtnText}>{t('logout')}</Text>
-          </TouchableOpacity>
-        </View>
-      </Modal>
+        onConfirm={handleConfirmLogout}
+        title={t('confirmLogout')}
+        message={t('logoutConfirmMessage')}
+        confirmText={t('logout')}
+        cancelText={t('cancel')}
+        variant="danger"
+        icon="logout"
+      />
     </View>
   );
 };

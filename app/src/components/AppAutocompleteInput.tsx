@@ -5,12 +5,10 @@ import {
   TextInput,
   StyleSheet,
   ViewStyle,
-  Modal,
   FlatList,
-  Dimensions,
-  Platform,
   ActivityIndicator,
 } from 'react-native';
+import { Modal } from './Modal';
 import { useLanguage } from '../languages';
 import { rfValue } from '../utils/responsive';
 import { FontFamily } from '../utils/typography';
@@ -225,31 +223,10 @@ export const AppAutocompleteInput: React.FC<AppAutocompleteInputProps> = ({
     if (modalVisible) {
       const timer = setTimeout(() => {
         searchInputRef.current?.focus?.();
-      }, 100);
+      }, 150);
       return () => clearTimeout(timer);
     }
   }, [modalVisible]);
-
-  const modalContainerStyle = useMemo<ViewStyle>(() => {
-    const screenWidth = Dimensions.get('window').width;
-    return {
-      width: Math.min(screenWidth * 0.92, 440),
-      maxWidth: 440,
-      alignSelf: 'center',
-      borderRadius: 16,
-      overflow: 'hidden',
-      backgroundColor: theme.colors.surface || '#FFFFFF',
-      borderWidth: 1,
-      borderColor: theme.colors.border || '#E2E8F0',
-      shadowColor: '#000000',
-      shadowOffset: { width: 0, height: 10 },
-      shadowOpacity: 0.18,
-      shadowRadius: 20,
-      elevation: 10,
-      paddingBottom: 6,
-      ...panelStyle,
-    };
-  }, [panelStyle, theme.colors]);
 
   return (
     <View style={[styles.container, containerStyle]} testID={testID}>
@@ -274,8 +251,8 @@ export const AppAutocompleteInput: React.FC<AppAutocompleteInputProps> = ({
         style={[
           styles.triggerBox,
           {
-            backgroundColor: theme.colors.surface || '#F8FAFC',
-            borderColor: error ? theme.colors.error : theme.colors.border || '#E2E8F0',
+            backgroundColor: disabled ? theme.colors.inputBackground : theme.colors.surface,
+            borderColor: error ? theme.colors.error : theme.colors.border,
           },
           disabled && styles.triggerDisabled,
           buttonStyle,
@@ -288,7 +265,7 @@ export const AppAutocompleteInput: React.FC<AppAutocompleteInputProps> = ({
           <MaterialDesignIcons
             name={icon as any}
             size={18}
-            color="#64748B"
+            color={theme.colors.textSecondary}
             style={styles.triggerLeftIcon}
           />
         ) : null}
@@ -296,7 +273,7 @@ export const AppAutocompleteInput: React.FC<AppAutocompleteInputProps> = ({
         <Text
           style={[
             styles.triggerText,
-            { color: value ? theme.colors.text : '#94A3B8' },
+            { color: value ? theme.colors.text : theme.colors.textSecondary },
           ]}
           numberOfLines={1}
         >
@@ -309,229 +286,226 @@ export const AppAutocompleteInput: React.FC<AppAutocompleteInputProps> = ({
               onPress={handleClear}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
-              <MaterialDesignIcons name="close-circle" size={16} color="#94A3B8" />
+              <MaterialDesignIcons name="close-circle" size={16} color={theme.colors.textSecondary} />
             </TouchableOpacity>
           ) : null}
-          <MaterialDesignIcons name="magnify" size={18} color="#64748B" />
+          <MaterialDesignIcons name="magnify" size={18} color={theme.colors.textSecondary} />
         </View>
       </TouchableOpacity>
 
       {/* Validation Error Message */}
       {Boolean(error) && (
-        <Text style={[styles.errorText, { color: theme.colors.error || '#EF4444' }]}>
+        <Text style={[styles.errorText, { color: theme.colors.error }]}>
           {error}
         </Text>
       )}
 
-      {/* Modal Autocomplete Picker */}
+      {/* Flush Bottom Sheet Autocomplete Picker */}
       <Modal
         visible={modalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={handleClose}
-        statusBarTranslucent={Platform.OS === 'android'}
+        position="bottom"
+        onDismiss={handleClose}
+        contentContainerStyle={panelStyle}
       >
-        <TouchableOpacity
-          style={styles.modalOverlay}
-          activeOpacity={1}
-          onPress={handleClose}
-        >
+        <View style={styles.sheetHandleWrap}>
+          <View style={[styles.sheetHandle, { backgroundColor: theme.colors.border }]} />
+        </View>
+
+        {/* Search / Free-Text Input Box */}
+        <View style={styles.searchWrap}>
+          <View style={[styles.searchBox, { backgroundColor: theme.colors.inputBackground }]}>
+            <MaterialDesignIcons name="magnify" size={16} color={theme.colors.textSecondary} />
+            <TextInput
+              ref={searchInputRef}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder={placeholder || t('selectOrType')}
+              placeholderTextColor={theme.colors.textSecondary}
+              style={[styles.searchInput, { color: theme.colors.text }]}
+              autoCorrect={false}
+              autoCapitalize="words"
+              returnKeyType="done"
+              onSubmitEditing={handleAddNewCustom}
+            />
+            {Boolean(searchQuery) && (
+              <TouchableOpacity
+                onPress={() => setSearchQuery('')}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <MaterialDesignIcons name="close-circle" size={16} color={theme.colors.textSecondary} />
+              </TouchableOpacity>
+            )}
+          </View>
+        </View>
+
+        {/* "+ Add new '{searchQuery}'" Banner */}
+        {allowCustom && !hasExactMatch && Boolean(searchQuery.trim()) && (
           <TouchableOpacity
-            style={modalContainerStyle}
-            activeOpacity={1}
-            onPress={(e) => e.stopPropagation()}
+            style={[
+              styles.addNewCard,
+              {
+                backgroundColor: theme.colors.vegBackground,
+                borderColor: theme.colors.cardBorder,
+              },
+            ]}
+            activeOpacity={0.75}
+            onPress={handleAddNewCustom}
           >
-            {/* Modal Header */}
-            <View style={[styles.modalTopSection, { backgroundColor: theme.colors.surface || '#FFFFFF' }]}>
-              <View style={styles.modalHeader}>
-                <View style={styles.modalHeaderLeft}>
-                  {icon ? (
-                    <MaterialDesignIcons name={icon as any} size={18} color={theme.colors.primary} />
-                  ) : null}
-                  <Text style={[styles.modalHeaderTitle, { color: theme.colors.text }]} numberOfLines={1}>
-                    {label || placeholder}
-                  </Text>
-                </View>
-                <TouchableOpacity
-                  onPress={handleClose}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  style={styles.modalCloseBtn}
-                >
-                  <MaterialDesignIcons name="close" size={18} color="#64748B" />
-                </TouchableOpacity>
-              </View>
-
-              {/* Search / Free-Text Input Box */}
-              <View style={styles.searchBox}>
-                <MaterialDesignIcons name="magnify" size={18} color="#64748B" />
-                <TextInput
-                  ref={searchInputRef}
-                  value={searchQuery}
-                  onChangeText={setSearchQuery}
-                  placeholder={placeholder || (t('selectOrType') || 'Select or type...')}
-                  placeholderTextColor="#94A3B8"
-                  style={[styles.searchInput, { color: theme.colors.text }]}
-                  autoCorrect={false}
-                  autoCapitalize="words"
-                  returnKeyType="done"
-                  onSubmitEditing={handleAddNewCustom}
-                />
-                {Boolean(searchQuery) && (
-                  <TouchableOpacity
-                    onPress={() => setSearchQuery('')}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  >
-                    <MaterialDesignIcons name="close-circle" size={16} color="#94A3B8" />
-                  </TouchableOpacity>
-                )}
-              </View>
+            <View style={[styles.addNewIconWrap, { backgroundColor: theme.colors.primary + '1A' }]}>
+              <MaterialDesignIcons name="plus" size={16} color={theme.colors.primary} />
             </View>
+            <View style={styles.addNewTextWrap}>
+              <Text style={[styles.addNewTitle, { color: theme.colors.primary }]} numberOfLines={1}>
+                {t('addNew')}: &ldquo;{searchQuery.trim()}&rdquo;
+              </Text>
+              <Text style={[styles.addNewSubtitle, { color: theme.colors.textSecondary }]}>
+                {t('willBeAddedToDb')}
+              </Text>
+            </View>
+            <MaterialDesignIcons name="chevron-right" size={18} color={theme.colors.primary} />
+          </TouchableOpacity>
+        )}
 
-            {/* "+ Add new '{searchQuery}'" Highlight Banner */}
-            {allowCustom && !hasExactMatch && Boolean(searchQuery.trim()) && (
+        {/* Suggestions List */}
+        {isSearching && (
+          <View
+            style={[
+              styles.searchingRow,
+              {
+                backgroundColor: theme.colors.background,
+                borderBottomColor: theme.colors.border,
+              },
+            ]}
+          >
+            <ActivityIndicator size="small" color={theme.colors.primary} />
+            <Text style={[styles.searchingText, { color: theme.colors.textSecondary }]}>
+              {t('searchingDatabase')}
+            </Text>
+          </View>
+        )}
+
+        {!isSearching && remoteResults.length > 0 && filteredSuggestions.length === 0 && (
+          <View
+            style={[
+              styles.remoteHeaderRow,
+              {
+                backgroundColor: theme.colors.background,
+                borderBottomColor: theme.colors.border,
+              },
+            ]}
+          >
+            <MaterialDesignIcons name="database-search" size={14} color={theme.colors.primary} />
+            <Text style={[styles.remoteHeaderText, { color: theme.colors.primary }]}>
+              {t('databaseResults')}
+            </Text>
+          </View>
+        )}
+
+        <FlatList
+          data={displayList}
+          keyExtractor={(item, index) => `${item.name}-${index}`}
+          removeClippedSubviews={false}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          style={styles.list}
+          renderItem={({ item, index }: { item: AutocompleteSuggestion; index: number }) => {
+            const isSelected = item.name.toLowerCase() === value.toLowerCase().trim();
+            const isLast = index === displayList.length - 1;
+            return (
               <TouchableOpacity
                 style={[
-                  styles.addNewCard,
+                  styles.suggestionItem,
                   {
-                    backgroundColor: theme.colors.primary + '12',
-                    borderColor: theme.colors.primary + '40',
+                    backgroundColor: isSelected ? theme.colors.vegBackground : theme.colors.surface,
+                    borderBottomWidth: isLast ? 0 : 1,
+                    borderBottomColor: theme.colors.border,
                   },
                 ]}
                 activeOpacity={0.7}
-                onPress={handleAddNewCustom}
+                onPress={() => handleSelect(item)}
               >
-                <View style={[styles.addNewIconWrap, { backgroundColor: theme.colors.primary + '20' }]}>
-                  <MaterialDesignIcons name="plus" size={18} color={theme.colors.primary} />
-                </View>
-                <View style={styles.addNewTextWrap}>
-                  <Text style={[styles.addNewTitle, { color: theme.colors.primary }]} numberOfLines={1}>
-                    {t('addNew') || 'Add new'}: <Text style={{ fontFamily: FontFamily.black }}>"{searchQuery.trim()}"</Text>
-                  </Text>
-                  <Text style={styles.addNewSubtitle}>
-                    {t('willBeAddedToDb') || 'Will be added to database upon save'}
-                  </Text>
-                </View>
-                <MaterialDesignIcons name="chevron-right" size={18} color={theme.colors.primary} />
-              </TouchableOpacity>
-            )}
-
-            {/* Suggestions List */}
-            {isSearching && (
-              <View style={styles.searchingRow}>
-                <ActivityIndicator size="small" color={theme.colors.primary} />
-                <Text style={[styles.searchingText, { color: '#64748B' }]}>
-                  {t('searchingDatabase') || 'Searching database...'}
-                </Text>
-              </View>
-            )}
-
-            {!isSearching && remoteResults.length > 0 && filteredSuggestions.length === 0 && (
-              <View style={styles.remoteHeaderRow}>
-                <MaterialDesignIcons name="database-search" size={14} color={theme.colors.primary} />
-                <Text style={[styles.remoteHeaderText, { color: theme.colors.primary }]}>
-                  {t('databaseResults') || 'Database Results'}
-                </Text>
-              </View>
-            )}
-
-            <FlatList
-              data={displayList}
-              keyExtractor={(item, index) => `${item.name}-${index}`}
-              keyboardShouldPersistTaps="handled"
-              style={styles.list}
-              contentContainerStyle={styles.listContent}
-              renderItem={({ item }: { item: AutocompleteSuggestion }) => {
-                const isSelected = item.name.toLowerCase() === value.toLowerCase().trim();
-                return (
-                  <TouchableOpacity
+                <View style={styles.suggestionLeft}>
+                  <Text
                     style={[
-                      styles.suggestionItem,
-                      isSelected && [styles.suggestionItemActive, { backgroundColor: theme.colors.primary + '10' }],
+                      styles.suggestionText,
+                      { color: isSelected ? theme.colors.primary : theme.colors.text },
+                      isSelected && styles.suggestionTextActive,
                     ]}
-                    activeOpacity={0.7}
-                    onPress={() => handleSelect(item)}
+                    numberOfLines={1}
                   >
-                    <View style={styles.suggestionLeft}>
-                      <Text
-                        style={[
-                          styles.suggestionText,
-                          { color: isSelected ? theme.colors.primary : theme.colors.text },
-                          isSelected && styles.suggestionTextActive,
-                        ]}
-                        numberOfLines={1}
-                      >
-                        {item.name}
-                      </Text>
-                      {item.sublabel ? (
-                        <Text style={styles.suggestionSublabel} numberOfLines={1}>
-                          {item.sublabel}
-                        </Text>
-                      ) : null}
-                    </View>
+                    {item.name}
+                  </Text>
+                  {item.sublabel ? (
+                    <Text
+                      style={[styles.suggestionSublabel, { color: theme.colors.textSecondary }]}
+                      numberOfLines={1}
+                    >
+                      {item.sublabel}
+                    </Text>
+                  ) : null}
+                </View>
 
-                    {isSelected && (
-                      <MaterialDesignIcons name="check" size={18} color={theme.colors.primary} />
-                    )}
-                  </TouchableOpacity>
-                );
-              }}
-              ListFooterComponent={
-                filteredSuggestions.length > 0 && onRemoteSearch && searchQuery.trim().length >= 2 && remoteResults.length === 0 && !isSearching ? (
-                  <TouchableOpacity
-                    style={styles.searchMoreBtn}
-                    activeOpacity={0.7}
-                    onPress={async () => {
-                      setIsSearching(true);
-                      try {
-                        const res = await onRemoteSearch(searchQuery.trim());
-                        const mapped: AutocompleteSuggestion[] = (res || []).map((item: any) => {
-                          if (typeof item === 'string') return { name: item };
-                          const sublabelParts = [item.talukaName, item.districtName, item.stateName].filter(Boolean);
-                          return {
-                            id: item.id,
-                            name: item.name || '',
-                            sublabel: item.sublabel || (sublabelParts.length > 0 ? sublabelParts.join(', ') : undefined),
-                            category: item.category || item.categoryName,
-                            raw: item,
-                          };
-                        });
-                        setRemoteResults(mapped);
-                      } catch {
-                        setRemoteResults([]);
-                      } finally {
-                        setIsSearching(false);
-                      }
-                    }}
-                  >
-                    <MaterialDesignIcons name="database-search" size={14} color={theme.colors.primary} />
-                    <Text style={[styles.searchMoreText, { color: theme.colors.primary }]}>
-                      {t('searchDatabaseMore') || 'Search database for more results'}
-                    </Text>
-                  </TouchableOpacity>
-                ) : undefined
-              }
-              ListEmptyComponent={
-                isSearching ? (
-                  <View style={styles.emptyContainer}>
-                    <ActivityIndicator size="small" color={theme.colors.primary} />
-                    <Text style={styles.emptyText}>
-                      {t('searchingDatabase') || 'Searching database...'}
-                    </Text>
-                  </View>
-                ) : (
-                  <View style={styles.emptyContainer}>
-                    <MaterialDesignIcons name="format-list-bulleted" size={24} color="#94A3B8" />
-                    <Text style={styles.emptyText}>
-                      {searchQuery.trim()
-                        ? (onRemoteSearch ? (t('noDatabaseResults') || 'No matching database records found') : (t('noSuggestionsFound') || 'No suggestions found. Tap above to add.'))
-                        : (t('selectOrType') || 'Type to search or add new...')}
-                    </Text>
-                  </View>
-                )
-              }
-            />
-          </TouchableOpacity>
-        </TouchableOpacity>
+                {isSelected && (
+                  <MaterialDesignIcons name="check" size={18} color={theme.colors.primary} />
+                )}
+              </TouchableOpacity>
+            );
+          }}
+          ListFooterComponent={
+            filteredSuggestions.length > 0 && onRemoteSearch && searchQuery.trim().length >= 2 && remoteResults.length === 0 && !isSearching ? (
+              <TouchableOpacity
+                style={[styles.searchMoreBtn, { borderTopColor: theme.colors.border }]}
+                activeOpacity={0.7}
+                onPress={async () => {
+                  setIsSearching(true);
+                  try {
+                    const res = await onRemoteSearch(searchQuery.trim());
+                    const mapped: AutocompleteSuggestion[] = (res || []).map((item: any) => {
+                      if (typeof item === 'string') return { name: item };
+                      const sublabelParts = [item.talukaName, item.districtName, item.stateName].filter(Boolean);
+                      return {
+                        id: item.id,
+                        name: item.name || '',
+                        sublabel: item.sublabel || (sublabelParts.length > 0 ? sublabelParts.join(', ') : undefined),
+                        category: item.category || item.categoryName,
+                        raw: item,
+                      };
+                    });
+                    setRemoteResults(mapped);
+                  } catch {
+                    setRemoteResults([]);
+                  } finally {
+                    setIsSearching(false);
+                  }
+                }}
+              >
+                <MaterialDesignIcons name="database-search" size={14} color={theme.colors.primary} />
+                <Text style={[styles.searchMoreText, { color: theme.colors.primary }]}>
+                  {t('searchDatabaseMore')}
+                </Text>
+              </TouchableOpacity>
+            ) : undefined
+          }
+          ListEmptyComponent={
+            isSearching ? (
+              <View style={styles.emptyContainer}>
+                <ActivityIndicator size="small" color={theme.colors.primary} />
+                <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
+                  {t('searchingDatabase')}
+                </Text>
+              </View>
+            ) : (
+              <View style={styles.emptyContainer}>
+                <MaterialDesignIcons name="format-list-bulleted" size={24} color={theme.colors.textSecondary} />
+                <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
+                  {searchQuery.trim()
+                    ? (onRemoteSearch ? t('noDatabaseResults') : t('noSuggestionsFound'))
+                    : t('selectOrType')}
+                </Text>
+              </View>
+            )
+          }
+        />
       </Modal>
     </View>
   );
@@ -573,7 +547,6 @@ const styles = StyleSheet.create({
   },
   triggerDisabled: {
     opacity: 0.6,
-    backgroundColor: '#F1F5F9',
   },
   triggerLeftIcon: {
     marginRight: 2,
@@ -593,77 +566,50 @@ const styles = StyleSheet.create({
     fontSize: rfValue(11.5),
     marginTop: 4,
   },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.45)',
-    justifyContent: 'center',
+  sheetHandleWrap: {
     alignItems: 'center',
+    paddingTop: 10,
+    paddingBottom: 10,
+  },
+  sheetHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+  },
+  searchWrap: {
     paddingHorizontal: 16,
-  },
-  modalTopSection: {
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  modalHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flex: 1,
-  },
-  modalHeaderTitle: {
-    fontFamily: FontFamily.bold,
-    fontSize: rfValue(14.5),
-    letterSpacing: 0.2,
-  },
-  modalCloseBtn: {
-    padding: 4,
-    borderRadius: 8,
-    backgroundColor: '#F1F5F9',
+    paddingBottom: 10,
   },
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    height: 40,
     paddingHorizontal: 12,
-    paddingVertical: 8,
     borderRadius: 10,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
   },
   searchInput: {
     flex: 1,
     fontFamily: FontFamily.body,
     fontSize: rfValue(13),
-    paddingVertical: 2,
+    paddingVertical: 0,
     paddingHorizontal: 0,
   },
   addNewCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginHorizontal: 14,
-    marginTop: 10,
-    marginBottom: 6,
+    marginHorizontal: 16,
+    marginBottom: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    borderRadius: 12,
+    borderRadius: 10,
     borderWidth: 1,
-    borderStyle: 'dashed',
     gap: 10,
   },
   addNewIconWrap: {
     width: 28,
     height: 28,
-    borderRadius: 14,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -672,19 +618,15 @@ const styles = StyleSheet.create({
   },
   addNewTitle: {
     fontFamily: FontFamily.bold,
-    fontSize: rfValue(13),
+    fontSize: rfValue(12.5),
   },
   addNewSubtitle: {
     fontFamily: FontFamily.body,
     fontSize: rfValue(11),
-    color: '#64748B',
     marginTop: 1,
   },
   list: {
-    maxHeight: 340,
-  },
-  listContent: {
-    paddingVertical: 4,
+    flexGrow: 0,
   },
   suggestionItem: {
     flexDirection: 'row',
@@ -692,10 +634,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F8FAFC',
+    borderRadius: 0,
   },
-  suggestionItemActive: {},
   suggestionLeft: {
     flex: 1,
     marginRight: 8,
@@ -710,7 +650,6 @@ const styles = StyleSheet.create({
   suggestionSublabel: {
     fontFamily: FontFamily.body,
     fontSize: rfValue(11),
-    color: '#94A3B8',
     marginTop: 1,
   },
   emptyContainer: {
@@ -723,7 +662,6 @@ const styles = StyleSheet.create({
   emptyText: {
     fontFamily: FontFamily.body,
     fontSize: rfValue(12.5),
-    color: '#94A3B8',
     textAlign: 'center',
   },
   searchingRow: {
@@ -732,9 +670,7 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingHorizontal: 16,
     paddingVertical: 10,
-    backgroundColor: '#F8FAFC',
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
   },
   searchingText: {
     fontFamily: FontFamily.body,
@@ -746,9 +682,7 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 16,
     paddingVertical: 8,
-    backgroundColor: '#F1F5F9',
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
   },
   remoteHeaderText: {
     fontFamily: FontFamily.bold,
@@ -764,10 +698,9 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 16,
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
   },
   searchMoreText: {
-    fontFamily: FontFamily.body,
+    fontFamily: FontFamily.bold,
     fontSize: rfValue(12),
   },
 });

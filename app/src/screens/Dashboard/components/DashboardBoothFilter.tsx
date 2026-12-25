@@ -1,10 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   View,
   Text,
   TouchableOpacity,
   StyleSheet,
-  TextInput,
   ActivityIndicator,
 } from 'react-native';
 import { useLanguage } from '../../../languages';
@@ -13,16 +12,11 @@ import { useAppTheme } from '../../../hooks/useAppTheme';
 import { getShadow } from '../../../utils/shadow';
 import { rfValue } from '../../../utils/responsive';
 import { FontFamily } from '../../../utils/typography';
-import { BoothItem } from '../../../store/reducers/booths';
-import { BoothMasterItem } from '../../../store/reducers/master';
-import { AppModal } from '../../../components/AppModal';
-import { ScrollView } from '../../../components/ScrollView';
+import { BoothSelectModal, BoothOption } from '../../../components/BoothSelectModal';
 import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
 
-type BoothFilterOption = BoothItem | BoothMasterItem;
-
 interface DashboardBoothFilterProps {
-  booths: BoothFilterOption[];
+  booths: BoothOption[];
   totalBooths?: number;
   selectedBoothId: string;
   onSelectBooth: (boothId: string) => void;
@@ -50,44 +44,32 @@ export const DashboardBoothFilter: React.FC<DashboardBoothFilterProps> = ({
   const { theme, styles } = useAppTheme(createStyles);
   const isDark = theme.colors.background === darkColors.background;
   const [modalVisible, setModalVisible] = useState(false);
-  const [query, setQuery] = useState('');
 
   const selectedBooth = useMemo(
     () => booths.find((b) => b.id === selectedBoothId) || null,
     [booths, selectedBoothId]
   );
 
-  const filteredBooths = useMemo(() => {
-    if (!query.trim()) return booths;
-    const q = query.trim().toLowerCase();
-    return booths.filter((b) => {
-      const bNum = String(b.boothNumber || '').toLowerCase();
-      const bName = (b.name || '').toLowerCase();
-      const bWard = (b.wardName || `ward ${b.wardNumber || ''}`).toLowerCase();
-      const bLoc = (b.locationBuilding || '').toLowerCase();
-      return (
-        bNum.includes(q) ||
-        bName.includes(q) ||
-        bWard.includes(q) ||
-        bLoc.includes(q)
-      );
-    });
-  }, [booths, query]);
-
-  const handleOpen = () => {
-    setQuery('');
+  const handleOpen = useCallback(() => {
     setModalVisible(true);
-    onOpen?.();
-  };
+    if (onOpen) {
+      requestAnimationFrame(() => onOpen());
+    }
+  }, [onOpen]);
 
-  const handleSelect = (boothId: string) => {
-    onSelectBooth(boothId);
+  const handleDismiss = useCallback(() => {
     setModalVisible(false);
-  };
+  }, []);
+
+  const handleSelectBooth = useCallback(
+    (booth: BoothOption | null) => {
+      onSelectBooth(booth ? booth.id : '');
+    },
+    [onSelectBooth]
+  );
 
   const primaryCol = theme.colors.primary;
-  const borderCol = theme.colors.cardBorder || theme.colors.border;
-  const subtleBg = isDark ? '#0F172A' : '#F8FAFC';
+  const borderCol = theme.colors.border || '#E2E8F0';
 
   return (
     <>
@@ -178,14 +160,7 @@ export const DashboardBoothFilter: React.FC<DashboardBoothFilterProps> = ({
               </Text>
               <Text style={styles.subText} numberOfLines={1}>
                 {selectedBooth
-                  ? [
-                    selectedBooth.wardNumber
-                      ? `${t('ward')} ${selectedBooth.wardNumber}`
-                      : selectedBooth.wardName,
-                    selectedBooth.locationBuilding,
-                  ]
-                    .filter(Boolean)
-                    .join(' • ') || `${t('booth')} #${selectedBooth.boothNumber}`
+                  ? `${t('booth')} #${selectedBooth.boothNumber}`
                   : `${booths.length} ${t('assignedBooths')}`}
               </Text>
             </View>
@@ -244,221 +219,17 @@ export const DashboardBoothFilter: React.FC<DashboardBoothFilterProps> = ({
         )}
       </TouchableOpacity>
 
-      {/* Polished Booth Picker Modal (matching BoothPickerModal) */}
-      <AppModal
+      <BoothSelectModal
         visible={modalVisible}
-        icon="office-building-marker"
-        title={t('selectBoothFilter')}
-        message={t('selectBoothSubtitle')}
-        onDismiss={() => setModalVisible(false)}
-      >
-        <View style={[styles.modalBody, { width: "100%" }]}>
-          {/* Search Input */}
-          {booths.length > 3 && (
-            <View
-              style={[
-                styles.searchBar,
-                { backgroundColor: subtleBg, borderColor: borderCol },
-              ]}
-            >
-              <MaterialDesignIcons
-                name="magnify"
-                size={18}
-                color={theme.colors.textSecondary}
-              />
-              <TextInput
-                value={query}
-                onChangeText={setQuery}
-                placeholder={t('search')}
-                placeholderTextColor={theme.colors.textSecondary}
-                style={[styles.searchInput, { color: theme.colors.text }]}
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
-              {Boolean(query) && (
-                <TouchableOpacity
-                  onPress={() => setQuery('')}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <MaterialDesignIcons
-                    name="close-circle"
-                    size={16}
-                    color={theme.colors.textSecondary}
-                  />
-                </TouchableOpacity>
-              )}
-            </View>
-          )}
-
-          {/* List */}
-          <ScrollView
-            useFlex={false}
-            useThemeBackground={false}
-            style={[styles.listScroll]}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-          >
-            {/* All Assigned Booths Option */}
-            {!query.trim() && (
-              <TouchableOpacity
-                activeOpacity={0.75}
-                onPress={() => handleSelect('')}
-                style={[
-                  styles.optionCard,
-                  {
-                    backgroundColor: !selectedBoothId
-                      ? primaryCol + '12'
-                      : subtleBg,
-                    borderColor: !selectedBoothId ? primaryCol : borderCol,
-                  },
-                ]}
-              >
-                <View
-                  style={[
-                    styles.optionBadge,
-                    {
-                      backgroundColor: !selectedBoothId
-                        ? primaryCol
-                        : primaryCol + '18',
-                    },
-                  ]}
-                >
-                  <MaterialDesignIcons
-                    name="view-grid-outline"
-                    size={18}
-                    color={!selectedBoothId ? '#FFFFFF' : primaryCol}
-                  />
-                </View>
-
-                <View style={styles.optionInfo}>
-                  <Text
-                    style={[styles.optionTitle, { color: theme.colors.text }]}
-                    numberOfLines={1}
-                  >
-                    {t('allAssignedBooths')}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.optionSub,
-                      { color: theme.colors.textSecondary },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {displayCount} {t('assignedBooths')}
-                  </Text>
-                </View>
-
-                {!selectedBoothId && (
-                  <MaterialDesignIcons
-                    name="check-circle"
-                    size={20}
-                    color={primaryCol}
-                  />
-                )}
-              </TouchableOpacity>
-            )}
-
-            {filteredBooths.length > 0 ? (
-              filteredBooths.map((b) => {
-                const isSelected = b.id === selectedBoothId;
-                const metaParts = [
-                  b.wardNumber ? `${t('ward')} ${b.wardNumber}` : b.wardName,
-                  b.locationBuilding,
-                ].filter(Boolean);
-
-                return (
-                  <TouchableOpacity
-                    key={b.id}
-                    activeOpacity={0.75}
-                    onPress={() => handleSelect(b.id)}
-                    style={[
-                      styles.optionCard,
-                      {
-                        backgroundColor: isSelected
-                          ? primaryCol + '12'
-                          : subtleBg,
-                        borderColor: isSelected ? primaryCol : borderCol,
-                      },
-                    ]}
-                  >
-                    <View
-                      style={[
-                        styles.optionBadge,
-                        {
-                          backgroundColor: isSelected
-                            ? primaryCol
-                            : primaryCol + '15',
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.optionBadgeText,
-                          { color: isSelected ? '#FFFFFF' : primaryCol },
-                        ]}
-                        numberOfLines={1}
-                      >
-                        #{b.boothNumber}
-                      </Text>
-                    </View>
-
-                    <View style={styles.optionInfo}>
-                      <Text
-                        style={[
-                          styles.optionTitle,
-                          { color: theme.colors.text },
-                        ]}
-                        numberOfLines={1}
-                      >
-                        {b.name}
-                      </Text>
-                      {metaParts.length > 0 && (
-                        <Text
-                          style={[
-                            styles.optionSub,
-                            { color: theme.colors.textSecondary },
-                          ]}
-                          numberOfLines={1}
-                        >
-                          {metaParts.join(' • ')}
-                        </Text>
-                      )}
-                    </View>
-
-                    {isSelected && (
-                      <MaterialDesignIcons
-                        name="check-circle"
-                        size={20}
-                        color={primaryCol}
-                      />
-                    )}
-                  </TouchableOpacity>
-                );
-              })
-            ) : loading ? (
-              <View style={styles.emptyBox}>
-                <ActivityIndicator size="small" color={primaryCol} />
-              </View>
-            ) : (
-              <View style={styles.emptyBox}>
-                <MaterialDesignIcons
-                  name="office-building-remove-outline"
-                  size={28}
-                  color={theme.colors.textSecondary}
-                />
-                <Text
-                  style={[
-                    styles.emptyText,
-                    { color: theme.colors.textSecondary },
-                  ]}
-                >
-                  {t('noBoothsFound')}
-                </Text>
-              </View>
-            )}
-          </ScrollView>
-        </View>
-      </AppModal>
+        onDismiss={handleDismiss}
+        booths={booths}
+        singleSelect
+        showAllOption
+        totalCount={displayCount}
+        selectedBoothId={selectedBoothId}
+        loading={loading}
+        onSelectBooth={handleSelectBooth}
+      />
     </>
   );
 };
@@ -470,12 +241,12 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       gap: 12,
       backgroundColor: theme.colors.surface,
-      borderRadius: 18,
+      borderRadius: 12,
       borderWidth: 1,
       borderColor: theme.colors.cardBorder || theme.colors.border,
       paddingHorizontal: 14,
       paddingVertical: 12,
-      ...getShadow(3, theme.colors.shadowColor, 0.06),
+      ...getShadow(2, theme.colors.shadowColor, 0.05),
     },
     embeddedRow: {
       flexDirection: 'row',
@@ -491,7 +262,7 @@ const createStyles = (theme: Theme) =>
       gap: 6,
       paddingHorizontal: 11,
       paddingVertical: 9,
-      borderRadius: 12,
+      borderRadius: 10,
       backgroundColor: 'rgba(255, 255, 255, 0.14)',
       borderWidth: 1,
       borderColor: 'rgba(255, 255, 255, 0.2)',
@@ -520,7 +291,7 @@ const createStyles = (theme: Theme) =>
     badgeBox: {
       width: 44,
       height: 44,
-      borderRadius: 13,
+      borderRadius: 10,
       borderWidth: 1,
       alignItems: 'center',
       justifyContent: 'center',
@@ -536,10 +307,10 @@ const createStyles = (theme: Theme) =>
     },
     microLabel: {
       fontFamily: FontFamily.medium,
-      fontSize: rfValue(10),
+      fontSize: rfValue(11),
       color: theme.colors.textSecondary,
       textTransform: 'uppercase',
-      letterSpacing: 0.6,
+      letterSpacing: 0.5,
     },
     titleText: {
       fontFamily: FontFamily.bold,
@@ -566,7 +337,7 @@ const createStyles = (theme: Theme) =>
     chevronPill: {
       width: 32,
       height: 32,
-      borderRadius: 11,
+      borderRadius: 10,
       borderWidth: 1,
       alignItems: 'center',
       justifyContent: 'center',
@@ -596,7 +367,7 @@ const createStyles = (theme: Theme) =>
       backgroundColor: '#F8FAFC',
       borderWidth: 1,
       borderColor: '#E2E8F0',
-      borderRadius: 14,
+      borderRadius: 12,
       paddingHorizontal: 14,
       paddingVertical: 10,
     },
@@ -613,76 +384,12 @@ const createStyles = (theme: Theme) =>
     },
     lightPillSub: {
       fontFamily: FontFamily.medium,
-      fontSize: rfValue(10.5),
+      fontSize: rfValue(11),
       color: '#64748B',
     },
     lightPillTitle: {
       fontFamily: FontFamily.bold,
       fontSize: rfValue(12.5),
       color: '#0F172A',
-    },
-    modalBody: {
-      gap: 10,
-    },
-    searchBar: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      paddingHorizontal: 12,
-      height: 42,
-      borderRadius: 12,
-      borderWidth: 1,
-    },
-    searchInput: {
-      flex: 1,
-      fontFamily: FontFamily.body,
-      fontSize: rfValue(13),
-      paddingVertical: 0,
-    },
-    listScroll: {
-      maxHeight: 340,
-    },
-    optionCard: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-      padding: 12,
-      borderRadius: 14,
-      borderWidth: 1,
-      marginBottom: 8,
-    },
-    optionBadge: {
-      width: 40,
-      height: 40,
-      borderRadius: 11,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    optionBadgeText: {
-      fontFamily: FontFamily.bold,
-      fontSize: rfValue(12),
-    },
-    optionInfo: {
-      flex: 1,
-      minWidth: 0,
-      gap: 2,
-    },
-    optionTitle: {
-      fontFamily: FontFamily.bold,
-      fontSize: rfValue(13),
-    },
-    optionSub: {
-      fontFamily: FontFamily.body,
-      fontSize: rfValue(11),
-    },
-    emptyBox: {
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingVertical: 28,
-      gap: 8,
-    },
-    emptyText: {
-      fontFamily: FontFamily.medium,
-      fontSize: rfValue(12.5),
     },
   });

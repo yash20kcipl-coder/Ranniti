@@ -1,12 +1,10 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { useLanguage } from '../../../languages';
 import { Theme } from '../../../constants/theme';
-import { getShadow } from '../../../utils/shadow';
-import { rfValue } from '../../../utils/responsive';
-import { FontFamily } from '../../../utils/typography';
 import { SafeImage } from '../../../components/SafeImage';
-import { Phone, MessageCircle, Trash2, Pencil } from 'lucide-react-native';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { MaterialDesignIcons } from '../../../components/MaterialDesignIcons';
+import { listSize, listText } from '../../VoterModule/listTokens';
+import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
 import { SyncedContactVoter } from '../../../store/reducers/contactSync';
 import { openPhoneDialer, openWhatsAppChat } from '../../../utils/linkingUtils';
 import { formatPhoneNumber } from '../../../utils/phoneUtils';
@@ -14,233 +12,253 @@ import { formatPhoneNumber } from '../../../utils/phoneUtils';
 interface SyncedContactCardProps {
   item: SyncedContactVoter;
   theme: Theme;
+  onPress?: (item: SyncedContactVoter) => void;
   onRequestUnlink: (item: SyncedContactVoter) => void;
   canEditVoter?: boolean;
+  isLoadingEdit?: boolean;
   onRequestEdit?: (item: SyncedContactVoter) => void;
 }
 
-export const SyncedContactCard: React.FC<SyncedContactCardProps> = ({
+export const SyncedContactCard: React.FC<SyncedContactCardProps> = memo(({
   item,
   theme,
+  onPress,
   onRequestUnlink,
   canEditVoter = false,
+  isLoadingEdit = false,
   onRequestEdit,
 }) => {
   const { t } = useLanguage();
-  const styles = getStyles(theme);
+  const isDark = theme.colors.background === '#0F172A';
+  const styles = getStyles(theme, isDark);
 
   const phoneToCall = item.mobileNo || item.devicePhone;
   const boothDisplay = item.boothName || (item.boothNo ? `${t('booth')} #${item.boothNo}` : '');
   const englishName = item.englishName || item.name || '';
   const hindiName = item.hindiName || '';
-  const voterDisplayName =
-    englishName && hindiName && englishName !== hindiName
-      ? `${englishName} (${hindiName})`
-      : englishName || hindiName;
+  const primaryName = englishName || hindiName || formatPhoneNumber(item.devicePhone);
+  const showNativeName = Boolean(hindiName && englishName && hindiName !== englishName);
+  const savedName = item.deviceContactName?.trim();
+  const displayPhone = formatPhoneNumber(phoneToCall);
 
   return (
-    <View style={styles.card}>
-      <View style={styles.cardHeader}>
+    <View style={styles.row}>
+      {/* Top Info Row */}
+      <TouchableOpacity
+        style={styles.headerPressable}
+        onPress={() => onPress?.(item)}
+        disabled={!onPress}
+        activeOpacity={0.7}
+        accessibilityRole={onPress ? 'button' : undefined}
+      >
         <SafeImage
           uri={item.avatar}
           placeholderType="avatar"
           style={styles.avatar}
-          name={englishName || hindiName}
+          containerStyles={styles.avatar}
+          name={primaryName}
         />
 
         <View style={styles.infoCol}>
-          <View style={styles.nameRow}>
-            <View style={styles.phoneBadge}>
-              <Text style={styles.phoneBadgeLabel}>{t('phoneBookName')}</Text>
-            </View>
-            <Text style={styles.contactName} numberOfLines={1}>
-              {item.deviceContactName || formatPhoneNumber(item.devicePhone)}
-            </Text>
-            {Boolean(item.voterType) && (
-              <View style={styles.voterTypeBadge}>
-                <Text style={styles.voterTypeBadgeText}>{item.voterType}</Text>
-              </View>
-            )}
-          </View>
-
-          <View style={styles.voterRollRow}>
-            <Text style={styles.voterRollLabel}>{t('voterRollName')}:</Text>
-            <Text style={styles.voterName} numberOfLines={1}>
-              {voterDisplayName}
-            </Text>
-          </View>
-
-          <Text style={styles.voterSub} numberOfLines={1}>
-            {formatPhoneNumber(item.devicePhone)} | EPIC: {item.epicNo}
+          <Text style={styles.voterName} numberOfLines={1}>
+            {primaryName}
           </Text>
 
-          {Boolean(boothDisplay || item.houseNo) && (
-            <Text style={styles.boothText} numberOfLines={1}>
-              {boothDisplay}
-              {Boolean(boothDisplay && item.houseNo) && ' • '}
-              {item.houseNo ? `H.No: ${item.houseNo}` : ''}
+          {showNativeName && (
+            <Text style={styles.nativeName} numberOfLines={1}>
+              {hindiName}
+            </Text>
+          )}
+
+          {Boolean(savedName) && (
+            <Text style={styles.savedPhoneText} numberOfLines={1}>
+              {t('savedInPhone')}: {savedName}
+            </Text>
+          )}
+
+          {Boolean(displayPhone) && (
+            <Text style={styles.phoneText} numberOfLines={1}>
+              {displayPhone}
             </Text>
           )}
         </View>
+      </TouchableOpacity>
 
-        <TouchableOpacity
-          style={styles.unlinkBtn}
-          onPress={() => onRequestUnlink(item)}
-          activeOpacity={0.7}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <Trash2 {...({ size: 15, color: '#EF4444' } as any)} />
-        </TouchableOpacity>
-      </View>
+      {/* Bottom Row: Icon Actions + Booth/House Info (matches VoterCard) */}
+      <View style={styles.bottomRow}>
+        <View style={styles.actionsBar}>
+          {Boolean(phoneToCall) && (
+            <>
+              <TouchableOpacity
+                hitSlop={4}
+                style={[styles.iconBtn, styles.callBtn]}
+                onPress={() => openPhoneDialer(phoneToCall)}
+                accessibilityRole="button"
+                accessibilityLabel={t('call')}
+                activeOpacity={0.7}
+              >
+                <MaterialDesignIcons
+                  name="phone"
+                  size={16}
+                  color={isDark ? '#93C5FD' : '#1E40AF'}
+                />
+              </TouchableOpacity>
 
-      <View style={styles.actionsBar}>
-        {Boolean(phoneToCall) && (
+              <TouchableOpacity
+                hitSlop={4}
+                style={[styles.iconBtn, styles.whatsappBtn]}
+                onPress={() => openWhatsAppChat(phoneToCall)}
+                accessibilityRole="button"
+                accessibilityLabel={t('whatsApp')}
+                activeOpacity={0.7}
+              >
+                <MaterialDesignIcons
+                  name="whatsapp"
+                  size={16}
+                  color={isDark ? '#86EFAC' : '#157A3C'}
+                />
+              </TouchableOpacity>
+            </>
+          )}
+
+          {canEditVoter && onRequestEdit && (
+            <TouchableOpacity
+              hitSlop={4}
+              style={[styles.iconBtn, styles.editBtn]}
+              onPress={() => onRequestEdit(item)}
+              disabled={isLoadingEdit}
+              accessibilityRole="button"
+              accessibilityLabel={t('edit')}
+              activeOpacity={0.7}
+            >
+              {isLoadingEdit ? (
+                <ActivityIndicator size="small" color={isDark ? '#CBD5E1' : '#475569'} />
+              ) : (
+                <MaterialDesignIcons
+                  name="edit"
+                  size={16}
+                  color={isDark ? '#CBD5E1' : '#475569'}
+                />
+              )}
+            </TouchableOpacity>
+          )}
+
           <TouchableOpacity
-            style={styles.actionBtn}
-            onPress={() => openPhoneDialer(phoneToCall)}
-            activeOpacity={0.8}
+            hitSlop={4}
+            style={[styles.iconBtn, styles.unlinkBtn]}
+            onPress={() => onRequestUnlink(item)}
+            accessibilityRole="button"
+            accessibilityLabel={t('unlinkContact')}
+            activeOpacity={0.7}
           >
-            <Phone {...({ size: 14, color: '#2563EB' } as any)} />
-            <Text style={[styles.actionBtnText, { color: '#2563EB' }]}>{t('call')}</Text>
+            <MaterialDesignIcons
+              name="trash"
+              size={16}
+              color={isDark ? '#FCA5A5' : '#DC2626'}
+            />
           </TouchableOpacity>
-        )}
+        </View>
 
-        {Boolean(phoneToCall) && (
-          <TouchableOpacity
-            style={styles.actionBtn}
-            onPress={() => openWhatsAppChat(phoneToCall)}
-            activeOpacity={0.8}
-          >
-            <MessageCircle {...({ size: 14, color: '#16A34A' } as any)} />
-            <Text style={[styles.actionBtnText, { color: '#16A34A' }]}>{t('whatsApp')}</Text>
-          </TouchableOpacity>
-        )}
-
-        {canEditVoter && onRequestEdit && (
-          <TouchableOpacity
-            style={styles.actionBtn}
-            onPress={() => onRequestEdit(item)}
-            activeOpacity={0.8}
-          >
-            <Pencil {...({ size: 13, color: '#4F46E5' } as any)} />
-            <Text style={[styles.actionBtnText, { color: '#4F46E5' }]}>{t('edit')}</Text>
-          </TouchableOpacity>
-        )}
+        <View style={styles.metaCol}>
+          {Boolean(boothDisplay) && (
+            <Text style={styles.boothText} numberOfLines={1}>
+              {boothDisplay}
+            </Text>
+          )}
+          {Boolean(item.houseNo) && (
+            <Text style={styles.houseText} numberOfLines={1}>
+              {t('houseNo')} {item.houseNo}
+            </Text>
+          )}
+        </View>
       </View>
     </View>
   );
-};
+});
 
-const getStyles = (theme: Theme) =>
+const getStyles = (theme: Theme, isDark: boolean) =>
   StyleSheet.create({
-    card: {
-      backgroundColor: theme.colors.surface || '#FFFFFF',
-      borderRadius: 14,
-      padding: 12,
-      borderWidth: 1,
+    row: {
+      gap: 8,
+      paddingVertical: 12,
+      paddingHorizontal: 16,
+      borderBottomWidth: .5,
       borderColor: theme.colors.border || '#E2E8F0',
-      gap: 10,
-      ...getShadow(2, '#000000', 0.04),
+      backgroundColor: theme.colors.surface || '#FFFFFF',
     },
-    cardHeader: {
+    headerPressable: {
       flexDirection: 'row',
-      alignItems: 'flex-start',
-      gap: 10,
+      alignItems: 'center',
+      gap: 12,
     },
     avatar: {
-      width: 44,
-      height: 44,
-      borderRadius: 22,
+      width: listSize.avatar,
+      height: listSize.avatar,
+      borderRadius: listSize.avatar / 2,
     },
     infoCol: {
-      gap: 2,
       flex: 1,
-    },
-    nameRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: 8,
-    },
-    contactName: {
-      fontFamily: FontFamily.bold,
-      fontSize: rfValue(14),
-      color: theme.colors.text || '#0F172A',
-      flex: 1,
-    },
-    phoneBadge: {
-      backgroundColor: '#F0FDF4',
-      paddingHorizontal: 6,
-      paddingVertical: 1,
-      borderRadius: 4,
-      borderWidth: 1,
-      borderColor: '#BBF7D0',
-    },
-    phoneBadgeLabel: {
-      fontFamily: FontFamily.bodyBold,
-      fontSize: rfValue(9),
-      color: '#15803D',
-    },
-    voterRollRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-    },
-    voterRollLabel: {
-      fontFamily: FontFamily.body,
-      fontSize: rfValue(11),
-      color: theme.colors.textSecondary || '#64748B',
-    },
-    voterTypeBadge: {
-      backgroundColor: '#EFF6FF',
-      paddingHorizontal: 8,
-      paddingVertical: 2,
-      borderRadius: 6,
-    },
-    voterTypeBadgeText: {
-      fontFamily: FontFamily.bodyBold,
-      fontSize: rfValue(10),
-      color: '#1E40AF',
+      minWidth: 0,
     },
     voterName: {
-      fontFamily: FontFamily.medium,
-      fontSize: rfValue(12),
-      color: theme.colors.text || '#334155',
+      ...listText.name,
+      color: theme.colors.text || '#0F172A',
     },
-    voterSub: {
-      fontFamily: FontFamily.body,
-      fontSize: rfValue(11),
+    nativeName: {
+      ...listText.body,
       color: theme.colors.textSecondary || '#64748B',
     },
-    boothText: {
-      fontFamily: FontFamily.body,
-      fontSize: rfValue(10),
-      color: '#2563EB',
+    savedPhoneText: {
+      ...listText.captionStrong,
+      color: isDark ? '#5EEAD4' : '#0F766E',
     },
-    unlinkBtn: {
-      padding: 4,
-      borderRadius: 6,
-      backgroundColor: '#FEF2F2',
+    phoneText: {
+      ...listText.caption,
+      color: theme.colors.textSecondary || '#64748B',
+      fontVariant: ['tabular-nums'],
+    },
+    bottomRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
     },
     actionsBar: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
-      paddingTop: 4,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: theme.colors.border || '#F1F5F9',
     },
-    actionBtn: {
-      flexDirection: 'row',
+    iconBtn: {
+      width: listSize.rowControl,
+      height: listSize.rowControl,
+      borderRadius: listSize.radius,
       alignItems: 'center',
-      gap: 4,
-      backgroundColor: '#F1F5F9',
-      paddingHorizontal: 10,
-      paddingVertical: 6,
-      borderRadius: 8,
+      justifyContent: 'center',
     },
-    actionBtnText: {
-      fontFamily: FontFamily.bodyBold,
-      fontSize: rfValue(11),
+    callBtn: {
+      backgroundColor: isDark ? 'rgba(59, 130, 246, 0.18)' : '#E8EEFD',
+    },
+    whatsappBtn: {
+      backgroundColor: isDark ? 'rgba(22, 163, 74, 0.18)' : '#E3F6EA',
+    },
+    editBtn: {
+      backgroundColor: isDark ? 'rgba(148, 163, 184, 0.16)' : '#EEF1F6',
+    },
+    unlinkBtn: {
+      backgroundColor: isDark ? 'rgba(239, 68, 68, 0.16)' : '#FEF2F2',
+    },
+    metaCol: {
+      flex: 1,
+      alignItems: 'flex-end',
+      gap: 1,
+    },
+    boothText: {
+      ...listText.caption,
+      textAlign: 'right',
+      color: theme.colors.textSecondary || '#64748B',
+    },
+    houseText: {
+      ...listText.captionStrong,
+      textAlign: 'right',
+      color: theme.colors.text || '#0F172A',
     },
   });

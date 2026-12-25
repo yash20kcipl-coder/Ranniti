@@ -103,6 +103,9 @@ export class MobileTeamController {
     if (result.volunteer) {
       result.volunteer = attachFileUrls(result.volunteer, ['avatar'], req);
     }
+    if (result.recentUpdates) {
+      result.recentUpdates = attachFileUrls(result.recentUpdates, ['voterAvatar'], req);
+    }
     const response = ApiResponse.success(result, 'Team member survey score retrieved successfully');
     res.status(response.statusCode).json(response.body);
   });

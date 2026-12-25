@@ -1,6 +1,7 @@
 import { Pool } from 'pg';
 import { query } from './dbPool';
 import { electionQueries } from './election.queries';
+import { buildVoterSearchCondition } from './voter.queries';
 
 export interface MobilePollingVoterItem {
   id: string;
@@ -163,14 +164,12 @@ export class MobileElectionQueries {
       paramIdx++;
     }
 
-    // Fast search (EPIC exact/prefix, Name prefix)
+    // Smart tokenized search (EPIC, mobile, multi-word English/Gujarati name)
     if (params.search && params.search.trim()) {
-      const q = params.search.trim();
-      conditions.push(
-        `(v.epic_no ILIKE $${paramIdx} OR v.first_name ILIKE $${paramIdx} OR v.eng_first_name ILIKE $${paramIdx} OR v.surname ILIKE $${paramIdx} OR v.eng_surname ILIKE $${paramIdx})`
-      );
-      values.push(`%${q}%`);
-      paramIdx++;
+      const sr = buildVoterSearchCondition(params.search, 'v', paramIdx);
+      conditions.push(sr.clause);
+      values.push(...sr.values);
+      paramIdx = sr.nextParamIndex;
     }
 
     const whereClause = `WHERE ${conditions.join(' AND ')}`;

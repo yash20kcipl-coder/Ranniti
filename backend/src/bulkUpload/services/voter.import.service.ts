@@ -264,8 +264,13 @@ export class VoterImportService {
             return /^[0-9\s\-_\/\\#\*\.A-Za-z]+$/.test(h) && /\d/.test(h);
           };
 
-          // Guard against house numbers mistakenly passed in guardian name column (e.g. '33્ર', '107', '152')
-          if (relativeName && (isHouseLike(relativeName) || /^ઘર|^મકાન|^house/i.test(relativeName.trim()))) {
+          // Guard against house numbers or house-number labels mistakenly passed in guardian name column (e.g. '33્ર', '107', '152', 'ઘર નંબર')
+          // Avoid stripping real Gujarati names starting with ઘર/મકાન (e.g. 'ઘર્મેશભાઈ', 'ઘરમશીભાઈ', 'ઘરમચંદ', 'મકાનભાઈ')
+          if (
+            relativeName &&
+            (isHouseLike(relativeName) ||
+              /^(?:ઘર|મકાન)(?:\s|$|નં\.?|નંબર|:|-)|^house(?:\s|$|no\.?|num|number|#|:|-)/i.test(relativeName.trim()))
+          ) {
             if (!houseNumber) {
               houseNumber = sanitizeHouse(relativeName);
             }

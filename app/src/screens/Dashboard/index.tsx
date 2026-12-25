@@ -9,9 +9,9 @@ import {
   DashboardBoothFilter,
   PrimaryMetricsGrid,
   RecentActivityCard,
-  RoleHierarchySection,
+  // RoleHierarchySection,
+  PartySupportSection,
   InfluencerOverviewSection,
-  PoliticalViewsSection,
   GenderDemographicsSection,
   TurnoutAnalyticsSection,
 } from './components';
@@ -28,6 +28,7 @@ import { fetchProfileAndRoleAccessAction } from '../../store/actions/auth';
 import {
   fetchDashboardMetricsAction,
   fetchMySurveyScoreAction,
+  fetchPartySupportAction,
 } from '../../store/actions/dashboard';
 import { fetchMasterBoothsAction } from '../../store/actions/master';
 import { checkAndSyncDatasetsAction } from '../../store/actions/syncActions';
@@ -59,6 +60,7 @@ export const Dashboard: React.FC = () => {
     useCallback(() => {
       dispatch(fetchDashboardMetricsAction(selectedBoothId || undefined));
       dispatch(fetchMySurveyScoreAction('30d'));
+      dispatch(fetchPartySupportAction(selectedBoothId || undefined));
     }, [dispatch, selectedBoothId])
   );
 
@@ -88,6 +90,10 @@ export const Dashboard: React.FC = () => {
   const handleNavigateVoters = useCallback(() => {
     navigatToVoters();
   }, []);
+
+  const handleNavigatePartyVoters = useCallback(() => {
+    navigatToVoters(selectedBoothId ? { boothId: selectedBoothId } : undefined);
+  }, [selectedBoothId]);
 
   const handleNavigateTeam = useCallback((initialRoleFilter?: string) => {
     if (navigation?.navigate) {
@@ -300,6 +306,7 @@ export const Dashboard: React.FC = () => {
           refreshApi={() => {
             dispatch(fetchDashboardMetricsAction(selectedBoothId || undefined));
             dispatch(fetchMySurveyScoreAction('30d'));
+            dispatch(fetchPartySupportAction(selectedBoothId || undefined));
             dispatch(fetchProfileAndRoleAccessAction());
           }}
         >
@@ -312,13 +319,20 @@ export const Dashboard: React.FC = () => {
           />
 
           {/* Real-time Voting Turnout Analytics Section (Only shown when active election exists) */}
-          {activeElectionName ? (
+          {activeElectionName && (
             <TurnoutAnalyticsSection
               electionName={activeElectionName}
               turnoutData={dashboard?.turnoutData}
               onPressTurnout={handleNavigateElectionPolling}
             />
-          ) : null}
+          )}
+
+          {/* Party support & undecided voters */}
+          <PartySupportSection
+            data={dashboard.partySupport}
+            loading={dashboard.partySupportLoading}
+            onPressOpenSurveys={handleNavigatePartyVoters}
+          />
 
           {/* Influencers & Contacts Overview Section */}
           <InfluencerOverviewSection
@@ -329,12 +343,6 @@ export const Dashboard: React.FC = () => {
             onPressContactSync={handleNavigateContactSync}
             syncedContactsVotersCount={dashboard.syncedContactsVotersCount}
           />
-
-          {/* Political Views Analytics Breakdown Section */}
-          {/* <PoliticalViewsSection
-            politicalViews={dashboard.politicalViews}
-            onPress={handleNavigateVoters}
-          /> */}
 
           {/* Latest updates that earned points */}
           <RecentActivityCard
@@ -352,14 +360,14 @@ export const Dashboard: React.FC = () => {
           />
 
           {/* Role Hierarchy Counts Section */}
-          <RoleHierarchySection
+          {/* <RoleHierarchySection
             role={role}
             hierarchy={dashboard.hierarchy}
             onPressHeader={() => handleNavigateTeam()}
             onPressAcLeaders={() => handleNavigateTeam('ac_leader')}
             onPressSupporters={() => handleNavigateTeam('supporter')}
             onPressSubLeaders={() => handleNavigateTeam('sub_leader')}
-          />
+          /> */}
         </ScrollView>
       )}
     </SafeView>

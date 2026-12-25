@@ -6,6 +6,29 @@ export const SET_SURVEY_SCORE_DATA = "SET_SURVEY_SCORE_DATA";
 export const SET_SURVEY_SCORE_LOADING = "SET_SURVEY_SCORE_LOADING";
 export const SET_MEMBER_SURVEY_SCORE = "SET_MEMBER_SURVEY_SCORE";
 export const SET_MEMBER_SURVEY_SCORE_LOADING = "SET_MEMBER_SURVEY_SCORE_LOADING";
+export const SET_PARTY_SUPPORT_DATA = "SET_PARTY_SUPPORT_DATA";
+export const SET_PARTY_SUPPORT_LOADING = "SET_PARTY_SUPPORT_LOADING";
+export const SET_PARTY_SUPPORT_ERROR = "SET_PARTY_SUPPORT_ERROR";
+
+export interface PartySupportItem {
+  partyId: string;
+  partyName: string;
+  abbreviation: string | null;
+  symbolLogo?: string | null;
+  count: number;
+  sharePct: number;
+  color: string;
+}
+
+export interface PartySupportData {
+  boothId: string | null;
+  totalVoters: number;
+  decidedCount: number;
+  undecidedCount: number;
+  decidedPct: number;
+  undecidedPct: number;
+  partyBreakdown: PartySupportItem[];
+}
 
 export interface SurveyFieldRule {
   label: string;
@@ -20,6 +43,7 @@ export interface SurveyRecentUpdate {
   voterId: string;
   voterName: string;
   voterEpicNo: string;
+  voterAvatar?: string | null;
   fieldName: string;
   fieldLabel: string;
   oldValue: string | null;
@@ -125,6 +149,9 @@ export interface DashboardState {
   syncedContactsVotersCount: number;
   politicalViews: PoliticalViewCount;
   surveyScore: SurveyScoreState;
+  partySupport: PartySupportData | null;
+  partySupportLoading: boolean;
+  partySupportError: boolean;
   loading: boolean;
 }
 
@@ -177,6 +204,9 @@ const initialDashboardState: DashboardState = {
     selectedMemberStats: null,
     memberLoading: false,
   },
+  partySupport: null,
+  partySupportLoading: false,
+  partySupportError: false,
   loading: true,
 };
 
@@ -242,6 +272,25 @@ const dashboardReducer = (state = initialDashboardState, action: any): Dashboard
           selectedMemberStats: action.payload,
           memberLoading: false,
         },
+      };
+    case SET_PARTY_SUPPORT_LOADING:
+      return {
+        ...state,
+        partySupportLoading: action.payload,
+      };
+    case SET_PARTY_SUPPORT_DATA:
+      return {
+        ...state,
+        partySupport: action.payload,
+        partySupportLoading: false,
+        partySupportError: false,
+      };
+    case SET_PARTY_SUPPORT_ERROR:
+      return {
+        ...state,
+        partySupport: null,
+        partySupportLoading: false,
+        partySupportError: action.payload,
       };
     default:
       return state;

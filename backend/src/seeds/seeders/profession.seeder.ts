@@ -1,27 +1,18 @@
-import fs from 'fs';
-import path from 'path';
-import { query, closeDbPool } from '../../queries/dbPool';
-import { initialProfessionCategories } from '../data/professions.seed';
 import { logger } from '../../utils/logger';
+import { ensureTablesApplied } from '../../database/runner';
 import { CacheService } from '../../services/cache.service';
-import { MasterBroadcastSync } from '../../services/sync/masterBroadcastSync.service';
+import { dbPool, query, closeDbPool } from '../../queries/dbPool';
+import { initialProfessionCategories } from '../data/professions.seed';
 import { generateProfessionsXlsx } from '../generate_professions_import';
+import { MasterBroadcastSync } from '../../services/sync/masterBroadcastSync.service';
 
 export const seedProfessions = async (): Promise<void> => {
   logger.info('====================================================');
   logger.info('💼 Seeding Profession Categories & Specific Professions...');
   logger.info('====================================================');
 
-  // Ensure tables exist
-  const migrationPath = path.join(__dirname, '../../database/migrations/create_profession_master_tables.sql');
-  if (fs.existsSync(migrationPath)) {
-    try {
-      const sqlContent = fs.readFileSync(migrationPath, 'utf8');
-      await query(sqlContent);
-    } catch (err: any) {
-      logger.warn(`Notice while verifying create_profession_master_tables.sql: ${err.message}`);
-    }
-  }
+  // Ensure profession tables exist via unified table schema runner
+  await ensureTablesApplied(dbPool, ['profession_categories.sql', 'professions.sql'], 'master');
 
   let totalCategories = 0;
   let totalProfessions = 0;
@@ -38,7 +29,7 @@ export const seedProfessions = async (): Promise<void> => {
 
     const categoryId = catRes.rows[0].id;
     totalCategories++;
-    await MasterBroadcastSync.broadcastToAllTenants('profession_categories', catRes.rows[0]).catch(() => {});
+    await MasterBroadcastSync.broadcastToAllTenants('profession_categories', catRes.rows[0]).catch(() => { });
 
     // 2. Upsert Professions under this category
     for (const profName of cat.professions) {
@@ -51,7 +42,7 @@ export const seedProfessions = async (): Promise<void> => {
       );
       if (profRes.rows.length > 0) {
         totalProfessions++;
-        await MasterBroadcastSync.broadcastToAllTenants('professions', profRes.rows[0]).catch(() => {});
+        await MasterBroadcastSync.broadcastToAllTenants('professions', profRes.rows[0]).catch(() => { });
       }
     }
   }

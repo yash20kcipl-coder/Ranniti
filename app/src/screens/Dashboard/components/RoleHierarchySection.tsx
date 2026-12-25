@@ -1,13 +1,12 @@
 import React, { useMemo } from 'react';
 import { useLanguage } from '../../../languages';
-import { getShadow } from '../../../utils/shadow';
 import { rfValue } from '../../../utils/responsive';
 import { SectionContainer } from './SectionContainer';
 import { darkColors } from '../../../constants/theme';
 import { FontFamily } from '../../../utils/typography';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { Shield, Award, Users, UserCheck, ArrowUpRight, ChevronRight } from 'lucide-react-native';
+import { Shield, Award, Users, UserCheck, ChevronRight } from 'lucide-react-native';
 
 interface RoleHierarchySectionProps {
   role: string;
@@ -16,7 +15,6 @@ interface RoleHierarchySectionProps {
     subLeadersCount: number;
     supportersCount: number;
   };
-  subtitle?: string;
   onPressAcLeaders?: () => void;
   onPressSubLeaders?: () => void;
   onPressSupporters?: () => void;
@@ -28,8 +26,6 @@ interface HierarchyCardConfig {
   title: string;
   count: number;
   accentColor: string;
-  bgColor: string;
-  borderColor: string;
   iconBg: string;
   icon: React.ReactNode;
   onPress?: () => void;
@@ -38,7 +34,6 @@ interface HierarchyCardConfig {
 export const RoleHierarchySection: React.FC<RoleHierarchySectionProps> = ({
   role,
   hierarchy,
-  subtitle,
   onPressAcLeaders,
   onPressSubLeaders,
   onPressSupporters,
@@ -57,10 +52,8 @@ export const RoleHierarchySection: React.FC<RoleHierarchySectionProps> = ({
         title: t('acLeadersCount'),
         count: hierarchy?.acLeadersCount || 0,
         accentColor: '#2563EB',
-        bgColor: '#EFF6FF',
-        borderColor: '#DBEAFE',
         iconBg: '#DBEAFE',
-        icon: <Award size={14} color="#2563EB" />,
+        icon: <Award size={13} color="#2563EB" />,
         onPress: onPressAcLeaders,
       });
     }
@@ -71,10 +64,8 @@ export const RoleHierarchySection: React.FC<RoleHierarchySectionProps> = ({
         title: t('subLeadersCount'),
         count: hierarchy?.subLeadersCount || 0,
         accentColor: '#7C3AED',
-        bgColor: '#F5F3FF',
-        borderColor: '#EDE9FE',
         iconBg: '#EDE9FE',
-        icon: <Users size={14} color="#7C3AED" />,
+        icon: <Users size={13} color="#7C3AED" />,
         onPress: onPressSubLeaders,
       });
     }
@@ -84,35 +75,16 @@ export const RoleHierarchySection: React.FC<RoleHierarchySectionProps> = ({
       title: t('supportersCount'),
       count: hierarchy?.supportersCount || 0,
       accentColor: '#059669',
-      bgColor: '#ECFDF5',
-      borderColor: '#D1FAE5',
       iconBg: '#D1FAE5',
-      icon: <UserCheck size={14} color="#059669" />,
+      icon: <UserCheck size={13} color="#059669" />,
       onPress: onPressSupporters,
     });
 
     return list;
   }, [role, hierarchy, t, onPressAcLeaders, onPressSubLeaders, onPressSupporters]);
 
-  const totalCount = useMemo(() => {
-    return cards.reduce((sum, item) => sum + item.count, 0);
-  }, [cards]);
-
   const rightElement = onPressHeader ? (
-    <TouchableOpacity
-      activeOpacity={0.7}
-      onPress={onPressHeader}
-      style={[
-        styles.headerActionPill,
-        {
-          backgroundColor: isDark ? 'rgba(37, 99, 235, 0.15)' : '#EFF6FF',
-          borderColor: isDark ? 'rgba(37, 99, 235, 0.3)' : '#DBEAFE',
-        },
-      ]}
-    >
-      {/* <Text style={styles.headerActionText}>{t('viewTeam')}</Text> */}
-      <ChevronRight size={13} color="#2563EB" />
-    </TouchableOpacity>
+    <ChevronRight size={15} color={theme.colors.textSecondary} />
   ) : undefined;
 
   return (
@@ -120,116 +92,90 @@ export const RoleHierarchySection: React.FC<RoleHierarchySectionProps> = ({
       title={t('roleHierarchy')}
       rightElement={rightElement}
       onPressHeader={onPressHeader}
-      contentStyle={{ paddingBottom: 5 }}
+      contentStyle={styles.cardBody}
       accentColor={theme.colors.primary || '#1E40AF'}
-      subtitle={subtitle || t('roleHierarchySubtitle')}
-      icon={<Shield size={18} color={theme.colors.primary || '#1E40AF'} />}
+      icon={<Shield size={16} color={theme.colors.primary || '#1E40AF'} />}
     >
-      <View style={styles.listContainer}>
-        {cards.map((item, index) => {
-          return (
-            <TouchableOpacity
-              key={item.key}
-              activeOpacity={0.7}
-              onPress={item.onPress}
-              style={[
-                styles.listItem,
-                index !== cards.length - 1 && { borderBottomWidth: 1, borderBottomColor: isDark ? 'rgba(255, 255, 255, 0.06)' : '#F1F5F9' }
-              ]}
-            >
-              <View style={styles.listItemLeft}>
-                <View
-                  style={[
-                    styles.listIconBox,
-                    {
-                      backgroundColor: isDark
-                        ? `${item.accentColor}26`
-                        : item.iconBg,
-                    },
-                  ]}
-                >
-                  {item.icon}
-                </View>
-                <View style={styles.listTextCol}>
-                  <Text
-                    style={[
-                      styles.listTitle,
-                      { color: theme.colors.text || '#0F172A' },
-                    ]}
-                  >
-                    {item.title}
-                  </Text>
-                </View>
+      <View>
+        {cards.map((item, index) => (
+          <TouchableOpacity
+            key={item.key}
+            activeOpacity={0.7}
+            onPress={item.onPress}
+            style={[
+              styles.listItem,
+              index !== cards.length - 1 && {
+                borderBottomWidth: 1,
+                borderBottomColor: isDark ? 'rgba(255, 255, 255, 0.06)' : '#F1F5F9',
+              },
+            ]}
+          >
+            <View style={styles.listItemLeft}>
+              <View
+                style={[
+                  styles.listIconBox,
+                  { backgroundColor: isDark ? `${item.accentColor}26` : item.iconBg },
+                ]}
+              >
+                {item.icon}
               </View>
-              <View style={styles.listItemRight}>
-                <Text style={[styles.listCount, { color: item.accentColor }]}>
-                  {item.count.toLocaleString()}
-                </Text>
-                <ChevronRight size={16} color="#94A3B8" />
-              </View>
-            </TouchableOpacity>
-          );
-        })}
+              <Text
+                style={[styles.listTitle, { color: theme.colors.text || '#0F172A' }]}
+                numberOfLines={1}
+              >
+                {item.title}
+              </Text>
+            </View>
+            <View style={styles.listItemRight}>
+              <Text style={[styles.listCount, { color: item.accentColor }]}>
+                {item.count.toLocaleString()}
+              </Text>
+              <ChevronRight size={15} color="#94A3B8" />
+            </View>
+          </TouchableOpacity>
+        ))}
       </View>
     </SectionContainer>
   );
 };
 
 const styles = StyleSheet.create({
-  headerActionPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 5,
-    paddingVertical: 5,
-    borderRadius: 20,
-    borderWidth: 1,
-  },
-  headerActionText: {
-    fontFamily: FontFamily.bold,
-    fontSize: rfValue(11),
-    color: '#2563EB',
-  },
-  listContainer: {
-    borderWidth: 1,
-    borderRadius: 14,
-    overflow: 'hidden',
-    borderColor: 'transparent',
+  cardBody: {
+    paddingVertical: 4,
   },
   listItem: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 10,
+    paddingVertical: 7,
   },
   listItemLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
     flex: 1,
+    minWidth: 0,
   },
   listIconBox: {
-    width: 32,
-    height: 32,
+    width: 28,
+    height: 28,
     borderRadius: 8,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  listTextCol: {
-    flex: 1,
-    justifyContent: 'center',
-  },
   listTitle: {
+    flex: 1,
     fontFamily: FontFamily.bold,
-    fontSize: rfValue(13),
+    fontSize: rfValue(12.5),
   },
   listItemRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 4,
   },
   listCount: {
     fontFamily: FontFamily.black,
-    fontSize: rfValue(15),
+    fontSize: rfValue(14),
+    fontVariant: ['tabular-nums'],
   },
 });

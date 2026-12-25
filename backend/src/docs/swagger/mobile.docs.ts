@@ -214,6 +214,26 @@ export const mobilePaths = {
       responses: { '200': { description: 'Dashboard metrics' } },
     },
   },
+  '/mobile/dashboard/party-support': {
+    get: {
+      tags: ['Mobile - Dashboard'],
+      summary: 'Get party support and undecided voters breakdown scoped to the mobile user',
+      security: [{ bearerAuth: [] }],
+      parameters: [
+        {
+          in: 'query',
+          name: 'boothId',
+          required: false,
+          schema: { type: 'string', format: 'uuid' },
+          description: 'Optional polling booth UUID filter within the user scope',
+        },
+      ],
+      responses: {
+        '200': { description: 'Party support breakdown' },
+        '400': { description: 'Invalid boothId format' },
+      },
+    },
+  },
 
   // --- FAMILY MAPPING ---
   '/mobile/family-mapping/families': {

@@ -1,6 +1,8 @@
 export const ADD_TEAM_MEMBER = "ADD_TEAM_MEMBER";
 export const SET_TEAM_LOADING = "SET_TEAM_LOADING";
+export const SET_TEAM_LOADING_MORE = "SET_TEAM_LOADING_MORE";
 export const SET_TEAM_MEMBERS = "SET_TEAM_MEMBERS";
+export const APPEND_TEAM_MEMBERS = "APPEND_TEAM_MEMBERS";
 export const UPDATE_TEAM_MEMBER = "UPDATE_TEAM_MEMBER";
 export const DELETE_TEAM_MEMBER = "DELETE_TEAM_MEMBER";
 export const SET_CREATABLE_ROLES = "SET_CREATABLE_ROLES";
@@ -60,6 +62,7 @@ export interface TeamState {
   members: TeamMember[];
   creatableRoles: CreatableRole[];
   loading: boolean;
+  loadingMore: boolean;
   loadingCreatableRoles: boolean;
   isSubmitting: boolean;
   pagination: {
@@ -67,12 +70,14 @@ export interface TeamState {
     page: number;
     limit: number;
     totalPages: number;
+    hasMore: boolean;
   };
 }
 
 const initialState: TeamState = {
   members: [],
   loading: true,
+  loadingMore: false,
   creatableRoles: [],
   isSubmitting: false,
   loadingCreatableRoles: false,
@@ -81,6 +86,7 @@ const initialState: TeamState = {
     page: 1,
     limit: 25,
     totalPages: 1,
+    hasMore: false,
   },
 };
 
@@ -88,17 +94,54 @@ const teamReducer = (state = initialState, action: any): TeamState => {
   switch (action.type) {
     case SET_TEAM_LOADING:
       return { ...state, loading: action.payload };
+    case SET_TEAM_LOADING_MORE:
+      return { ...state, loadingMore: action.payload };
     case SET_CREATABLE_ROLES_LOADING:
       return { ...state, loadingCreatableRoles: action.payload };
     case SET_TEAM_SUBMITTING:
       return { ...state, isSubmitting: action.payload };
-    case SET_TEAM_MEMBERS:
+    case SET_TEAM_MEMBERS: {
+      const nextPagination = action.payload.pagination || state.pagination;
+      const incoming: TeamMember[] = action.payload.members || [];
       return {
         ...state,
-        members: action.payload.members || [],
-        pagination: action.payload.pagination || state.pagination,
+        members: incoming,
+        pagination: {
+          ...nextPagination,
+          hasMore:
+            nextPagination.hasMore !== undefined
+              ? Boolean(nextPagination.hasMore)
+              : Number(nextPagination.page || 1) < Number(nextPagination.totalPages || 1) &&
+                incoming.length > 0,
+        },
         loading: false,
+        loadingMore: false,
       };
+    }
+    case APPEND_TEAM_MEMBERS: {
+      const incoming: TeamMember[] = action.payload.members || [];
+      const seen = new Set(state.members.map((m) => String(m.id)));
+      const uniqueNext = incoming.filter((m) => {
+        const key = String(m.id);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+      const nextPagination = action.payload.pagination || state.pagination;
+      return {
+        ...state,
+        members: [...state.members, ...uniqueNext],
+        pagination: {
+          ...nextPagination,
+          hasMore:
+            nextPagination.hasMore !== undefined
+              ? Boolean(nextPagination.hasMore)
+              : Number(nextPagination.page || 1) < Number(nextPagination.totalPages || 1) &&
+                incoming.length > 0,
+        },
+        loadingMore: false,
+      };
+    }
     case SET_CREATABLE_ROLES:
       return {
         ...state,

@@ -6,5 +6,6 @@ const router = Router();
 
 router.get('/', authenticateMobileUser, mobileDashboardController.getMetrics);
 router.get('/survey-score', authenticateMobileUser, mobileDashboardController.getSurveyScore);
+router.get('/party-support', authenticateMobileUser, mobileDashboardController.getPartySupport);
 
 export const mobileDashboardRoutes = router;

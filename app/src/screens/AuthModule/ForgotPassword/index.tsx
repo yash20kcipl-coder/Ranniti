@@ -64,10 +64,11 @@ const ForgotPassword = () => {
 
           <TouchableOpacity
             activeOpacity={0.7}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             style={styles.backButton}
             onPress={() => step === 2 ? setStep(1) : navigation.goBack()}
           >
-            <MaterialDesignIcons name="chevron-left" size={28} color="#FFFFFF" />
+            <MaterialDesignIcons name="arrow-left" size={18} color="#FFFFFF" />
           </TouchableOpacity>
 
           <View style={styles.logoCircle}>

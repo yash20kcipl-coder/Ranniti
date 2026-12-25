@@ -118,6 +118,7 @@ export const VoterInfluencerChoice: React.FC<VoterInfluencerChoiceProps> = ({
     return (
       <View style={styles.personRow}>
         <SafeImage
+          uri={person?.avatar}
           name={linkedName}
           style={styles.avatar}
           placeholderType="avatar"

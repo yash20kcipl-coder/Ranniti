@@ -204,14 +204,28 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
   const [canLeave, setCanLeave] = useState(false);
   // The back action that was stopped, repeated once the user agrees to lose the changes
   const [stoppedAction, setStoppedAction] = useState<any>(null);
-  usePreventRemove(hasUnsavedChanges && !canLeave, ({ data }) => setStoppedAction(data.action));
+  const stoppedActionRef = useRef<any>(null);
+  const hasLeftRef = useRef(false);
+  usePreventRemove(hasUnsavedChanges && !canLeave, ({ data }) => {
+    stoppedActionRef.current = data.action;
+    setStoppedAction(data.action);
+  });
 
-  // Leaving has to wait for the render that lifts the block above
+  // Leaving waits for the render that lifts usePreventRemove and closes any open modal
   useEffect(() => {
-    if (!canLeave) return;
-    if (stoppedAction) navigation.dispatch(stoppedAction);
-    else navigation.goBack();
-  }, [canLeave]);
+    if (!canLeave || hasLeftRef.current) return;
+    const frame = requestAnimationFrame(() => {
+      if (hasLeftRef.current) return;
+      hasLeftRef.current = true;
+      const action = stoppedActionRef.current;
+      if (action) {
+        navigation.dispatch(action);
+      } else if (navigation.canGoBack()) {
+        navigation.goBack();
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [canLeave, navigation]);
 
   // A section with nothing to edit is left out
   const sections = (isEditing ? EDIT_ORDER : ADD_ORDER).filter((key) => SECTION_FIELDS[key].some(canEditField));
@@ -256,9 +270,11 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
     dispatch(fetchMasterProfessionsAction());
 
     // If editing, fetch complete profile from backend
+    let isActive = true;
     if (isEditing && existingVoter?.id) {
       dispatch(fetchVoterByIdAction(existingVoter.id))
         .then((freshVoter: any) => {
+          if (!isActive) return;
           if (freshVoter) {
             setVoterMeta(freshVoter);
             const loadedBoothId = freshVoter.boothId ? String(freshVoter.boothId) : '';
@@ -321,6 +337,9 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
       Object.assign(autoFilledRef.current, scope);
       setFormData((prev: any) => ({ ...prev, ...scope }));
     }
+    return () => {
+      isActive = false;
+    };
   }, [dispatch, isEditing, existingVoter?.id]);
 
   // 2. Auto-resolve missing State, District, and PC from AC when AC master data is loaded or acId changes
@@ -363,14 +382,14 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
       );
       // A newer search is still running
       if (influencerSearchTimer.current === timer) setSearchingInfluencers(false);
-      if (boothIdRef.current !== boothId) return;
+      if (boothIdRef.current !== boothId || !Array.isArray(found)) return;
       const setList = type === 'family' ? setFamilyInfluencers : setSocialInfluencers;
       setList((prev) => {
         const known = new Set(prev.map((item) => String(item.id)));
         const added = found.filter((item) => !known.has(String(item.id)));
         return added.length > 0 ? [...prev, ...added] : prev;
       });
-    }, 300);
+    }, 450);
     influencerSearchTimer.current = timer;
   };
 
@@ -705,19 +724,30 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
       if (!formData.engFirstName?.trim()) newErrors.engFirstName = t('firstNameRequired');
       if (!formData.boothId) newErrors.boothId = t('boothRequired');
     }
+    const rawMobile = String(formData.mobileNo ?? '').trim();
+    const compactMobile = rawMobile.replace(/[\s\-()]/g, '');
+    const mobileDigits = compactMobile.replace(/^\+/, '');
+    const isValidMobile =
+      /^\+?\d+$/.test(compactMobile) &&
+      (mobileDigits.length === 10 ||
+        (mobileDigits.length === 11 && mobileDigits.startsWith('0')) ||
+        (mobileDigits.length === 12 && mobileDigits.startsWith('91')) ||
+        (mobileDigits.length === 13 && (mobileDigits.startsWith('091') || mobileDigits.startsWith('910'))) ||
+        (mobileDigits.length === 14 && mobileDigits.startsWith('0091')));
     if (
       canEditField('mobileNo') &&
       isChanged('mobileNo') &&
-      formData.mobileNo &&
-      !/^[0-9]{10}$/.test(formData.mobileNo.replace(/[\s-]/g, ''))
+      rawMobile &&
+      !isValidMobile
     ) {
       newErrors.mobileNo = t('invalidMobile');
     }
+    const emailValue = String(formData.email ?? '').trim();
     if (
       canEditField('email') &&
       isChanged('email') &&
-      formData.email &&
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())
+      emailValue &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailValue)
     ) {
       newErrors.email = t('invalidEmail');
     }
@@ -967,6 +997,7 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
           variant="primary"
           onPress={handleSavePress}
           loading={submitting}
+          disabled={sections.length === 0}
           title={isEditing ? t('save') : t('saveVoter')}
         />
       </View>
@@ -987,8 +1018,14 @@ export const AddEditVoterScreen: React.FC<any> = ({ navigation, route }) => {
         confirmText={t('leavePage')}
         title={t('unsavedChangesTitle')}
         message={t('unsavedChangesMessage')}
-        onConfirm={() => setCanLeave(true)}
-        onDismiss={() => setStoppedAction(null)}
+        onConfirm={() => {
+          setStoppedAction(null);
+          setCanLeave(true);
+        }}
+        onDismiss={() => {
+          stoppedActionRef.current = null;
+          setStoppedAction(null);
+        }}
         visible={Boolean(stoppedAction) && !canLeave}
       />
 

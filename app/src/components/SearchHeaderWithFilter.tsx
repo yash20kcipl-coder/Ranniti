@@ -37,6 +37,7 @@ export interface SearchHeaderWithFilterProps {
   countIcon?: string;
   isFiltered?: boolean;
   showFilter?: boolean;
+  submitOnly?: boolean;
   children?: React.ReactNode;
 }
 
@@ -62,6 +63,7 @@ export const SearchHeaderWithFilter: React.FC<SearchHeaderWithFilterProps> = ({
   countIcon,
   isFiltered = false,
   showFilter,
+  submitOnly = true,
   children,
 }) => {
   const { top } = useSafeAreaInsets();
@@ -82,13 +84,14 @@ export const SearchHeaderWithFilter: React.FC<SearchHeaderWithFilterProps> = ({
             style={[styles.backBtn, backBtnStyle]}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
-            <ArrowLeft {...({ size: 22, color: backIconColor } as any)} />
+            <ArrowLeft {...({ size: 18, color: backIconColor } as any)} />
           </TouchableOpacity>
         )}
 
         <View style={[styles.searchContainer, searchContainerStyle]}>
           <MdSearchBar
             value={value}
+            submitOnly={submitOnly}
             placeholder={placeholder}
             onChangeText={onChangeText}
             onFilterPress={onFilterPress}
@@ -165,14 +168,14 @@ const getStyles = (theme: any) =>
       paddingHorizontal: 15,
     },
     backBtn: {
-      width: 42,
-      height: 42,
-      backgroundColor: 'rgba(255, 255, 255, 0.12)',
+      width: 38,
+      height: 38,
+      borderWidth: 0.5,
       borderRadius: 14,
       justifyContent: 'center',
       alignItems: 'center',
-      borderWidth: 1,
-      borderColor: 'rgba(255, 255, 255, 0.12)',
+      backgroundColor: 'rgba(255, 255, 255, 0.18)',
+      borderColor: 'rgba(255, 255, 255, 0.3)',
     },
     searchContainer: {
       flex: 1,

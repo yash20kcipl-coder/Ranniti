@@ -3,9 +3,8 @@ import { ApiError } from '../../utils/apiError';
 import { ApiResponse } from '../../utils/apiResponse';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { TenantQueries } from '../../queries/tenant.queries';
-import { getTenantDbPool } from '../../utils/tenantDbProvisioner';
-import { tenantProvisioningService } from '../services/tenantProvisioning.service';
 import { resolveConstituencyScope } from '../helpers/scopeResolver';
+import { tenantProvisioningService } from '../services/tenantProvisioning.service';
 
 export class ProvisioningController {
   /**
@@ -64,7 +63,7 @@ export class ProvisioningController {
 
     // Fire provisioning asynchronously
     tenantProvisioningService
-      .provisionTenantDataAsync(tenant.id, tenant.tenantDbName, resolvedAcIds, resolvedPcIds)
+      .provisionTenantDataAsync(tenant.id, tenant.tenantDbName, resolvedAcIds, resolvedPcIds, tenant.partyIds || [])
       .catch((err) => {
         // error handling inside service updates tenant status
       });
@@ -98,8 +97,8 @@ export class ProvisioningController {
     );
 
     tenantProvisioningService
-      .resumeProvisioningAsync(tenant.id, tenant.tenantDbName, resolvedAcIds, resolvedPcIds)
-      .catch(() => {});
+      .resumeProvisioningAsync(tenant.id, tenant.tenantDbName, resolvedAcIds, resolvedPcIds, tenant.partyIds || [])
+      .catch(() => { });
 
     const response = ApiResponse.success(
       { tenantId: tenant.id, status: 'provisioning' },
@@ -131,7 +130,7 @@ export class ProvisioningController {
 
     tenantProvisioningService
       .syncNewAcVoters(tenant.id, tenant.tenantDbName, newAcIds, pcIds || [])
-      .catch(() => {});
+      .catch(() => { });
 
     const response = ApiResponse.success(
       { tenantId: tenant.id, newAcIds },
@@ -163,7 +162,7 @@ export class ProvisioningController {
 
     tenantProvisioningService
       .removeAcVoters(tenant.id, tenant.tenantDbName, removedAcIds)
-      .catch(() => {});
+      .catch(() => { });
 
     const response = ApiResponse.success(
       { tenantId: tenant.id, removedAcIds },

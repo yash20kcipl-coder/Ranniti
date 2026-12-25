@@ -190,6 +190,7 @@ export interface InfluencerOption {
   boothName?: string | null;
   boothNumber?: number | null;
   mobileNo?: string | null;
+  avatar?: string | null;
   socialInfluencerScope?: 'booth' | 'ac' | null;
   profession?: string | null;
   isExternal?: boolean;

@@ -3,7 +3,7 @@ import { appHeaderStyles } from './styles';
 import { goBack } from '../../navigation';
 import { useLanguage } from '../../languages';
 import { useAppTheme } from '../../hooks/useAppTheme';
-import { Menu, ChevronLeft, ArrowLeft, Globe, ChevronDown, Check } from 'lucide-react-native';
+import { Menu, ArrowLeft, Globe, ChevronDown, Check } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, DrawerActions } from '@react-navigation/native';
 import { View, Text, Image, TouchableOpacity, StyleProp, ViewStyle, Modal as RNModal, TouchableWithoutFeedback, StyleSheet } from 'react-native';
@@ -106,6 +106,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               activeOpacity={0.7}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               onPress={handleBackPress}
+              accessibilityRole="button"
             >
               <ArrowLeft size={18} color={iconColor} />
             </TouchableOpacity>
@@ -115,6 +116,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               activeOpacity={0.7}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               onPress={handleMenuPress}
+              accessibilityRole="button"
             >
               <Menu strokeWidth={2.2} size={18} color={iconColor} />
             </TouchableOpacity>

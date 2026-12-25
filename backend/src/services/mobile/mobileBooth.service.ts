@@ -147,7 +147,7 @@ export class MobileBoothService {
         LEFT JOIN assembly_constituencies a ON b.ac_id = a.id
         LEFT JOIN wards w ON b.ward_id = w.id
         ${whereClause}
-        ORDER BY b.booth_number ASC
+        ORDER BY b.booth_number ASC, b.id ASC
         LIMIT ${limitPlaceholder} OFFSET ${offsetPlaceholder}
       ),
       active_election AS (
@@ -193,7 +193,7 @@ export class MobileBoothService {
       FROM page_booths pb
       LEFT JOIN ebt_stats es ON es.booth_id = pb.id
       LEFT JOIN ves_stats ves ON ves.booth_id = pb.id
-      ORDER BY pb.booth_number ASC
+      ORDER BY pb.booth_number ASC, pb.id ASC
     `;
 
     const [countRes, listRes] = await Promise.all([

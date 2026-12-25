@@ -20,7 +20,7 @@ export const voterListStyles = (theme: Theme) =>
       gap: 8,
       paddingVertical: 12,
       paddingHorizontal: 16,
-      borderBottomWidth: 1,
+      borderBottomWidth: .5,
       borderColor: theme.colors.border,
       backgroundColor: theme.colors.surface,
     },
@@ -116,7 +116,7 @@ export const voterListStyles = (theme: Theme) =>
     actionBtnVoted: {
       backgroundColor: '#DCFCE7',
     },
-    actionBtnText: listText.bodyStrong,
+    actionBtnText: listText.captionStrong,
     boothInfo: {
       flex: 1,
       alignItems: 'flex-end',

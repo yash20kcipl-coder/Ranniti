@@ -453,7 +453,7 @@ export class TenantApiService {
     tenantDbName?: string | null
   ) {
     const isFiltered = !!params?.search;
-    const cacheKey = !isFiltered ? `ranniti:tenant:${tenantDbName || 'master'}:user:${userId}:booth_options_v6:${JSON.stringify(params || {})}` : null;
+    const cacheKey = !isFiltered ? `ranniti:tenant:${tenantDbName || 'master'}:user:${userId}:booth_options_v7:${JSON.stringify(params || {})}` : null;
 
     const fetchBoothOptions = async () => {
       const sqlParams: any[] = [];
@@ -518,6 +518,7 @@ export class TenantApiService {
           b.booth_number AS "boothNumber", 
           b.name, 
           b.location_building AS "locationBuilding",
+          COALESCE(b.total_voters, 0)::int AS "totalVoters",
           b.ac_id AS "acId",
           a.name AS "acName",
           pc.name AS "pcName",

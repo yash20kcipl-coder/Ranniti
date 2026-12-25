@@ -28,12 +28,12 @@
 - Always invoke `closeDbPool()` during server graceful shutdown (`SIGTERM`, `SIGINT`) or CLI script termination.
 
 ### 6. Database Schema & Documentation Syncing (`backend/docs/database/`)
-- Whenever any database migration, table schema, column, constraint, or index is added, altered, or removed, Antigravity MUST automatically update the schema reference documentation in individual table files under `backend/docs/database/tables/<table_name>.md` and update `backend/docs/database/schema.md`.
-- Keep schema table documentation files 100% in sync with migration SQL files.
+- Whenever any table schema, column, constraint, or index is added, altered, or removed, Antigravity MUST automatically update the schema reference documentation in individual table files under `backend/docs/database/tables/<table_name>.md` and update `backend/docs/database/schema.md`.
+- Keep schema table documentation files 100% in sync with `backend/src/database/tables/<table_name>.sql`.
 
-### 7. Migration File Naming Convention (`backend/src/database/migrations/`)
-- Never add numeric or timestamp prefixes (e.g. `17000..._`) to migration filenames under `backend/src/database/migrations/`.
-- Name migration files directly using descriptive `snake_case` (e.g. `create_voters_table.sql`, `create_master_tables.sql`).
+### 7. Per-Table SQL File Naming Convention (`backend/src/database/tables/`)
+- Never add numeric or timestamp prefixes (e.g. `17000..._`) to SQL filenames under `backend/src/database/tables/`.
+- Maintain one descriptive `snake_case` SQL file per table matching its table name (e.g. `voters.sql`, `booths.sql`, `tenants.sql`), and register every table once in `backend/src/database/manifest.ts`.
 
 ## Frontend Architecture Rules
 
@@ -119,9 +119,21 @@
 
 ### 25. Master-Tenant Dual Database Schema Parity & Cross-DB Impact Audit
 - Ranniti operates a multi-database architecture comprising the Master DB (`ranniti_db`) and independent dedicated Tenant DBs (`ranniti_tenant_<name>_<phone>`).
-- Whenever ANY database change (migration file, table schema, column addition/alteration/type change, constraint, or index modification) is performed on ANY database table, Antigravity MUST immediately check and verify whether it impacts the other database:
-  1. **Schema & Migration Parity**: If a table exists in both Master DB and Tenant DBs (e.g. `voters`, `states`, `districts`, `booths`, `wards`, `villages`, `talukas`, `parties`, `religions`, `castes`, `campaign_settings`, `tenant_users`), the migration must be added to the tenant migration manifest (`backend/src/utils/tenantDbProvisioner.ts` -> `migrationFiles`) and applied across all existing tenant databases (`TenantDbProvisioner.runMigrationsOnAllTenants()`).
-  2. **Data Type Compatibility**: Column data types across Master and Tenant tables must match identically (e.g. if `first_name` is changed to `TEXT` in Master DB, it must also be `TEXT` in Tenant DBs to avoid insert truncation or character length failures during bulk copying).
-  3. **High-Cost DDL & Index Separation**: Heavy index creations (such as GIN Trigram search indexes) must NEVER be included in base table creation scripts (`create_voters_table.sql`) with short statement timeouts. They must be deferred to dedicated post-ingestion phases (`VoterProvisionService.buildSearchIndexes`) with elevated `statement_timeout` (minimum 10 minutes) and `maintenance_work_mem = '128MB'`.
-  4. **Timeout Safety**: Any query or migration executing on Tenant DBs or reading from Master DB during provisioning must use an elevated statement timeout (`statement_timeout >= 300000ms` / 5 minutes) to prevent aborts over network connections.
+- Whenever ANY database change (table schema, column addition/alteration/type change, constraint, or index modification) is performed on ANY database table, Antigravity MUST immediately check and verify whether it impacts the other database:
+  1. **Single Manifest & Parity**: Every table file lives under `backend/src/database/tables/<table_name>.sql` and must be registered exactly once in `backend/src/database/manifest.ts` with `target: 'master' | 'tenant' | 'both'`. Both Master (`migrateMaster.ts`) and Tenant (`migrateTenants.ts` / `TenantDbProvisioner.runMigrationsOnAllTenants()`) runners execute via `npm run migrate` (`backend/src/database/runner.ts`) with SHA-256 checksum tracking in `schema_migrations`.
+  2. **Data Type Compatibility**: Column data types across Master and Tenant tables must match identically (e.g. if `first_name` is `TEXT` in Master DB, it must also be `TEXT` in Tenant DBs to avoid insert truncation or character length failures during bulk copying).
+  3. **High-Cost DDL & Index Separation**: Heavy index creations (such as GIN Trigram search indexes) must NEVER be included in base table SQL files (`voters.sql`) with short statement timeouts. They must be deferred to dedicated post-ingestion phases (`VoterProvisionService.buildSearchIndexes`) with elevated `statement_timeout` (minimum 5 minutes) and `maintenance_work_mem = '128MB'`.
+  4. **Timeout Safety**: Any query or schema update executing on Tenant DBs or reading from Master DB during provisioning must use an elevated statement timeout (`statement_timeout >= 300000ms` / 5 minutes, via `SET LOCAL` inside transactions so settings never leak to pooled clients).
+
+### 26. Per-Table Column/Key Additions & Safe Post-Provisioning Verification
+- Whenever adding a new column/key to an existing table:
+  1. **Edit the Representative Table SQL File Only**: Add the column inside `backend/src/database/tables/<table_name>.sql` in **both** the `CREATE TABLE IF NOT EXISTS` block (for brand-new DBs) and an idempotent `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` statement (for existing DBs). Do NOT create standalone `add_*.sql` files, and never add inline `CREATE TABLE` / `ALTER TABLE` DDL inside runtime services or seeders.
+  2. **Non-Destructive Live-Data Safety**: Never place `DROP TABLE`, `DROP COLUMN`, `DROP INDEX`, `DROP TRIGGER`, `TRUNCATE`, `DELETE`, or heavy `UPDATE` backfills inside `tables/*.sql`. Put one-time or on-demand data backfills in `backend/src/scripts/backfillSchemaData.ts` (`npm run db:backfill`), and guard triggers with `IF NOT EXISTS (SELECT 1 FROM pg_trigger ...)`.
+  3. **Keep Provision Services & Docs Synced**: If the table has a lookup provision service (`backend/src/provisioning/services/*.provision.service.ts`), add the new column to its `COLUMNS` array and `SELECT` query, and update `backend/docs/database/tables/<table_name>.md` + `backend/docs/database/schema.md`.
+  4. **Verify Safely Without Affecting Live Data or Server**:
+     - Run `npm run db:check:static` (also enforced automatically on `prebuild`) to validate manifest sync and every provision service `COLUMNS` array against `tables/*.sql`.
+     - Before touching live databases, run read-only `npm run migrate:dry-run` to preview pending checksum changes, then apply additive-only updates with `npm run migrate` (or `npm run migrate:dist` in production).
+     - After adding/updating schema or completing provisioning, verify parity using read-only `npm run db:check` (CLI) and the non-blocking post-provisioning parity audit (`checkMasterTenantParity` in `TenantProvisioningService`), which logs any mismatch without aborting the server or modifying live rows.
+     - Never run `master.seeder.ts` / `npm run seed` destructive resets against live databases (`ALLOW_DB_RESET` must remain unset in production).
+
 

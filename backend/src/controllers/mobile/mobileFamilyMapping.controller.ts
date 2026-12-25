@@ -56,7 +56,8 @@ export class MobileFamilyMappingController {
     const mappedFamilies = await Promise.all(formattedData.map(async (fam: any) => {
       const membersRes = await FamilyMappingService.getFamilyMembers(tenantDbName, fam.headId);
 
-      const allMembers = [membersRes.head, ...membersRes.members].map(m => ({
+      const memberRows = attachFileUrls([membersRes.head, ...membersRes.members], ['avatar'], req);
+      const allMembers = memberRows.map(m => ({
         id: m.id,
         name: m.name || '',
         engName: m.engName || '',
@@ -65,6 +66,7 @@ export class MobileFamilyMappingController {
         gender: m.gender || '',
         epicNo: m.epicNo || '',
         mobile: m.mobileNo || '',
+        avatar: m.avatar || '',
         supportingParty: m.partyName || 'Unknown',
       }));
 

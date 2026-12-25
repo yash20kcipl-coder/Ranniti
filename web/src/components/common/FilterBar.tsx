@@ -2,7 +2,7 @@ export type { Option };
 import { FormInput } from './FormInput';
 import { createPortal } from 'react-dom';
 import type { Option } from './FormInput';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Search, Filter, X, RotateCcw, Check, ChevronDown,
   ChevronUp, Sparkles
@@ -46,6 +46,7 @@ export interface FilterBarProps {
   searchPlaceholder?: string;
   searchValue?: string;
   onSearchChange?: (val: string) => void;
+  searchDebounceMs?: number;
   filters?: FilterField[];
   presets?: FilterPreset[];
   onReset?: () => void;
@@ -62,6 +63,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
   searchPlaceholder = 'Search records...',
   searchValue = '',
   onSearchChange,
+  searchDebounceMs = 400,
   filters = [],
   presets = [],
   onReset,
@@ -76,6 +78,42 @@ export const FilterBar: React.FC<FilterBarProps> = ({
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [draftValues, setDraftValues] = useState<Record<string, any>>({});
   const [collapsedCategories, setCollapsedCategories] = useState<Record<string, boolean>>({});
+  const [localSearch, setLocalSearch] = useState(searchValue);
+  const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Sync local search when parent updates/resets searchValue externally
+  useEffect(() => {
+    if (searchTimerRef.current) {
+      clearTimeout(searchTimerRef.current);
+      searchTimerRef.current = null;
+    }
+    setLocalSearch(searchValue);
+  }, [searchValue]);
+
+  useEffect(() => {
+    return () => {
+      if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    };
+  }, []);
+
+  const handleSearchInputChange = (nextVal: string) => {
+    setLocalSearch(nextVal);
+    if (!onSearchChange) return;
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    searchTimerRef.current = setTimeout(() => {
+      searchTimerRef.current = null;
+      onSearchChange(nextVal);
+    }, searchDebounceMs);
+  };
+
+  const handleSearchClear = () => {
+    if (searchTimerRef.current) {
+      clearTimeout(searchTimerRef.current);
+      searchTimerRef.current = null;
+    }
+    setLocalSearch('');
+    onSearchChange?.('');
+  };
 
   // Sync draft values when drawer opens or when external filters change while drawer is closed
   useEffect(() => {
@@ -506,12 +544,12 @@ export const FilterBar: React.FC<FilterBarProps> = ({
               size="md"
               type="text"
               clearable={true}
-              value={searchValue}
+              value={localSearch}
               name="filter_search"
               inputClassName={controlClassName}
               placeholder={searchPlaceholder}
-              onClear={() => onSearchChange('')}
-              onChange={(e) => onSearchChange((e.target as any)?.value ?? e)}
+              onClear={handleSearchClear}
+              onChange={(e) => handleSearchInputChange((e.target as any)?.value ?? e)}
               icon={<Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />}
             />
           </div>

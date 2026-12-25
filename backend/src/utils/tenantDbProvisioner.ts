@@ -1,10 +1,9 @@
-import fs from 'fs';
-import path from 'path';
 import { Pool } from 'pg';
 import { config } from '../config';
 import { logger } from './logger';
+import { query as mainQuery } from '../queries/dbPool';
 import { DataSourceTracker } from './dataSourceTracker';
-import { dbPool, query as mainQuery } from '../queries/dbPool';
+import { applySchemaForTarget } from '../database/runner';
 import { seedSettings } from '../seeds/seeders/setting.seeder';
 
 /**
@@ -153,71 +152,8 @@ export class TenantDbProvisioner {
   static async initializeTenantSchemaWithPool(tenantPool: Pool, tenantDbName: string): Promise<void> {
     logger.info(`[TenantProvisioner] Initializing schema for database '${tenantDbName}'...`);
 
-    const migrationFiles = [
-      'create_master_tables.sql',
-      'create_tenant_users_table.sql',
-      'create_voters_table.sql',
-      'alter_voter_name_columns_to_text.sql',
-      'remove_voter_type_column.sql',
-      'create_campaign_settings_tables.sql',
-      'remove_push_triggers_column.sql',
-      'remove_tenant_whatsapp_config_and_templates.sql',
-      'add_color_to_parties.sql',
-      'create_tenant_whatsapp_templates_table.sql',
-      'allow_tenant_user_role_in_tenant_users.sql',
-      'create_tenant_user_roles_table.sql',
-      'create_user_synced_contacts_table.sql',
-      'create_tenant_sync_outbox_table.sql',
-      'create_volunteer_activity_logs_table.sql',
-      'create_elections_table.sql',
-      'create_voter_election_statuses_table.sql',
-      'create_election_booth_turnout_table.sql',
-      'drop_slip_columns_from_election_tables.sql',
-      'create_case_insensitive_unique_indexes_for_masters.sql',
-      'create_profession_master_tables.sql',
-      'add_survey_field_points_to_campaign_settings.sql',
-      'create_volunteer_field_updates_table.sql',
-      'standardize_gariyadhar_labels.sql',
-      'remove_pincode_village_entry.sql',
-      'standardize_volunteer_role_labels.sql',
-      'add_booth_number_to_voters.sql',
-      'add_ac_social_influencer_flag.sql',
-      'use_single_social_influencer_scope.sql',
-      'drop_target_and_snapshot_from_elections.sql',
-      'add_voters_map_analytics_indexes.sql',
-      'add_voter_link_and_mobile_access_to_tenant_users.sql',
-      'add_epic_no_to_tenant_users.sql',
-      'add_tags_to_voters.sql',
-      'add_migrated_to_to_voters.sql',
-      'create_external_influencers_table.sql',
-      'add_influencer_performance_indexes.sql',
-      'add_gender_counts_to_booths.sql',
-    ];
-
-    const candidateDirs = [
-      path.join(__dirname, '../database/migrations'),
-      path.join(__dirname, '../../src/database/migrations'),
-      path.join(process.cwd(), 'src/database/migrations'),
-      path.join(process.cwd(), 'dist/database/migrations'),
-      path.join(process.cwd(), 'backend/src/database/migrations'),
-      path.join(process.cwd(), 'backend/dist/database/migrations'),
-    ];
-    const migrationsDir =
-      candidateDirs.find((dir) => fs.existsSync(dir) && fs.existsSync(path.join(dir, 'create_tenant_user_roles_table.sql'))) ||
-      candidateDirs[0];
-
-    for (const fileName of migrationFiles) {
-      const filePath = path.join(migrationsDir, fileName);
-      if (fs.existsSync(filePath)) {
-        const sql = fs.readFileSync(filePath, 'utf8');
-        await tenantPool.query(sql);
-        logger.info(`[TenantProvisioner] Executed migration '${fileName}' on '${tenantDbName}'`);
-      } else {
-        const errMsg = `Migration file '${fileName}' not found at '${filePath}'. Ensure .sql migrations are copied during deployment build.`;
-        logger.error(`[TenantProvisioner] ${errMsg}`);
-        throw new Error(errMsg);
-      }
-    }
+    // Apply all tenant table schemas from the unified manifest with SHA-256 checksum tracking
+    await applySchemaForTarget(tenantPool, 'tenant', tenantDbName);
 
     // Seed default tenant user roles if empty
     const roleCountRes = await tenantPool.query(`SELECT COUNT(*) as count FROM tenant_user_roles`);
@@ -233,25 +169,6 @@ export class TenantDbProvisioner {
       `);
       logger.info(`[TenantProvisioner] Seeded default system roles for '${tenantDbName}'`);
     }
-
-    // Ensure tenant_sync_outbox table and origin column exist
-    await tenantPool.query(`
-      CREATE TABLE IF NOT EXISTS tenant_sync_outbox (
-        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        entity_type VARCHAR(50) NOT NULL,
-        entity_id UUID NOT NULL,
-        action VARCHAR(20) NOT NULL,
-        payload JSONB NOT NULL,
-        origin VARCHAR(20) NOT NULL DEFAULT 'tenant',
-        status VARCHAR(20) DEFAULT 'pending',
-        retry_count INT DEFAULT 0,
-        error_message TEXT,
-        created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
-      );
-      ALTER TABLE tenant_sync_outbox ADD COLUMN IF NOT EXISTS origin VARCHAR(20) NOT NULL DEFAULT 'tenant';
-      CREATE INDEX IF NOT EXISTS idx_tenant_sync_outbox_status ON tenant_sync_outbox (status);
-    `).catch(() => { });
 
     // Seed campaign settings & WhatsApp templates for the newly provisioned tenant DB
     await seedSettings(tenantDbName);
@@ -277,7 +194,8 @@ export class TenantDbProvisioner {
   /**
    * Applies schema migrations to all active tenant databases
    */
-  static async runMigrationsOnAllTenants(): Promise<void> {
+  static async runMigrationsOnAllTenants(options: { dryRun?: boolean } = {}): Promise<void> {
+    const { dryRun = false } = options;
     const tableCheck = await mainQuery(
       `SELECT to_regclass('public.tenants') IS NOT NULL AS exists`
     );
@@ -295,10 +213,20 @@ export class TenantDbProvisioner {
       return;
     }
     for (const tenant of tenants.rows) {
-      logger.info(`[TenantProvisioner] Running pending migrations on '${tenant.db_name}'...`);
-      await this.initializeTenantSchema(tenant.db_name);
+      if (dryRun) {
+        const tenantPool = getTenantDbPool(tenant.db_name);
+        try {
+          logger.info(`[TenantProvisioner] [DRY RUN] Checking '${tenant.db_name}'...`);
+          await applySchemaForTarget(tenantPool, 'tenant', tenant.db_name, { dryRun: true });
+        } finally {
+          await tenantPool.end();
+        }
+      } else {
+        logger.info(`[TenantProvisioner] Running pending migrations on '${tenant.db_name}'...`);
+        await this.initializeTenantSchema(tenant.db_name);
+      }
     }
-    logger.info('[TenantProvisioner] Schema migrations complete for all active tenants.');
+    logger.info(dryRun ? '[TenantProvisioner] [DRY RUN] Complete for all active tenants.' : '[TenantProvisioner] Schema migrations complete for all active tenants.');
   }
 }
 

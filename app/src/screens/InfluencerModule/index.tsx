@@ -1,8 +1,5 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { View, FlatList, TouchableOpacity, Text } from 'react-native';
-import { MaterialDesignIcons } from '../../components/MaterialDesignIcons';
-import { CreateExternalInfluencerModal } from './components/CreateExternalInfluencerModal';
-import { InfluencerMemberAssignModal } from '../VoterModule/components/InfluencerMemberAssignModal';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { View, FlatList, TouchableOpacity, Text, RefreshControl } from 'react-native';
 import { useSelector, useDispatch } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import { RootState } from '../../store/store';
@@ -10,20 +7,22 @@ import { useLanguage } from '../../languages';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { influencerStyles } from './styles';
 import { InfluencerCard } from './components/InfluencerCard';
-import { InfluencerKpiCards } from './components/InfluencerKpiCards';
-import { InfluencerFilterBar } from './components/InfluencerFilterBar';
+import { InfluencerListHeader } from './components/InfluencerListHeader';
 import { InfluencerCardSkeleton } from './components/InfluencerCardSkeleton';
+import { CreateExternalInfluencerModal } from './components/CreateExternalInfluencerModal';
+import { InfluencerMemberAssignModal } from '../VoterModule/components/InfluencerMemberAssignModal';
 import { BoothMasterItem } from '../../store/reducers/master';
 import { SocialInfluencer } from '../../store/reducers/influencers';
 import { useDebouncedEffect } from '../../hooks/useDebouncedEffect';
 import { fetchInfluencersAction, deleteExternalInfluencerAction } from '../../store/actions/influencers';
+import { fetchFilterMasterDataAction } from '../../store/actions/master';
 import { bulkAssignInfluencerAction } from '../../store/actions/voters';
 import { ConfirmModal } from '../../components/ConfirmModal';
-import toast from '../../utils/toast';
-import { fetchFilterMasterDataAction } from '../../store/actions/master';
-import { BoothSelectorModal } from '../TeamModule/components/BoothSelectorModal';
-import { SearchHeaderWithFilter } from '../../components/SearchHeaderWithFilter';
+import { BoothSelectModal } from '../../components/BoothSelectModal';
+import { MaterialDesignIcons } from '../../components/MaterialDesignIcons';
 import NoData from '../../components/NoData';
+import toast from '../../utils/toast';
+import { listSize } from '../VoterModule/listTokens';
 
 export const InfluencerMappingScreen: React.FC = () => {
   const { t } = useLanguage();
@@ -35,13 +34,22 @@ export const InfluencerMappingScreen: React.FC = () => {
   const user = useSelector((state: RootState) => state.auth?.user);
   const masterWards = useSelector((state: RootState) => state.master?.wards || []);
   const masterBooths = useSelector((state: RootState) => state.master?.booths || []);
-  const { influencers, totalCount, loading } = useSelector((state: RootState) => state.influencers);
+  const {
+    influencers,
+    totalCount,
+    page,
+    totalPages,
+    hasMore,
+    loading,
+    loadingMore,
+  } = useSelector((state: RootState) => state.influencers);
 
   const assignedBoothIds: string[] = user?.assignedBoothIds || [];
   const isVolunteer = user?.role === 'supporter' || user?.role === 'sub_leader' || user?.role === 'volunteer';
 
   // Local state
   const [search, setSearch] = useState('');
+  const [selectedBoothIds, setSelectedBoothIds] = useState<string[]>([]);
   const [isBoothModalOpen, setIsBoothModalOpen] = useState(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [assignTarget, setAssignTarget] = useState<SocialInfluencer | null>(null);
@@ -50,6 +58,7 @@ export const InfluencerMappingScreen: React.FC = () => {
   const [unassignTarget, setUnassignTarget] = useState<{ voter: any; influencer: SocialInfluencer } | null>(null);
   const [unassigning, setUnassigning] = useState(false);
   const [refreshTick, setRefreshTick] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
 
   const handleConfirmUnassign = async () => {
     if (!unassignTarget) return;
@@ -82,13 +91,12 @@ export const InfluencerMappingScreen: React.FC = () => {
       setDeleteTarget(null);
       setRefreshTick((prev) => prev + 1);
     } catch (err: any) {
-      const msg = err?.response?.data?.message || err?.message || 'Failed to delete influencer';
+      const msg = err?.response?.data?.message || err?.message || t('delete');
       toast.error(msg);
     } finally {
       setDeleting(false);
     }
   };
-  const [selectedBoothIds, setSelectedBoothIds] = useState<string[]>([]);
 
   // Fetch filter master data on mount for booth picker modal
   useEffect(() => {
@@ -103,14 +111,47 @@ export const InfluencerMappingScreen: React.FC = () => {
           search,
           type: 'social',
           boothIds: selectedBoothIds.length > 0 ? selectedBoothIds : undefined,
+          page: 1,
+          append: false,
         })
       );
     },
     [dispatch, search, selectedBoothIds, refreshTick],
-    250
+    150
   );
 
-  // Calculate total influenced voters across all fetched social influencers
+  const handleRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await dispatch(
+        fetchInfluencersAction({
+          search,
+          type: 'social',
+          boothIds: selectedBoothIds.length > 0 ? selectedBoothIds : undefined,
+          page: 1,
+          append: false,
+        })
+      );
+      setRefreshTick((prev) => prev + 1);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [dispatch, search, selectedBoothIds]);
+
+  const handleLoadMore = useCallback(() => {
+    if (!loading && !loadingMore && hasMore && influencers.length > 0 && page < totalPages) {
+      dispatch(
+        fetchInfluencersAction({
+          search,
+          type: 'social',
+          boothIds: selectedBoothIds.length > 0 ? selectedBoothIds : undefined,
+          page: page + 1,
+          append: true,
+        })
+      );
+    }
+  }, [dispatch, loading, loadingMore, hasMore, influencers.length, page, totalPages, search, selectedBoothIds]);
+
   const totalInfluencedVoters = useMemo(() => {
     return influencers.reduce(
       (sum, inf) => sum + (inf.influencedVotersCount || inf.influencedVoters?.length || 0),
@@ -118,7 +159,6 @@ export const InfluencerMappingScreen: React.FC = () => {
     );
   }, [influencers]);
 
-  // Filter booths available to user: volunteers see only their assigned booths
   const selectableBooths = useMemo(() => {
     if (isVolunteer && assignedBoothIds.length > 0) {
       return masterBooths.filter((b: any) =>
@@ -128,15 +168,14 @@ export const InfluencerMappingScreen: React.FC = () => {
     return masterBooths;
   }, [masterBooths, isVolunteer, assignedBoothIds]);
 
-  // Selected booth button display text
   const selectedBoothName = useMemo(() => {
     if (selectedBoothIds.length === 0) return undefined;
     if (selectedBoothIds.length === 1) {
       const found = masterBooths.find((b: BoothMasterItem) => String(b.id) === String(selectedBoothIds[0]));
-      return found ? (found.name || `Booth #${found.boothNumber}`) : `1 Booth`;
+      return found ? (found.name || `${t('booth')} #${found.boothNumber}`) : `1 ${t('booth')}`;
     }
-    return `${selectedBoothIds.length} Booths`;
-  }, [selectedBoothIds, masterBooths]);
+    return `${selectedBoothIds.length} ${t('booths')}`;
+  }, [selectedBoothIds, masterBooths, t]);
 
   const canGoBack = Boolean(navigation?.canGoBack && navigation.canGoBack());
   const handleBackPress = () => {
@@ -149,43 +188,35 @@ export const InfluencerMappingScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      {/* Header with Search and Booth Filter Button */}
-      <SearchHeaderWithFilter
-        showBackButton
+      <InfluencerListHeader
+        search={search}
+        onSearch={setSearch}
         onBackPress={handleBackPress}
-        value={search}
-        onChangeText={setSearch}
-        showFilter
         onFilterPress={() => setIsBoothModalOpen(true)}
-        isFiltered={selectedBoothIds.length > 0}
-        currentCount={totalCount || influencers.length}
-        countLabel={t('socialInfluencers') || 'Social Influencers'}
-        loadingCount={loading}
-        placeholder={t('search')}
+        onAddPress={() => setIsCreateModalOpen(true)}
+        totalCount={totalCount || influencers.length}
+        totalInfluencedVoters={totalInfluencedVoters}
+        selectedBoothName={selectedBoothName}
+        onClearBoothFilter={() => setSelectedBoothIds([])}
+        isVolunteer={isVolunteer}
+        loading={loading && influencers.length === 0}
       />
 
       <FlatList
         data={influencers}
-        keyExtractor={(item) => String(item.id)}
-        contentContainerStyle={styles.listPadding}
+        keyExtractor={(item) => `${item.isExternal ? 'ext' : 'v'}:${item.id}`}
+        contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
-        ListHeaderComponent={
-          <View style={styles.headerContainer}>
-            {/* KPI Cards Header for Social Influencers */}
-            <InfluencerKpiCards
-              totalCount={totalCount || influencers.length}
-              totalInfluencedVoters={totalInfluencedVoters}
-            />
-
-            {/* Title & Booth Filter Pill */}
-            <InfluencerFilterBar
-              selectedBoothName={selectedBoothName}
-              onOpenBoothModal={() => setIsBoothModalOpen(true)}
-              onClearBoothFilter={() => setSelectedBoothIds([])}
-              isVolunteer={isVolunteer}
-              totalCount={totalCount || influencers.length}
-            />
-          </View>
+        onEndReached={handleLoadMore}
+        onEndReachedThreshold={0.4}
+        ListFooterComponent={loadingMore ? <InfluencerCardSkeleton /> : undefined}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            colors={[theme.colors.primary]}
+            tintColor={theme.colors.primary}
+          />
         }
         renderItem={({ item }: { item: SocialInfluencer }) => (
           <InfluencerCard
@@ -198,35 +229,28 @@ export const InfluencerMappingScreen: React.FC = () => {
         )}
         ListEmptyComponent={
           loading ? (
-            <View style={styles.loadingShimmerBox}>
+            <View>
+              <InfluencerCardSkeleton />
+              <InfluencerCardSkeleton />
               <InfluencerCardSkeleton />
               <InfluencerCardSkeleton />
               <InfluencerCardSkeleton />
             </View>
           ) : (
-            <View style={{ alignItems: 'center', paddingBottom: 24 }}>
+            <View style={styles.emptyWrap}>
               <NoData
-                text={t('noInfluencersFound') || 'No Influencers Found'}
-                description={t('tryAdjustingFilters') || 'Try adjusting your search query or booth filters.'}
+                text={t('noInfluencersFound')}
+                description={t('tryAdjustingFilters')}
                 icon="account-search-outline"
               />
               {search.trim().length > 0 && (
                 <TouchableOpacity
                   activeOpacity={0.85}
                   onPress={() => setIsCreateModalOpen(true)}
-                  style={{
-                    marginTop: 8,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 6,
-                    paddingHorizontal: 18,
-                    paddingVertical: 11,
-                    borderRadius: 12,
-                    backgroundColor: theme.colors.primary,
-                  }}
+                  style={styles.createBtn}
                 >
-                  <MaterialDesignIcons name="account-plus" size={18} color="#FFFFFF" />
-                  <Text style={{ color: '#FFFFFF', fontWeight: '600', fontSize: 13 }}>
+                  <MaterialDesignIcons name="account-plus" size={listSize.icon} color="#FFFFFF" />
+                  <Text style={styles.createBtnText}>
                     {t('createInfluencerBtn')}
                   </Text>
                 </TouchableOpacity>
@@ -236,8 +260,7 @@ export const InfluencerMappingScreen: React.FC = () => {
         }
       />
 
-      {/* Territory / Booth Filter Modal */}
-      <BoothSelectorModal
+      <BoothSelectModal
         wards={masterWards}
         singleSelect={false}
         booths={selectableBooths}
@@ -248,7 +271,6 @@ export const InfluencerMappingScreen: React.FC = () => {
         }}
         selectedBoothIds={selectedBoothIds}
         onDismiss={() => setIsBoothModalOpen(false)}
-        title={t('selectBooths') || 'Filter Booths'}
       />
 
       <CreateExternalInfluencerModal

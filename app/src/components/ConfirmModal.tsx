@@ -2,11 +2,10 @@ import React from 'react';
 import { Modal } from './Modal';
 import { useLanguage } from '../languages';
 import { Theme } from '../constants/theme';
-import { getShadow } from '../utils/shadow';
 import { rfValue } from '../utils/responsive';
 import { FontFamily } from '../utils/typography';
 import { useAppTheme } from '../hooks/useAppTheme';
-import { ZoomIn, FadeOut } from 'react-native-reanimated';
+import { ZoomIn, FadeOut, SlideInDown, SlideOutDown } from 'react-native-reanimated';
 import { MaterialDesignIcons } from './MaterialDesignIcons';
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
 
@@ -25,6 +24,7 @@ export interface ConfirmModalProps {
   isLoading?: boolean;
   loading?: boolean;
   icon?: string;
+  position?: 'center' | 'bottom';
   onConfirm: () => void | Promise<void>;
   onDismiss?: () => void;
   onClose?: () => void;
@@ -44,6 +44,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   isLoading,
   loading,
   icon,
+  position = 'center',
   onConfirm,
   onDismiss,
   onClose,
@@ -108,6 +109,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
     }
   };
 
+  const isBottom = position === 'bottom';
   const config = getVariantConfig();
 
   return (
@@ -118,11 +120,12 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
           handleDismiss();
         }
       }}
-      position="center"
-      contentContainerStyle={styles.container}
-      entering={ZoomIn.duration(280)}
-      exiting={FadeOut.duration(200)}
+      position={isBottom ? 'bottom' : 'center'}
+      contentContainerStyle={isBottom ? styles.bottomContainer : styles.container}
+      entering={isBottom ? SlideInDown.duration(220) : ZoomIn.duration(280)}
+      exiting={isBottom ? SlideOutDown.duration(180) : FadeOut.duration(200)}
     >
+      {isBottom && <View style={styles.sheetHandle} />}
       <View style={styles.content}>
         {/* Variant Icon Circle */}
         <View
@@ -136,7 +139,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
         >
           <MaterialDesignIcons
             name={config.icon}
-            size={30}
+            size={24}
             color={config.color}
           />
         </View>
@@ -189,79 +192,93 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   );
 };
 
-const confirmModalStyles = (theme: Theme) =>
+const confirmModalStyles = (theme: Theme, insets?: any) =>
   StyleSheet.create({
     container: {
       backgroundColor: theme.colors.surface,
       width: '86%',
-      maxWidth: 380,
+      maxWidth: 360,
       alignSelf: 'center',
-      borderRadius: 24,
-      paddingHorizontal: 22,
-      paddingVertical: 24,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      paddingHorizontal: 20,
+      paddingVertical: 20,
       alignItems: 'center',
-      ...getShadow(8, '#0F172A', 0.15),
+    },
+    bottomContainer: {
+      backgroundColor: theme.colors.surface,
+      width: '100%',
+      paddingHorizontal: 20,
+      paddingTop: 10,
+      paddingBottom: Math.max(insets?.bottom || 0, 20),
+      alignItems: 'center',
+    },
+    sheetHandle: {
+      width: 36,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: theme.colors.border,
+      marginBottom: 16,
     },
     content: {
       alignItems: 'center',
       width: '100%',
-      marginBottom: 20,
+      marginBottom: 18,
     },
     iconWrapper: {
-      width: 64,
-      height: 64,
-      borderRadius: 32,
+      width: 48,
+      height: 48,
+      borderRadius: 12,
       justifyContent: 'center',
       alignItems: 'center',
-      marginBottom: 16,
-      borderWidth: 1.5,
+      marginBottom: 12,
+      borderWidth: 1,
     },
     title: {
-      fontFamily: FontFamily.black,
-      fontSize: rfValue(18),
+      fontFamily: FontFamily.bold,
+      fontSize: rfValue(15.5),
       color: theme.colors.text,
       textAlign: 'center',
-      marginBottom: 8,
-      lineHeight: rfValue(24),
+      marginBottom: 6,
+      lineHeight: rfValue(21),
     },
     message: {
       fontFamily: FontFamily.body,
-      fontSize: rfValue(13.5),
+      fontSize: rfValue(12.5),
       color: theme.colors.textSecondary,
       textAlign: 'center',
-      lineHeight: rfValue(19),
-      paddingHorizontal: 6,
+      lineHeight: rfValue(18),
+      paddingHorizontal: 4,
     },
     footer: {
       flexDirection: 'row',
       width: '100%',
-      gap: 12,
+      gap: 10,
       alignItems: 'center',
     },
     button: {
       flex: 1,
-      height: 46,
-      borderRadius: 13,
+      height: 42,
+      borderRadius: 10,
       justifyContent: 'center',
       alignItems: 'center',
       flexDirection: 'row',
     },
     cancelButton: {
-      backgroundColor: '#F8FAFC',
+      backgroundColor: theme.colors.background,
       borderWidth: 1,
       borderColor: theme.colors.border,
     },
     cancelButtonText: {
-      fontFamily: FontFamily.bodyBold,
-      fontSize: rfValue(14),
+      fontFamily: FontFamily.bold,
+      fontSize: rfValue(13),
       color: theme.colors.textSecondary,
     },
-    confirmButton: {
-      ...getShadow(3, '#000000', 0.15),
-    },
+    confirmButton: {},
     confirmButtonText: {
-      fontFamily: FontFamily.black,
-      fontSize: rfValue(14),
+      fontFamily: FontFamily.bold,
+      fontSize: rfValue(13),
       color: '#FFFFFF',
     },
     disabledButton: {

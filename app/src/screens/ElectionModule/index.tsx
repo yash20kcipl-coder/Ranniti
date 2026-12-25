@@ -9,7 +9,6 @@ import {
   ElectionSkeleton,
   ElectionFilterType,
   HourlyTurnoutModal,
-  BoothPickerModal,
 } from './components';
 import {
   SearchHeaderWithFilter,
@@ -17,6 +16,7 @@ import {
   NoData,
   ScrollView,
   ConfirmModal,
+  BoothSelectModal,
 } from '../../components';
 import { electionStyles } from './styles';
 import {
@@ -116,7 +116,7 @@ export const ElectionPollingScreen: React.FC = () => {
       );
     },
     [dispatch, activeBoothId, searchInput, activeTab],
-    250
+    150
   );
 
   // 3. Refresh handler
@@ -251,9 +251,9 @@ export const ElectionPollingScreen: React.FC = () => {
 
       return (
         <VoterCard
-          voter={adaptedVoter as any}
           t={t}
           canEditParty={false}
+          voter={adaptedVoter as any}
           onToggleVote={handleToggleVote}
           onWhatsAppPress={handleOpenWhatsAppModal}
         />
@@ -359,12 +359,15 @@ export const ElectionPollingScreen: React.FC = () => {
       )}
 
       {/* Booth Selector Modal */}
-      <BoothPickerModal
+      <BoothSelectModal
         visible={boothPickerVisible}
-        onClose={() => setBoothPickerVisible(false)}
+        onDismiss={() => setBoothPickerVisible(false)}
         booths={boothsState.allBooths || []}
-        activeBoothId={activeBoothId}
-        onSelectBooth={handleSelectBooth}
+        selectedBoothId={activeBoothId}
+        singleSelect
+        onSelectBooth={(selected) => {
+          if (selected) handleSelectBooth(selected);
+        }}
       />
 
       {/* Undo Vote Confirmation Modal (Rule 24) */}

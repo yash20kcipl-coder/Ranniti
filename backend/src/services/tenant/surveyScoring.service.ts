@@ -324,6 +324,7 @@ export class SurveyScoringService {
       voterId: string;
       voterName: string;
       voterEpicNo: string;
+      voterAvatar: string | null;
       fieldName: string;
       fieldLabel: string;
       oldValue: string | null;
@@ -375,6 +376,7 @@ export class SurveyScoringService {
         vfu.voter_id AS "voterId",
         COALESCE(NULLIF(TRIM(CONCAT_WS(' ', v.eng_first_name, v.eng_middle_name, v.eng_surname)), ''), v.first_name, 'Voter') AS "voterName",
         v.epic_no AS "voterEpicNo",
+        v.avatar AS "voterAvatar",
         vfu.field_name AS "fieldName",
         CASE
           WHEN vfu.field_name = 'caste_id' THEN COALESCE(c_old.name, vfu.old_value)
@@ -421,6 +423,7 @@ export class SurveyScoringService {
       voterId: r.voterId,
       voterName: r.voterName,
       voterEpicNo: r.voterEpicNo || '',
+      voterAvatar: r.voterAvatar || null,
       fieldName: r.fieldName,
       fieldLabel: DEFAULT_SURVEY_FIELD_POINTS[r.fieldName]?.label || r.fieldName.replace(/_/g, ' '),
       oldValue: formatUpdateVal(r.fieldName, r.oldValue),

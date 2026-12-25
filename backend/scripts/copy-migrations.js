@@ -1,8 +1,8 @@
 const fs = require('fs');
 const path = require('path');
 
-const srcDir = path.join(__dirname, '../src/database/migrations');
-const distDir = path.join(__dirname, '../dist/database/migrations');
+const srcDir = path.join(__dirname, '../src/database/tables');
+const distDir = path.join(__dirname, '../dist/database/tables');
 
 if (fs.existsSync(srcDir)) {
   fs.mkdirSync(distDir, { recursive: true });
@@ -10,9 +10,9 @@ if (fs.existsSync(srcDir)) {
   for (const file of files) {
     fs.copyFileSync(path.join(srcDir, file), path.join(distDir, file));
   }
-  console.log(`✅ Copied ${files.length} SQL migration files to dist/database/migrations`);
+  console.log(`✅ Copied ${files.length} SQL table schema files to dist/database/tables`);
 } else {
-  console.warn(`⚠️ Source migrations directory not found at: ${srcDir}`);
+  console.warn(`⚠️ Source table schemas directory not found at: ${srcDir}`);
 }
 
 // Copy Swagger UI CSS & Hook files

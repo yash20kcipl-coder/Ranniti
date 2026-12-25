@@ -2,11 +2,11 @@ import { query, dbPool } from './dbPool';
 import { logger } from '../utils/logger';
 import { getTenantDbPool } from '../utils/tenantDbProvisioner';
 import { normalizeRelation } from '../utils/relationNormalizer';
-import { formatTitleCase, formatPersonName, formatAddressCase, normalizeVoterStatus } from '../utils/textUtils';
 import { TenantPoolManager } from '../services/pool/tenantPoolManager';
-import { MasterAutoSyncService } from '../services/sync/masterAutoSync.service';
-import { syncBoothTotalVoters, syncTenantTotalVoters, invalidateTenantDashboardCache } from '../utils/boothCountSync';
 import { autoLinkVolunteersByEpic } from '../utils/volunteerVoterLink';
+import { MasterAutoSyncService } from '../services/sync/masterAutoSync.service';
+import { formatTitleCase, formatPersonName, formatAddressCase, normalizeVoterStatus } from '../utils/textUtils';
+import { syncBoothTotalVoters, syncTenantTotalVoters, invalidateTenantDashboardCache } from '../utils/boothCountSync';
 import { Voter, VoterFilterParams, VoterStats, InfluencerOption, FamilyCandidateParams, SocialCandidateParams, SocietyGroupItem, VoterTag } from '../models/voter.model';
 
 const VALID_VOTER_TAGS: ReadonlySet<VoterTag> = new Set(['booth_team', 'village_leader']);
@@ -96,53 +96,285 @@ function toNullableBool(val: any): boolean | null {
   return Boolean(val);
 }
 
+const STANDALONE_HONORIFICS = new Set([
+  'bhai', 'ben', 'kumar', 'kumari', 'lal', 'ji', 'shri', 'sri', 'smt', 'mr', 'mrs', 'ms', 'dr',
+  'ભાઈ', 'ભાઇ', 'બેન', 'કુમાર', 'કુમારી', 'લાલ', 'જી', 'શ્રી',
+]);
+
+const GUJARATI_SCRIPT_RE = /[\u0A80-\u0AFF]/;
+const ENG_NAME_SUFFIX_RE = /(?:bhai|ben|kumar|kumari|lal|sinh|ji)$/i;
+const GUJ_NAME_SUFFIX_RE = /(?:ભાઈ|ભાઇ|બેન|કુમાર|કુમારી|લાલ|જી)$/;
+
+function normalizeSearchToken(token: string): string {
+  if (GUJARATI_SCRIPT_RE.test(token)) {
+    const stripped = token.replace(GUJ_NAME_SUFFIX_RE, '');
+    return stripped.length >= 3 ? stripped : token;
+  }
+  const stripped = token.replace(ENG_NAME_SUFFIX_RE, '');
+  return stripped.length >= 3 ? stripped : token;
+}
+
+export interface VoterSearchOptions {
+  includeMiddleNames?: boolean;
+  includeGuardianName?: boolean;
+  includeSerialNo?: boolean;
+  extraColumns?: string[];
+}
+
+export interface VoterSearchResult {
+  clause: string;
+  values: any[];
+  nextParamIndex: number;
+  tokens: string[];
+  isTextNameSearch: boolean;
+  isFuzzyEligible: boolean;
+}
+
+/**
+ * Builds a relevance-ranking SQL CASE expression for name searches.
+ * Call this AFTER all WHERE conditions are appended so parameter indices never collide.
+ */
+export function buildVoterSearchRank(
+  tokens: string[],
+  tableAlias: string = '',
+  startParamIndex: number
+): { rankExpr: string; rankParams: any[] } | null {
+  if (!tokens || tokens.length === 0) return null;
+  const prefix = tableAlias ? `${tableAlias}.` : '';
+  let pIdx = startParamIndex;
+
+  if (tokens.length >= 2) {
+    const firstRaw = tokens[0];
+    const lastRaw = tokens[tokens.length - 1];
+    const pFirstExact = pIdx++;
+    const pLastExact = pIdx++;
+    const pFirstPref = pIdx++;
+    const pLastPref = pIdx++;
+    const isGujQuery = GUJARATI_SCRIPT_RE.test(firstRaw) || GUJARATI_SCRIPT_RE.test(lastRaw);
+    const fnCol = isGujQuery ? `${prefix}first_name` : `${prefix}eng_first_name`;
+    const snCol = isGujQuery ? `${prefix}surname` : `${prefix}eng_surname`;
+
+    return {
+      rankExpr: `CASE
+        WHEN (LOWER(COALESCE(${fnCol}, '')) = $${pFirstExact} AND LOWER(COALESCE(${snCol}, '')) = $${pLastExact})
+          OR (LOWER(COALESCE(${fnCol}, '')) = $${pLastExact} AND LOWER(COALESCE(${snCol}, '')) = $${pFirstExact}) THEN 0
+        WHEN (${fnCol} ILIKE $${pFirstPref} AND ${snCol} ILIKE $${pLastPref})
+          OR (${fnCol} ILIKE $${pLastPref} AND ${snCol} ILIKE $${pFirstPref}) THEN 1
+        WHEN (${fnCol} ILIKE $${pFirstPref} OR ${snCol} ILIKE $${pLastPref}) THEN 2
+        ELSE 3
+      END`,
+      rankParams: [firstRaw.toLowerCase(), lastRaw.toLowerCase(), `${firstRaw}%`, `${lastRaw}%`],
+    };
+  }
+
+  const only = tokens[0];
+  const pExact = pIdx++;
+  const pPref = pIdx++;
+  const isGujQuery = GUJARATI_SCRIPT_RE.test(only);
+  const fnCol = isGujQuery ? `${prefix}first_name` : `${prefix}eng_first_name`;
+  const snCol = isGujQuery ? `${prefix}surname` : `${prefix}eng_surname`;
+
+  return {
+    rankExpr: `CASE
+      WHEN LOWER(COALESCE(${fnCol}, '')) = $${pExact}
+        OR LOWER(COALESCE(${snCol}, '')) = $${pExact}
+        OR LOWER(COALESCE(${prefix}epic_no, '')) = $${pExact} THEN 0
+      WHEN ${fnCol} ILIKE $${pPref}
+        OR ${snCol} ILIKE $${pPref}
+        OR ${prefix}epic_no ILIKE $${pPref} THEN 1
+      ELSE 2
+    END`,
+    rankParams: [only.toLowerCase(), `${only}%`],
+  };
+}
+
+function tokenizeNameSearch(raw: string): string[] {
+  const parts = raw
+    .trim()
+    .replace(/[,;()]+/g, ' ')
+    .split(/\s+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  if (parts.length === 0) return [];
+
+  // Drop standalone honorific filler words (e.g. "Dinesh bhai Jodhani" -> ["Dinesh", "Jodhani"])
+  // only when at least one substantive token remains.
+  const withoutHonorifics = parts.filter((p) => !STANDALONE_HONORIFICS.has(p.toLowerCase()));
+  const chosen = withoutHonorifics.length > 0 ? withoutHonorifics : parts;
+
+  // Deduplicate after normalization and cap at 5 tokens to keep SQL plans tight and fast.
+  const seen = new Set<string>();
+  const normalized: string[] = [];
+  for (const part of chosen) {
+    const norm = normalizeSearchToken(part);
+    const key = norm.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      normalized.push(norm);
+    }
+    if (normalized.length >= 5) break;
+  }
+  return normalized;
+}
+
 export function buildVoterSearchCondition(
   rawSearch: string,
   tableAlias: string = '',
   paramIndex: number,
-  options: { includeMiddleNames?: boolean; includeSerialNo?: boolean } = {}
-): { clause: string; value: any } {
+  options: VoterSearchOptions = {}
+): VoterSearchResult {
   const trimmed = rawSearch.trim();
   const prefix = tableAlias ? `${tableAlias}.` : '';
+  const includeMiddle = options.includeMiddleNames !== false;
+  const includeGuardian = options.includeGuardianName !== false;
+  const extraCols = (options.extraColumns || []).map((c) => (c.includes('.') ? c : `${prefix}${c}`));
 
   // 1. Check for 10-digit mobile number (e.g. "9876543210", "+919876543210", "919876543210")
   const cleanDigits = trimmed.replace(/\D/g, '');
   const tenDigitMatch = cleanDigits.length >= 10 ? cleanDigits.slice(-10) : null;
   if (tenDigitMatch && /^[6-9]\d{9}$/.test(tenDigitMatch) && cleanDigits.length <= 12) {
-    // Matches the functional index idx_voters_clean_mobile_10:
-    // (RIGHT(REGEXP_REPLACE(mobile_no, '\D', '', 'g'), 10)) WHERE mobile_no IS NOT NULL AND LENGTH(REGEXP_REPLACE(mobile_no, '\D', '', 'g')) >= 10
     return {
       clause: `(${prefix}mobile_no IS NOT NULL AND LENGTH(REGEXP_REPLACE(${prefix}mobile_no, '\\D', '', 'g')) >= 10 AND RIGHT(REGEXP_REPLACE(${prefix}mobile_no, '\\D', '', 'g'), 10) = $${paramIndex})`,
-      value: tenDigitMatch,
+      values: [tenDigitMatch],
+      nextParamIndex: paramIndex + 1,
+      tokens: [],
+      isTextNameSearch: false,
+      isFuzzyEligible: false,
     };
   }
 
-  // 2. Check for EPIC identifier pattern (e.g. ABC1234567, GJ011234, TEST_XYZ99)
-  const isEpicPattern = /^(TEST_[A-Za-z0-9_]+|[A-Za-z]{2,5}\d{3,10})$/i.test(trimmed);
+  // 2. Check for EPIC identifier pattern (e.g. ABC1234567, GJ/24/172/204418, TEST_XYZ99)
+  const isEpicPattern = /^(TEST_[A-Za-z0-9_]+|[A-Za-z]{2,5}\d{3,10}|[A-Za-z]{2}\/\d{2}\/\d{2,3}\/\d{4,8})$/i.test(trimmed);
   if (isEpicPattern) {
     return {
       clause: `(${prefix}epic_no ILIKE $${paramIndex})`,
-      value: `%${trimmed}%`,
+      values: [`%${trimmed}%`],
+      nextParamIndex: paramIndex + 1,
+      tokens: [],
+      isTextNameSearch: false,
+      isFuzzyEligible: false,
     };
   }
 
-  // 3. Check for purely numeric input (e.g. house number, serial number, partial phone)
+  // 3. Check for purely numeric input (house number, serial number, partial phone)
   if (/^\d+$/.test(trimmed)) {
     const serialClause = options.includeSerialNo ? ` OR ${prefix}serial_no::text ILIKE $${paramIndex}` : '';
+    const extraNumericClause = extraCols.length > 0 ? ` OR ${extraCols.map((c) => `${c} ILIKE $${paramIndex}`).join(' OR ')}` : '';
     return {
-      clause: `(${prefix}house_no ILIKE $${paramIndex} OR ${prefix}mobile_no ILIKE $${paramIndex} OR ${prefix}epic_no ILIKE $${paramIndex}${serialClause})`,
-      value: `%${trimmed}%`,
+      clause: `(${prefix}house_no ILIKE $${paramIndex} OR ${prefix}mobile_no ILIKE $${paramIndex} OR ${prefix}epic_no ILIKE $${paramIndex}${serialClause}${extraNumericClause})`,
+      values: [`%${trimmed}%`],
+      nextParamIndex: paramIndex + 1,
+      tokens: [],
+      isTextNameSearch: false,
+      isFuzzyEligible: false,
     };
   }
 
-  // 4. General textual search (trigram-backed first name, surname, epic, house)
-  const middleNamesClause = options.includeMiddleNames
-    ? ` OR ${prefix}eng_middle_name ILIKE $${paramIndex} OR ${prefix}middle_name ILIKE $${paramIndex}`
-    : '';
+  // 4. Smart multi-token textual search (trigram-backed, script-routed, suffix-normalized)
+  const tokens = tokenizeNameSearch(trimmed);
+  if (tokens.length === 0) {
+    return {
+      clause: '1=1',
+      values: [],
+      nextParamIndex: paramIndex,
+      tokens: [],
+      isTextNameSearch: false,
+      isFuzzyEligible: false,
+    };
+  }
+
+  const isSingleToken = tokens.length === 1;
+  const values: any[] = [];
+  const tokenClauses: string[] = [];
+  let pIdx = paramIndex;
+
+  for (const tok of tokens) {
+    const isGuj = GUJARATI_SCRIPT_RE.test(tok);
+    const pattern = tok.length < 3 ? `${tok}%` : `%${tok}%`;
+    const colChecks: string[] = [];
+
+    if (isGuj) {
+      colChecks.push(`${prefix}first_name ILIKE $${pIdx}`, `${prefix}surname ILIKE $${pIdx}`);
+      if (includeMiddle) colChecks.push(`${prefix}middle_name ILIKE $${pIdx}`);
+      if (includeGuardian) colChecks.push(`${prefix}guardian_name ILIKE $${pIdx}`);
+      if (isSingleToken) colChecks.push(`${prefix}house_no ILIKE $${pIdx}`);
+    } else {
+      colChecks.push(`${prefix}eng_first_name ILIKE $${pIdx}`, `${prefix}eng_surname ILIKE $${pIdx}`);
+      if (includeMiddle) colChecks.push(`${prefix}eng_middle_name ILIKE $${pIdx}`);
+      if (includeGuardian) colChecks.push(`${prefix}guardian_name ILIKE $${pIdx}`);
+      if (isSingleToken) {
+        colChecks.push(`${prefix}epic_no ILIKE $${pIdx}`, `${prefix}house_no ILIKE $${pIdx}`);
+        if (/\d/.test(tok)) colChecks.push(`${prefix}mobile_no ILIKE $${pIdx}`);
+      }
+    }
+
+    for (const extraCol of extraCols) {
+      colChecks.push(`${extraCol} ILIKE $${pIdx}`);
+    }
+
+    tokenClauses.push(`(${colChecks.join(' OR ')})`);
+    values.push(pattern);
+    pIdx++;
+  }
+
+  const isFuzzyEligible = tokens.some((t) => t.length >= 3);
 
   return {
-    clause: `(${prefix}epic_no ILIKE $${paramIndex} OR ${prefix}eng_first_name ILIKE $${paramIndex}${middleNamesClause} OR ${prefix}eng_surname ILIKE $${paramIndex} OR ${prefix}first_name ILIKE $${paramIndex} OR ${prefix}surname ILIKE $${paramIndex} OR ${prefix}house_no ILIKE $${paramIndex})`,
-    value: `%${trimmed}%`,
+    clause: tokenClauses.length === 1 ? tokenClauses[0] : `(${tokenClauses.join(' AND ')})`,
+    values,
+    nextParamIndex: pIdx,
+    tokens,
+    isTextNameSearch: true,
+    isFuzzyEligible,
+  };
+}
+
+/**
+ * Builds a GIN-trigram-indexed fuzzy fallback query using PostgreSQL pg_trgm `%` operator.
+ * Intended to run only when exact multi-token ILIKE matching returns 0 rows.
+ */
+export function buildFuzzyVoterSearchCondition(
+  tokens: string[],
+  tableAlias: string = '',
+  paramIndex: number
+): { clause: string; values: any[]; nextParamIndex: number; scoreExpr: string; scoreParams: any[] } | null {
+  const usable = tokens.filter((t) => t.length >= 3).slice(0, 4);
+  if (usable.length === 0) return null;
+
+  const prefix = tableAlias ? `${tableAlias}.` : '';
+  const values: any[] = [];
+  const clauses: string[] = [];
+  const scoreTerms: string[] = [];
+  let pIdx = paramIndex;
+
+  for (const tok of usable) {
+    const isGuj = GUJARATI_SCRIPT_RE.test(tok);
+    if (isGuj) {
+      clauses.push(
+        `(${prefix}first_name % $${pIdx} OR ${prefix}surname % $${pIdx} OR ${prefix}middle_name % $${pIdx} OR ${prefix}guardian_name % $${pIdx})`
+      );
+      scoreTerms.push(
+        `GREATEST(COALESCE(similarity(${prefix}first_name, $${pIdx}), 0), COALESCE(similarity(${prefix}surname, $${pIdx}), 0), COALESCE(similarity(${prefix}middle_name, $${pIdx}), 0), COALESCE(similarity(${prefix}guardian_name, $${pIdx}), 0))`
+      );
+    } else {
+      clauses.push(
+        `(${prefix}eng_first_name % $${pIdx} OR ${prefix}eng_surname % $${pIdx} OR ${prefix}eng_middle_name % $${pIdx} OR ${prefix}guardian_name % $${pIdx})`
+      );
+      scoreTerms.push(
+        `GREATEST(COALESCE(similarity(${prefix}eng_first_name, $${pIdx}), 0), COALESCE(similarity(${prefix}eng_surname, $${pIdx}), 0), COALESCE(similarity(${prefix}eng_middle_name, $${pIdx}), 0), COALESCE(similarity(${prefix}guardian_name, $${pIdx}), 0))`
+      );
+    }
+    values.push(tok);
+    pIdx++;
+  }
+
+  return {
+    clause: clauses.length === 1 ? clauses[0] : `(${clauses.join(' AND ')})`,
+    values,
+    nextParamIndex: pIdx,
+    scoreExpr: `(${scoreTerms.join(' + ')})`,
+    scoreParams: [], // Reuses the same $pIdx values already bound in WHERE
   };
 }
 
@@ -162,11 +394,14 @@ export class VoterQueries {
     const values: any[] = [];
     let paramIndex = 1;
 
+    let searchResult: VoterSearchResult | null = null;
+    let searchConditionIdx = -1;
     if (params.search && params.search.trim()) {
-      const { clause, value } = buildVoterSearchCondition(params.search, 'v', paramIndex);
-      conditions.push(clause);
-      values.push(value);
-      paramIndex++;
+      searchResult = buildVoterSearchCondition(params.search, 'v', paramIndex);
+      searchConditionIdx = conditions.length;
+      conditions.push(searchResult.clause);
+      values.push(...searchResult.values);
+      paramIndex = searchResult.nextParamIndex;
     }
 
     if (params.boothId && params.boothId !== 'All' && params.boothId !== 'all') {
@@ -358,9 +593,17 @@ export class VoterQueries {
 
     let uscJoin = '';
     let uscSelect = 'NULL::text AS "phoneContactName",';
+    // Build relevance rank AFTER all WHERE conditions so parameter indices never collide with uuid/filter params
+    const rankInfo = searchResult?.isTextNameSearch
+      ? buildVoterSearchRank(searchResult.tokens, 'v', paramIndex)
+      : null;
+    const rankParams = rankInfo?.rankParams || [];
+    const limitParamIndex = paramIndex + rankParams.length;
+    const offsetParamIndex = limitParamIndex + 1;
+
     const extraDataParams: any[] = [];
     if (params.userId && params.userId.trim()) {
-      const userParamIndex = paramIndex + 2;
+      const userParamIndex = offsetParamIndex + 1;
       uscJoin = `LEFT JOIN user_synced_contacts usc ON usc.voter_id = v.id AND usc.user_id = $${userParamIndex}::uuid`;
       uscSelect = `usc.contact_name AS "phoneContactName",`;
       extraDataParams.push(params.userId.trim());
@@ -370,20 +613,26 @@ export class VoterQueries {
     // The CTE filters and sorts IDs using single-table indexes on voters (no booths join),
     // ensuring 11 joins and lateral counts run only on the paged 25 rows.
     const hasBoothFilter = Boolean(params.boothId && params.boothId !== 'All' && params.boothId !== 'all');
-    const cteSortClause = hasBoothFilter
+    const baseSortClause = hasBoothFilter
       ? 'v.serial_no ASC NULLS LAST, v.id ASC'
       : 'v.booth_number ASC NULLS LAST, v.serial_no ASC NULLS LAST, v.id ASC';
-    const outerSortClause = 'b.booth_number ASC NULLS LAST, v.serial_no ASC NULLS LAST, b.name ASC NULLS LAST, v.id ASC';
+    const cteSortClause = rankInfo?.rankExpr
+      ? `${rankInfo.rankExpr} ASC, ${baseSortClause}`
+      : baseSortClause;
+    const cteRankSelect = rankInfo?.rankExpr ? `, ${rankInfo.rankExpr} AS sort_rank` : '';
+    const outerSortClause = rankInfo?.rankExpr
+      ? 'pv.sort_rank ASC, b.booth_number ASC NULLS LAST, v.serial_no ASC NULLS LAST, b.name ASC NULLS LAST, v.id ASC'
+      : 'b.booth_number ASC NULLS LAST, v.serial_no ASC NULLS LAST, b.name ASC NULLS LAST, v.id ASC';
 
     const countSql = `SELECT COUNT(*)::int AS total FROM voters v ${whereClause}`;
 
-    const dataSql = `
+    const buildDataSql = (cteWhere: string, cteSelectExtra: string, cteOrder: string, outerOrder: string, limIdx: number, offIdx: number) => `
       WITH paged_voters AS (
-        SELECT v.id
+        SELECT v.id${cteSelectExtra}
         FROM voters v
-        ${whereClause}
-        ORDER BY ${cteSortClause}
-        LIMIT $${paramIndex} OFFSET $${paramIndex + 1}
+        ${cteWhere}
+        ORDER BY ${cteOrder}
+        LIMIT $${limIdx} OFFSET $${offIdx}
       )
       SELECT 
         v.id,
@@ -482,10 +731,11 @@ export class VoterQueries {
       LEFT JOIN LATERAL (
         SELECT COUNT(*)::int AS cnt FROM voters sv WHERE sv.social_influencer_id = v.id
       ) sic ON true
-      ORDER BY ${outerSortClause}
+      ORDER BY ${outerOrder}
     `;
 
-    const dataParams = [...values, limit, offset, ...extraDataParams];
+    const dataSql = buildDataSql(whereClause, cteRankSelect, cteSortClause, outerSortClause, limitParamIndex, offsetParamIndex);
+    const dataParams = [...values, ...rankParams, limit, offset, ...extraDataParams];
     let total: number;
     let dataRes: any;
 
@@ -499,6 +749,64 @@ export class VoterQueries {
       ]);
       total = countRes.rows[0]?.total || 0;
       dataRes = queryRes;
+    }
+
+    // Level 3 typo-tolerant fallback using GIN-trigram `%` operator only when exact search yields 0 rows
+    if (
+      total === 0 &&
+      searchResult &&
+      searchResult.isTextNameSearch &&
+      searchResult.isFuzzyEligible &&
+      searchConditionIdx >= 0
+    ) {
+      const fuzzy = buildFuzzyVoterSearchCondition(searchResult.tokens, 'v', 1);
+      if (fuzzy) {
+        // Rebind non-search conditions cleanly after fuzzy parameters so indexes align 1..N
+        const nonSearchValues = values.slice(searchResult.values.length);
+        const shiftOffset = fuzzy.nextParamIndex - searchResult.nextParamIndex;
+        const shiftedNonSearchConds = conditions
+          .filter((_, i) => i !== searchConditionIdx)
+          .map((cond) =>
+            shiftOffset === 0
+              ? cond
+              : cond.replace(/\$(\d+)/g, (_, numStr) => {
+                const n = parseInt(numStr, 10);
+                return n >= searchResult!.nextParamIndex ? `$${n + shiftOffset}` : `$${n}`;
+              })
+          );
+        const fuzzyAllConds = [fuzzy.clause, ...shiftedNonSearchConds];
+        const fuzzyWhere = `WHERE ${fuzzyAllConds.join(' AND ')}`;
+        const fuzzyValues = [...fuzzy.values, ...nonSearchValues];
+        const fuzzyLimitIdx = fuzzyValues.length + 1;
+        const fuzzyOffsetIdx = fuzzyLimitIdx + 1;
+        const fuzzyExtraParams: any[] = [];
+        let fuzzyUscJoin = uscJoin;
+        if (params.userId && params.userId.trim()) {
+          const fuzzyUserIdx = fuzzyOffsetIdx + 1;
+          fuzzyUscJoin = `LEFT JOIN user_synced_contacts usc ON usc.voter_id = v.id AND usc.user_id = $${fuzzyUserIdx}::uuid`;
+          fuzzyExtraParams.push(params.userId.trim());
+        }
+        const fuzzyCountSql = `SELECT COUNT(*)::int AS total FROM voters v ${fuzzyWhere}`;
+        const fuzzyDataSql = buildDataSql(
+          fuzzyWhere,
+          `, ${fuzzy.scoreExpr} AS sort_rank`,
+          `${fuzzy.scoreExpr} DESC, ${baseSortClause}`,
+          'pv.sort_rank DESC, b.booth_number ASC NULLS LAST, v.serial_no ASC NULLS LAST, b.name ASC NULLS LAST, v.id ASC',
+          fuzzyLimitIdx,
+          fuzzyOffsetIdx
+        ).replace(uscJoin, fuzzyUscJoin);
+        const fuzzyDataParams = [...fuzzyValues, limit, offset, ...fuzzyExtraParams];
+
+        const [fCountRes, fDataRes] = await Promise.all([
+          executeVoterQuery(fuzzyCountSql, fuzzyValues, params.tenantDbName),
+          executeVoterQuery(fuzzyDataSql, fuzzyDataParams, params.tenantDbName),
+        ]);
+        const fuzzyTotal = fCountRes.rows[0]?.total || 0;
+        if (fuzzyTotal > 0) {
+          total = fuzzyTotal;
+          dataRes = fDataRes;
+        }
+      }
     }
 
     return {
@@ -1292,12 +1600,10 @@ export class VoterQueries {
     }
 
     if (search && search.trim()) {
-      const searchPattern = `%${search.trim()}%`;
-      conditions.push(
-        `(v.epic_no ILIKE $${paramIndex} OR v.mobile_no ILIKE $${paramIndex} OR v.eng_first_name ILIKE $${paramIndex} OR v.eng_middle_name ILIKE $${paramIndex} OR v.eng_surname ILIKE $${paramIndex} OR v.first_name ILIKE $${paramIndex} OR v.middle_name ILIKE $${paramIndex} OR v.surname ILIKE $${paramIndex} OR v.house_no ILIKE $${paramIndex})`
-      );
-      values.push(searchPattern);
-      paramIndex++;
+      const sr = buildVoterSearchCondition(search, 'v', paramIndex);
+      conditions.push(sr.clause);
+      values.push(...sr.values);
+      paramIndex = sr.nextParamIndex;
     }
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
@@ -1319,6 +1625,7 @@ export class VoterQueries {
         b.name AS "boothName",
         b.booth_number AS "boothNumber",
         v.mobile_no AS "mobileNo",
+        v.avatar,
         v.social_influencer_scope AS "socialInfluencerScope",
         v.profession,
         FALSE AS "isExternal"
@@ -1372,13 +1679,14 @@ export class VoterQueries {
           b.name AS "boothName",
           b.booth_number AS "boothNumber",
           ei.mobile_no AS "mobileNo",
+          NULL::text AS avatar,
           ei.social_influencer_scope AS "socialInfluencerScope",
           ei.profession,
           TRUE AS "isExternal"
         FROM external_influencers ei
         LEFT JOIN booths b ON ei.booth_id = b.id
         ${extWhere}
-        ORDER BY ei.created_at DESC, ei.name ASC
+        ORDER BY ei.created_at DESC, ei.name ASC, ei.id ASC
         LIMIT 50
       `;
 
@@ -1679,7 +1987,7 @@ export class VoterQueries {
 
     if (updatedCount > 0) {
       if (tenantDbName && tenantDbName.trim()) {
-        invalidateTenantDashboardCache(tenantDbName).catch(() => {});
+        invalidateTenantDashboardCache(tenantDbName).catch(() => { });
 
         // Non-blocking single-query batch sync of updated tags to Master DB
         const syncPayload = res.rows
@@ -1745,10 +2053,10 @@ export class VoterQueries {
     let paramIndex = 1;
 
     if (params.search && params.search.trim()) {
-      const { clause, value } = buildVoterSearchCondition(params.search, '', paramIndex);
-      conditions.push(clause);
-      values.push(value);
-      paramIndex++;
+      const sr = buildVoterSearchCondition(params.search, '', paramIndex);
+      conditions.push(sr.clause);
+      values.push(...sr.values);
+      paramIndex = sr.nextParamIndex;
     }
 
     if (params.boothId && params.boothId !== 'All' && params.boothId !== 'all') {
@@ -1936,10 +2244,10 @@ export class VoterQueries {
     let paramIndex = 1;
 
     if (params.search && params.search.trim()) {
-      const { clause, value } = buildVoterSearchCondition(params.search, 'v', paramIndex);
-      conditions.push(clause);
-      values.push(value);
-      paramIndex++;
+      const sr = buildVoterSearchCondition(params.search, 'v', paramIndex);
+      conditions.push(sr.clause);
+      values.push(...sr.values);
+      paramIndex = sr.nextParamIndex;
     }
 
     if (params.boothId) {
@@ -2134,10 +2442,10 @@ export class VoterQueries {
     }
 
     if (params.search && params.search.trim()) {
-      const { clause, value } = buildVoterSearchCondition(params.search, 'v', paramIndex, { includeMiddleNames: true, includeSerialNo: true });
-      conditions.push(clause);
-      values.push(value);
-      paramIndex++;
+      const sr = buildVoterSearchCondition(params.search, 'v', paramIndex, { includeMiddleNames: true, includeSerialNo: true });
+      conditions.push(sr.clause);
+      values.push(...sr.values);
+      paramIndex = sr.nextParamIndex;
     }
 
     if (params.sameHouseOnly === true || params.sameHouseOnly === 'true') {
@@ -2349,10 +2657,10 @@ export class VoterQueries {
     }
 
     if (params.search && params.search.trim()) {
-      const { clause, value } = buildVoterSearchCondition(params.search, 'v', paramIndex, { includeMiddleNames: true, includeSerialNo: true });
-      conditions.push(clause);
-      values.push(value);
-      paramIndex++;
+      const sr = buildVoterSearchCondition(params.search, 'v', paramIndex, { includeMiddleNames: true, includeSerialNo: true });
+      conditions.push(sr.clause);
+      values.push(...sr.values);
+      paramIndex = sr.nextParamIndex;
     }
 
     if (params.sectionNo !== undefined && params.sectionNo !== '') {
@@ -2723,7 +3031,7 @@ export class VoterQueries {
         SELECT COUNT(*)::int AS total FROM voters sv WHERE sv.external_social_influencer_id = ei.id
       ) cnt ON true
       ${whereClause}
-      ORDER BY ei.created_at DESC, ei.name ASC
+      ORDER BY ei.created_at DESC, ei.name ASC, ei.id ASC
       LIMIT $${paramIndex} OFFSET $${paramIndex + 1}
     `;
 

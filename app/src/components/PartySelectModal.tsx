@@ -3,24 +3,25 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  ScrollView,
+  FlatList,
   TextInput,
-  ActivityIndicator,
 } from 'react-native';
 import { Modal } from './Modal';
 import toast from '../utils/toast';
 import { SafeImage } from './SafeImage';
 import { useLanguage } from '../languages';
 import { RootState } from '../store/store';
-import { Theme } from '../constants/theme';
 import { rfValue } from '../utils/responsive';
 import { FontFamily } from '../utils/typography';
 import { useAppTheme } from '../hooks/useAppTheme';
+import { Theme, darkColors } from '../constants/theme';
 import { useDispatch, useSelector } from 'react-redux';
 import { PartyMasterItem } from '../store/reducers/master';
 import { MaterialDesignIcons } from './MaterialDesignIcons';
-import React, { useState, useMemo, useEffect } from 'react';
 import { fetchMasterPartiesAction } from '../store/actions/master';
+import React, { memo, useCallback, useState, useMemo, useEffect } from 'react';
+
+const ROW_HEIGHT = 56;
 
 export interface PartySelectModalProps {
   visible: boolean;
@@ -33,39 +34,122 @@ export interface PartySelectModalProps {
   canEdit?: boolean;
 }
 
+interface PartyOptionRowProps {
+  party: PartyMasterItem;
+  isSelected: boolean;
+  primaryColor: string;
+  textColor: string;
+  secondaryColor: string;
+  dividerColor: string;
+  selectedBg: string;
+  onPress: (party: PartyMasterItem, isSelected: boolean) => void;
+}
+
+const PartyOptionRow = memo<PartyOptionRowProps>(({
+  party,
+  isSelected,
+  primaryColor,
+  textColor,
+  secondaryColor,
+  dividerColor,
+  selectedBg,
+  onPress,
+}) => {
+  const shortLabel = party.abbreviation || party.name;
+  const showFullName = Boolean(party.abbreviation && party.name !== party.abbreviation);
+
+  return (
+    <TouchableOpacity
+      style={[
+        rowStyles.row,
+        isSelected
+          ? { backgroundColor: selectedBg, borderRadius: 10, borderBottomWidth: 0 }
+          : { borderRadius: 0, borderBottomWidth: 1, borderBottomColor: dividerColor },
+      ]}
+      activeOpacity={0.7}
+      onPress={() => onPress(party, isSelected)}
+    >
+      <View style={rowStyles.logoBox}>
+        {party.symbolLogo ? (
+          <SafeImage
+            uri={party.symbolLogo}
+            placeholderType="landscape"
+            name={party.name}
+            resizeMode="contain"
+            style={rowStyles.logoImg}
+            containerStyles={rowStyles.logoImg}
+          />
+        ) : (
+          <MaterialDesignIcons
+            name="flag"
+            size={20}
+            color={party.color || (isSelected ? primaryColor : secondaryColor)}
+          />
+        )}
+      </View>
+
+      <View style={rowStyles.infoCol}>
+        <Text
+          style={[
+            rowStyles.mainText,
+            {
+              color: isSelected ? primaryColor : textColor,
+              fontFamily: isSelected ? FontFamily.bold : FontFamily.medium,
+            },
+          ]}
+          numberOfLines={1}
+        >
+          {shortLabel}
+        </Text>
+        {showFullName && (
+          <Text
+            style={[rowStyles.subText, { color: secondaryColor }]}
+            numberOfLines={1}
+          >
+            {party.name}
+          </Text>
+        )}
+      </View>
+
+      {isSelected && (
+        <MaterialDesignIcons name="check-circle" size={18} color={primaryColor} />
+      )}
+    </TouchableOpacity>
+  );
+});
+
 export const PartySelectModal: React.FC<PartySelectModalProps> = ({
   visible,
   onClose,
   onSelectParty,
   currentPartyId,
   currentPartyName,
-  voterName,
-  title,
   canEdit = true,
 }) => {
   const { t } = useLanguage();
   const dispatch = useDispatch<any>();
   const { theme, styles } = useAppTheme(partySelectModalStyles);
+  const isDark = theme.colors.background === darkColors.background;
   const [search, setSearch] = useState('');
 
-  const master = useSelector((state: RootState) => state.master);
-  const parties: PartyMasterItem[] = master.parties || [];
+  const parties: PartyMasterItem[] = useSelector(
+    (state: RootState) => state.master.parties || []
+  );
 
   // Hydrate master parties from API on open if not loaded
   useEffect(() => {
-    if (visible && (!parties || parties.length === 0)) {
+    if (visible && parties.length === 0) {
       dispatch(fetchMasterPartiesAction());
     }
-  }, [visible, dispatch, parties]);
+  }, [visible, dispatch, parties.length]);
 
-  // Clear search query on modal dismiss/open
+  // Clear search query on dismiss
   useEffect(() => {
     if (!visible) {
       setSearch('');
     }
   }, [visible]);
 
-  // Filter parties by name or abbreviation
   const filteredParties = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return parties;
@@ -76,17 +160,33 @@ export const PartySelectModal: React.FC<PartySelectModalProps> = ({
     );
   }, [parties, search]);
 
-  const handleSelect = (partyId: string | null, partyName: string) => {
-    if (!canEdit) {
-      toast.error(
-        t('noPermissionEditParty') ||
-        'You do not have permission to change political party support'
-      );
-      return;
-    }
-    onSelectParty(partyId, partyName);
-    onClose();
-  };
+  const undecidedLabel = t('undecidedIndependent') || 'Undecided';
+
+  const handleSelect = useCallback(
+    (partyId: string | null, partyName: string) => {
+      if (!canEdit) {
+        toast.error(
+          t('noPermissionEditParty') ||
+          'You do not have permission to change political party support'
+        );
+        return;
+      }
+      onSelectParty(partyId, partyName);
+      onClose();
+    },
+    [canEdit, onClose, onSelectParty, t]
+  );
+
+  const handlePressParty = useCallback(
+    (party: PartyMasterItem, isSelected: boolean) => {
+      if (isSelected) {
+        handleSelect(null, undecidedLabel);
+      } else {
+        handleSelect(party.id, party.abbreviation || party.name);
+      }
+    },
+    [handleSelect, undecidedLabel]
+  );
 
   const isIndependentSelected =
     !currentPartyId ||
@@ -95,344 +195,257 @@ export const PartySelectModal: React.FC<PartySelectModalProps> = ({
     currentPartyName === 'Independent' ||
     currentPartyName === 'Undecided' ||
     currentPartyName === 'Independent / Undecided' ||
-    currentPartyName === t('undecidedIndependent') ||
+    currentPartyName === undecidedLabel ||
     !currentPartyName;
 
-  return (
-    <Modal
-      visible={visible}
-      onDismiss={onClose}
-      contentContainerStyle={styles.modalCard}
-    >
-      {/* Header */}
-      <View style={styles.headerRow}>
-        <View style={styles.headerTextCol}>
-          <View style={styles.titleIconRow}>
-            <View style={[styles.titleIconBox, { backgroundColor: theme.colors.primary + '15' }]}>
-              <MaterialDesignIcons name="flag-variant-outline" size={18} color={theme.colors.primary} />
-            </View>
-            <Text style={styles.headerTitle} numberOfLines={1}>
-              {title || t('selectSupportingParty') || 'Select Supporting Party'}
-            </Text>
-          </View>
-          {Boolean(voterName) && (
-            <Text style={styles.headerSubtitle} numberOfLines={1}>
-              {voterName}
-            </Text>
-          )}
-        </View>
-        <TouchableOpacity
-          style={styles.closeBtn}
-          onPress={onClose}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        >
-          <MaterialDesignIcons name="close" size={20} color={theme.colors.textSecondary || '#64748B'} />
-        </TouchableOpacity>
-      </View>
+  const isPartySelected = useCallback(
+    (party: PartyMasterItem) =>
+      Boolean(currentPartyId) &&
+      String(currentPartyId) !== 'null' &&
+      String(currentPartyId) !== 'undefined' &&
+      (String(currentPartyId) === String(party.id) ||
+        Boolean(
+          currentPartyName &&
+          currentPartyName !== 'Independent' &&
+          currentPartyName !== 'Undecided' &&
+          currentPartyName !== 'Independent / Undecided' &&
+          currentPartyName !== undecidedLabel &&
+          (currentPartyName.toLowerCase() === (party.abbreviation || '').toLowerCase() ||
+            currentPartyName.toLowerCase() === (party.name || '').toLowerCase())
+        )),
+    [currentPartyId, currentPartyName, undecidedLabel]
+  );
 
-      {/* Search Input Bar */}
-      <View style={styles.searchBar}>
-        <MaterialDesignIcons name="magnify" size={18} color="#94A3B8" />
-        <TextInput
-          value={search}
-          onChangeText={setSearch}
-          placeholder={t('search')}
-          placeholderTextColor="#94A3B8"
-          style={styles.searchInput}
-          clearButtonMode="while-editing"
-          autoCorrect={false}
-          autoCapitalize="none"
-        />
-        {Boolean(search) && (
-          <TouchableOpacity onPress={() => setSearch('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <MaterialDesignIcons name="close-circle" size={16} color="#94A3B8" />
-          </TouchableOpacity>
-        )}
-      </View>
+  const primaryCol = theme.colors.primary;
+  const searchBg = isDark ? 'rgba(148, 163, 184, 0.12)' : '#F1F5F9';
+  const dividerCol = isDark ? 'rgba(148, 163, 184, 0.12)' : '#F1F5F9';
+  const selectedBg = isDark ? 'rgba(59, 130, 246, 0.14)' : '#EFF6FF';
+  const iconBadgeBg = isDark ? 'rgba(148, 163, 184, 0.14)' : '#F1F5F9';
 
-      {/* Scrollable Parties List */}
-      <ScrollView
-        style={styles.scrollList}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
+  const keyExtractor = useCallback((item: PartyMasterItem) => item.id, []);
+
+  const renderItem = useCallback(
+    ({ item }: { item: PartyMasterItem }) => (
+      <PartyOptionRow
+        party={item}
+        isSelected={isPartySelected(item)}
+        primaryColor={primaryCol}
+        textColor={theme.colors.text}
+        secondaryColor={theme.colors.textSecondary}
+        dividerColor={dividerCol}
+        selectedBg={selectedBg}
+        onPress={handlePressParty}
+      />
+    ),
+    [isPartySelected, primaryCol, theme.colors.text, theme.colors.textSecondary, dividerCol, selectedBg, handlePressParty]
+  );
+
+  const showUndecided = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return !q || 'independent'.includes(q) || 'undecided'.includes(q) || undecidedLabel.toLowerCase().includes(q);
+  }, [search, undecidedLabel]);
+
+  const listHeader = useMemo(() => {
+    if (!showUndecided) return undefined;
+    return (
+      <TouchableOpacity
+        style={[
+          rowStyles.row,
+          isIndependentSelected
+            ? { backgroundColor: selectedBg, borderRadius: 10, borderBottomWidth: 0 }
+            : { borderRadius: 0, borderBottomWidth: 1, borderBottomColor: dividerCol },
+        ]}
+        activeOpacity={0.7}
+        onPress={() => handleSelect(null, undecidedLabel)}
       >
-        {/* Option 1: Undecided */}
-        {(!search || 'independent'.includes(search.toLowerCase()) || 'undecided'.includes(search.toLowerCase())) && (
-          <TouchableOpacity
+        <View
+          style={[
+            rowStyles.logoBox,
+            { backgroundColor: isIndependentSelected ? selectedBg : iconBadgeBg, borderRadius: 8 },
+          ]}
+        >
+          <MaterialDesignIcons
+            name="flag-outline"
+            size={18}
+            color={isIndependentSelected ? primaryCol : theme.colors.textSecondary}
+          />
+        </View>
+        <View style={rowStyles.infoCol}>
+          <Text
             style={[
-              styles.partyItem,
-              isIndependentSelected && styles.partyItemSelected,
+              rowStyles.mainText,
+              {
+                color: isIndependentSelected ? primaryCol : theme.colors.text,
+                fontFamily: isIndependentSelected ? FontFamily.bold : FontFamily.medium,
+              },
             ]}
-            activeOpacity={0.7}
-            onPress={() =>
-              handleSelect(null, t('undecidedIndependent') || 'Undecided')
-            }
+            numberOfLines={1}
           >
-            <View style={styles.partyLogoBox}>
-              <MaterialDesignIcons
-                name="flag-outline"
-                size={20}
-                color={isIndependentSelected ? theme.colors.primary : '#64748B'}
-              />
-            </View>
-            <View style={styles.partyInfo}>
-              <Text
-                style={[
-                  styles.partyMainText,
-                  isIndependentSelected && { color: theme.colors.primary, fontFamily: FontFamily.bold },
-                ]}
-                numberOfLines={1}
+            {undecidedLabel}
+          </Text>
+        </View>
+        {isIndependentSelected && (
+          <MaterialDesignIcons name="check-circle" size={18} color={primaryCol} />
+        )}
+      </TouchableOpacity>
+    );
+  }, [showUndecided, isIndependentSelected, selectedBg, dividerCol, iconBadgeBg, primaryCol, theme.colors.text, theme.colors.textSecondary, handleSelect, undecidedLabel]);
+
+  return (
+    <Modal visible={visible} position="bottom" onDismiss={onClose}>
+      <View style={styles.sheetHandleWrap}>
+        <View
+          style={[
+            styles.sheetHandle,
+            { backgroundColor: isDark ? '#475569' : '#CBD5E1' },
+          ]}
+        />
+      </View>
+
+      {parties.length > 5 && (
+        <View style={styles.searchWrap}>
+          <View style={[styles.searchBar, { backgroundColor: searchBg }]}>
+            <MaterialDesignIcons
+              name="search"
+              size={16}
+              color={theme.colors.textSecondary}
+            />
+            <TextInput
+              value={search}
+              onChangeText={setSearch}
+              placeholder={t('search')}
+              placeholderTextColor={theme.colors.textSecondary}
+              style={[styles.searchInput, { color: theme.colors.text }]}
+              autoCorrect={false}
+              autoCapitalize="none"
+              returnKeyType="search"
+            />
+            {Boolean(search) && (
+              <TouchableOpacity
+                onPress={() => setSearch('')}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
-                {t('undecidedIndependent') || 'Undecided'}
-              </Text>
-              <Text style={styles.partySubText}>
-                {t('neutral') || 'No specific party affiliation'}
+                <MaterialDesignIcons
+                  name="close-circle"
+                  size={16}
+                  color={theme.colors.textSecondary}
+                />
+              </TouchableOpacity>
+            )}
+          </View>
+        </View>
+      )}
+
+      <FlatList
+        data={filteredParties}
+        keyExtractor={keyExtractor}
+        renderItem={renderItem}
+        ListHeaderComponent={listHeader}
+        initialNumToRender={16}
+        maxToRenderPerBatch={16}
+        windowSize={9}
+        removeClippedSubviews={false}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        style={styles.flatList}
+        contentContainerStyle={styles.flatListContent}
+        ListEmptyComponent={
+          Boolean(search) && !showUndecided ? (
+            <View style={styles.emptyContainer}>
+              <Text style={styles.emptyText}>
+                {t('noSuggestionsFound') || 'No matching political parties found'}
               </Text>
             </View>
-            {isIndependentSelected ? (
-              <MaterialDesignIcons name="check-circle" size={20} color={theme.colors.primary} />
-            ) : (
-              <MaterialDesignIcons name="chevron-right" size={18} color="#CBD5E1" />
-            )}
-          </TouchableOpacity>
-        )}
-
-        {/* Dynamic API Parties */}
-        {filteredParties.map((party) => {
-          const isSelected =
-            Boolean(currentPartyId) &&
-            String(currentPartyId) !== 'null' &&
-            String(currentPartyId) !== 'undefined' &&
-            (String(currentPartyId) === String(party.id) ||
-              (currentPartyName &&
-                currentPartyName !== 'Independent' &&
-                currentPartyName !== 'Undecided' &&
-                currentPartyName !== 'Independent / Undecided' &&
-                currentPartyName !== t('undecidedIndependent') &&
-                (currentPartyName.toLowerCase() === (party.abbreviation || '').toLowerCase() ||
-                  currentPartyName.toLowerCase() === (party.name || '').toLowerCase())));
-
-          return (
-            <TouchableOpacity
-              key={party.id}
-              style={[
-                styles.partyItem,
-                isSelected && styles.partyItemSelected,
-              ]}
-              activeOpacity={0.7}
-              onPress={() => {
-                if (isSelected) {
-                  // Deselect currently selected party
-                  handleSelect(null, t('undecidedIndependent') || 'Undecided');
-                } else {
-                  handleSelect(party.id, party.abbreviation || party.name);
-                }
-              }}
-            >
-              <View style={styles.partyLogoBox}>
-                {party.symbolLogo ? (
-                  <SafeImage
-                    uri={party.symbolLogo}
-                    placeholderType="landscape"
-                    name={party.name}
-                    resizeMode="contain"
-                    style={styles.partyLogoImg}
-                  />
-                ) : (
-                  <MaterialDesignIcons
-                    name="flag"
-                    size={20}
-                    color={party.color || (isSelected ? theme.colors.primary : '#64748B')}
-                  />
-                )}
-              </View>
-              <View style={styles.partyInfo}>
-                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <Text
-                    style={[
-                      styles.partyMainText,
-                      isSelected && { color: theme.colors.primary, fontFamily: FontFamily.bold },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {party.abbreviation || party.name}
-                  </Text>
-                  {Boolean(party.color) && (
-                    <View
-                      style={{
-                        width: 8,
-                        height: 8,
-                        borderRadius: 4,
-                        backgroundColor: party.color,
-                        marginLeft: 6,
-                      }}
-                    />
-                  )}
-                </View>
-                {Boolean(party.abbreviation && party.name !== party.abbreviation) && (
-                  <Text style={styles.partySubText} numberOfLines={1}>
-                    {party.name}
-                  </Text>
-                )}
-              </View>
-              {isSelected ? (
-                <MaterialDesignIcons name="check-circle" size={20} color={theme.colors.primary} />
-              ) : (
-                <MaterialDesignIcons name="chevron-right" size={18} color="#CBD5E1" />
-              )}
-            </TouchableOpacity>
-          );
-        })}
-
-        {/* Empty state for search */}
-        {filteredParties.length === 0 && Boolean(search) && (
-          <View style={styles.emptyContainer}>
-            <MaterialDesignIcons name="flag-remove-outline" size={36} color="#94A3B8" />
-            <Text style={styles.emptyText}>
-              {t('noSuggestionsFound') || 'No matching political parties found'}
-            </Text>
-          </View>
-        )}
-      </ScrollView>
+          ) : undefined
+        }
+      />
     </Modal>
   );
 };
 
+const rowStyles = StyleSheet.create({
+  row: {
+    height: ROW_HEIGHT,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 10,
+  },
+  logoBox: {
+    width: 32,
+    height: 32,
+    justifyContent: 'center',
+    alignItems: 'center',
+    flexShrink: 0,
+  },
+  logoImg: {
+    width: 32,
+    height: 32,
+    borderRadius: 0,
+    backgroundColor: 'transparent',
+  },
+  infoCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 1,
+  },
+  mainText: {
+    fontSize: rfValue(13),
+  },
+  subText: {
+    fontFamily: FontFamily.body,
+    fontSize: rfValue(11),
+  },
+});
+
 const partySelectModalStyles = (theme: Theme) =>
   StyleSheet.create({
-    modalCard: {
-      width: '92%',
-      maxWidth: 380,
-      borderRadius: 20,
-      backgroundColor: theme.colors.surface || '#FFFFFF',
-      padding: 18,
-      maxHeight: '80%',
-      borderWidth: 1,
-      borderColor: theme.colors.border || '#E2E8F0',
-    },
-    headerRow: {
-      flexDirection: 'row',
+    sheetHandleWrap: {
       alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingBottom: 12,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.colors.border || '#F1F5F9',
+      paddingTop: 10,
+      paddingBottom: 6,
     },
-    headerTextCol: {
-      flex: 1,
-      marginRight: 8,
+    sheetHandle: {
+      width: 36,
+      height: 4,
+      borderRadius: 2,
     },
-    titleIconRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-    },
-    titleIconBox: {
-      width: 28,
-      height: 28,
-      borderRadius: 7,
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    headerTitle: {
-      fontFamily: FontFamily.bold,
-      fontSize: rfValue(15),
-      color: theme.colors.text || '#0F172A',
-      flex: 1,
-    },
-    headerSubtitle: {
-      fontFamily: FontFamily.body,
-      fontSize: rfValue(11.5),
-      color: theme.colors.textSecondary || '#64748B',
-      marginTop: 2,
-      marginLeft: 36,
-    },
-    closeBtn: {
-      width: 32,
-      height: 32,
-      borderRadius: 16,
-      backgroundColor: '#F1F5F9',
-      justifyContent: 'center',
-      alignItems: 'center',
+    searchWrap: {
+      paddingHorizontal: 12,
+      paddingTop: 4,
+      paddingBottom: 8,
     },
     searchBar: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: '#F8FAFC',
-      borderWidth: 1,
-      borderColor: '#E2E8F0',
       borderRadius: 10,
-      paddingHorizontal: 10,
-      paddingVertical: 6,
-      marginVertical: 12,
-      gap: 6,
+      paddingHorizontal: 12,
+      height: 40,
+      gap: 8,
     },
     searchInput: {
       flex: 1,
-      fontFamily: FontFamily.medium,
-      fontSize: rfValue(12.5),
-      color: theme.colors.text || '#0F172A',
-      paddingVertical: 2,
-    },
-    scrollList: {
-      maxHeight: 360,
-    },
-    scrollContent: {
-      paddingBottom: 8,
-    },
-    partyItem: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-      paddingVertical: 10,
-      paddingHorizontal: 12,
-      borderRadius: 12,
-      backgroundColor: '#F8FAFC',
-      borderWidth: 1,
-      borderColor: '#E2E8F0',
-      marginBottom: 8,
-    },
-    partyItemSelected: {
-      backgroundColor: (theme.colors.primary || '#1E40AF') + '10',
-      borderColor: theme.colors.primary || '#1E40AF',
-    },
-    partyLogoBox: {
-      width: 34,
-      height: 34,
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    partyLogoImg: {
-      width: 34,
-      height: 34,
-      borderRadius: 0,
-      backgroundColor: 'transparent',
-    },
-    partyInfo: {
-      flex: 1,
-    },
-    partyMainText: {
-      fontFamily: FontFamily.bold,
-      fontSize: rfValue(13),
-      color: theme.colors.text || '#0F172A',
-    },
-    partySubText: {
       fontFamily: FontFamily.body,
-      fontSize: rfValue(11),
-      color: theme.colors.textSecondary || '#64748B',
-      marginTop: 1,
+      fontSize: rfValue(13),
+      paddingVertical: 0,
+    },
+    flatList: {
+      flexGrow: 0,
+    },
+    flatListContent: {
+      paddingHorizontal: 10,
+      paddingTop: 4,
+      paddingBottom: 18,
     },
     emptyContainer: {
       alignItems: 'center',
       justifyContent: 'center',
-      paddingVertical: 32,
-      gap: 8,
+      paddingVertical: 28,
     },
     emptyText: {
       fontFamily: FontFamily.medium,
-      fontSize: rfValue(12),
-      color: '#94A3B8',
+      fontSize: rfValue(12.5),
+      color: theme.colors.textSecondary,
       textAlign: 'center',
     },
   });

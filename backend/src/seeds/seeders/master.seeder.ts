@@ -1,5 +1,3 @@
-import fs from 'fs';
-import path from 'path';
 import {
   initialReligions,
   initialCastes,
@@ -8,66 +6,52 @@ import {
   initialDistricts,
 } from '../data/masters.seed';
 import { logger } from '../../utils/logger';
-import { query } from '../../queries/dbPool';
+import { seedParties } from './party.seeder';
+import { seedSettings } from './setting.seeder';
+import { dbPool, query } from '../../queries/dbPool';
 import { CacheService } from '../../services/cache.service';
+import { applySchemaForTarget } from '../../database/runner';
 import { masterService } from '../../services/superAdmin/master.service';
 import { initialPcs, initialAcs, initialWards, initialTalukas, initialVillages, initialBooths } from '../data/geography.seed';
-import { seedSettings } from './setting.seeder';
-import { seedParties } from './party.seeder';
 
 export const seedMasters = async (): Promise<void> => {
-  logger.info('Resetting & Cleaning All Database Tables & Redis Cache...');
   await CacheService.invalidatePattern('ranniti:*');
 
-  // Reset all main database tables for a clean baseline rebuild
-  try {
-    await query(`
-      DROP TABLE IF EXISTS voters CASCADE;
-      DROP TABLE IF EXISTS tenants CASCADE;
-      DROP TABLE IF EXISTS campaign_settings CASCADE;
-      DROP TABLE IF EXISTS whatsapp_templates CASCADE;
-      DROP TABLE IF EXISTS admin_users CASCADE;
-      DROP TABLE IF EXISTS booths CASCADE;
-      DROP TABLE IF EXISTS wards CASCADE;
-      DROP TABLE IF EXISTS villages CASCADE;
-      DROP TABLE IF EXISTS talukas CASCADE;
-      DROP TABLE IF EXISTS assembly_constituencies CASCADE;
-      DROP TABLE IF EXISTS parliamentary_constituencies CASCADE;
-      DROP TABLE IF EXISTS districts CASCADE;
-      DROP TABLE IF EXISTS states CASCADE;
-      DROP TABLE IF EXISTS castes CASCADE;
-      DROP TABLE IF EXISTS religions CASCADE;
-      DROP TABLE IF EXISTS parties CASCADE;
-    `);
-    logger.info('Successfully cleaned and reset all database tables.');
-  } catch (err: any) {
-    logger.warn(`Notice during table reset: ${err.message}`);
-  }
+  const allowDestructiveReset =
+    process.env.ALLOW_DB_RESET === 'true' && process.env.NODE_ENV !== 'production';
 
-  logger.info('Executing Baseline Migration Schemas...');
-
-  // Execute all required baseline migration schemas in order
-  const migrationFiles = [
-    'create_master_tables.sql',
-    'create_roles_and_permissions_tables.sql',
-    'create_admin_users_table.sql',
-    'create_tenants_table.sql',
-    'create_campaign_settings_tables.sql',
-    'create_voters_table.sql',
-    'create_otp_verifications_table.sql',
-  ];
-
-  for (const file of migrationFiles) {
-    const sqlPath = path.join(__dirname, '../../database/migrations', file);
-    if (fs.existsSync(sqlPath)) {
-      try {
-        const sqlContent = fs.readFileSync(sqlPath, 'utf8');
-        await query(sqlContent);
-      } catch (err: any) {
-        logger.warn(`Migration notice for ${file}: ${err.message}`);
-      }
+  if (allowDestructiveReset) {
+    logger.warn('Resetting & cleaning master database tables (ALLOW_DB_RESET=true)...');
+    try {
+      await query(`
+        DROP TABLE IF EXISTS voters CASCADE;
+        DROP TABLE IF EXISTS tenants CASCADE;
+        DROP TABLE IF EXISTS campaign_settings CASCADE;
+        DROP TABLE IF EXISTS whatsapp_templates CASCADE;
+        DROP TABLE IF EXISTS admin_users CASCADE;
+        DROP TABLE IF EXISTS booths CASCADE;
+        DROP TABLE IF EXISTS wards CASCADE;
+        DROP TABLE IF EXISTS villages CASCADE;
+        DROP TABLE IF EXISTS talukas CASCADE;
+        DROP TABLE IF EXISTS assembly_constituencies CASCADE;
+        DROP TABLE IF EXISTS parliamentary_constituencies CASCADE;
+        DROP TABLE IF EXISTS districts CASCADE;
+        DROP TABLE IF EXISTS states CASCADE;
+        DROP TABLE IF EXISTS castes CASCADE;
+        DROP TABLE IF EXISTS religions CASCADE;
+        DROP TABLE IF EXISTS parties CASCADE;
+        DROP TABLE IF EXISTS schema_migrations;
+      `);
+      logger.info('Successfully cleaned and reset all database tables.');
+    } catch (err: any) {
+      logger.warn(`Notice during table reset: ${err.message}`);
     }
+  } else {
+    logger.info('Skipping destructive table reset (set ALLOW_DB_RESET=true outside production to reset).');
   }
+
+  logger.info('Executing Master Table Schemas...');
+  await applySchemaForTarget(dbPool, 'master', 'master');
 
   // Skipping automatic seeding of Religions & Castes to keep tables empty as requested
   logger.info('Skipping automatic seeding of Religions & Castes.');

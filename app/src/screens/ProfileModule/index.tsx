@@ -1,15 +1,18 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { ScrollView, RefreshControl } from 'react-native';
+import { View, ScrollView, RefreshControl, StatusBar } from 'react-native';
 import { useSelector, useDispatch } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import { RootState } from '../../store/store';
 import { useLanguage } from '../../languages';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { profileStyles } from './styles';
-import { logoutAction, fetchProfileAndRoleAccessAction, fetchLinkedProfilesAction, switchProfileAction } from '../../store/actions/auth';
+import {
+  logoutAction,
+  fetchProfileAndRoleAccessAction,
+  fetchLinkedProfilesAction,
+  switchProfileAction,
+} from '../../store/actions/auth';
 import { ConfirmModal } from '../../components/ConfirmModal';
-import { AppHeader } from '../../components/AppHeader';
-import { SafeView } from '../../components/SafeView';
 import { formatRoleLabel } from '../../utils/roleLabel';
 
 import { ProfileHeaderCard } from './components/ProfileHeaderCard';
@@ -37,6 +40,13 @@ export const ProfileScreen: React.FC = () => {
   const [isSwitchingProfile, setIsSwitchingProfile] = useState(false);
 
   const canGoBack = Boolean(navigation?.canGoBack && navigation.canGoBack());
+  const handleLeftPress = () => {
+    if (canGoBack) {
+      navigation.goBack();
+    } else if (navigation?.openDrawer) {
+      navigation.openDrawer();
+    }
+  };
 
   // Hydrate user profile & linked profiles on initial screen mount
   useEffect(() => {
@@ -56,7 +66,6 @@ export const ProfileScreen: React.FC = () => {
     };
   }, [dispatch]);
 
-  // Pull-to-refresh handler
   const handleRefresh = useCallback(() => {
     setRefreshing(true);
     Promise.all([
@@ -78,7 +87,6 @@ export const ProfileScreen: React.FC = () => {
     }
   };
 
-  // Logout confirmation action
   const handleConfirmLogout = async () => {
     setIsLoggingOut(true);
     try {
@@ -90,16 +98,8 @@ export const ProfileScreen: React.FC = () => {
   };
 
   return (
-    <SafeView>
-      {/* Universal Screen Header (with Back/Menu & Language Switch) */}
-      <AppHeader
-        title={t('profileTitle') || 'My Profile'}
-        subtitle={formatRoleLabel(user?.role, user?.roleName, t('acLeader')) || t('profileSubtitle')}
-        showMenu={!canGoBack}
-        showBack={canGoBack}
-        showLanguageToggle={true}
-        statusBar="hidden"
-      />
+    <View style={styles.container}>
+      <StatusBar barStyle="light-content" />
 
       <ScrollView
         style={styles.container}
@@ -110,7 +110,7 @@ export const ProfileScreen: React.FC = () => {
             refreshing={refreshing}
             onRefresh={handleRefresh}
             colors={[theme.colors.primary]}
-            tintColor={theme.colors.primary}
+            tintColor="#FFFFFF"
           />
         }
       >
@@ -118,30 +118,26 @@ export const ProfileScreen: React.FC = () => {
           <ProfileSkeleton theme={theme} />
         ) : (
           <>
-            {/* 1. Hero Identity & Role Header Card */}
             <ProfileHeaderCard
               user={user}
               t={t}
               theme={theme}
-              onRefresh={handleRefresh}
-              refreshing={refreshing}
+              canGoBack={canGoBack}
+              onLeftPress={handleLeftPress}
             />
 
-            {/* 2. Contact Information & Identity Card */}
             <ProfileContactSection
               user={user}
               t={t}
               theme={theme}
             />
 
-            {/* 3. Assigned Political & Electoral Jurisdiction Card */}
             <ProfileJurisdictionSection
               user={user}
               t={t}
               theme={theme}
             />
 
-            {/* 4. Language & App Configuration Card */}
             <ProfileSettingsSection
               language={language}
               setLanguage={setLanguage}
@@ -149,7 +145,6 @@ export const ProfileScreen: React.FC = () => {
               theme={theme}
             />
 
-            {/* 5. Campaign Profile Switcher (visible when mobile is registered in 2+ tenants) */}
             <ProfileSwitchSection
               profiles={linkedProfiles}
               loading={profilesLoading}
@@ -158,7 +153,6 @@ export const ProfileScreen: React.FC = () => {
               theme={theme}
             />
 
-            {/* 6. Safe Logout Trigger */}
             <ProfileLogoutSection
               onPressLogout={() => setShowLogoutModal(true)}
               t={t}
@@ -168,8 +162,8 @@ export const ProfileScreen: React.FC = () => {
         )}
       </ScrollView>
 
-      {/* Confirmation Modal for Profile Switch (Rule 24) */}
       <ConfirmModal
+        position="bottom"
         visible={Boolean(pendingSwitchProfile)}
         variant="info"
         title={t('confirmSwitchProfile')}
@@ -186,7 +180,6 @@ export const ProfileScreen: React.FC = () => {
         onClose={() => !isSwitchingProfile && setPendingSwitchProfile(null)}
       />
 
-      {/* Confirmation Modal for Logout (Rule 24) */}
       <ConfirmModal
         visible={showLogoutModal}
         variant="danger"
@@ -199,7 +192,7 @@ export const ProfileScreen: React.FC = () => {
         onConfirm={handleConfirmLogout}
         onClose={() => setShowLogoutModal(false)}
       />
-    </SafeView>
+    </View>
   );
 };
 

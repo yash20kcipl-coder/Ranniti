@@ -17,6 +17,7 @@ interface ExternalInfluencerFormProps {
   searchText: string;
   onCancel: () => void;
   onCreated: (influencer: any) => void;
+  hideTitle?: boolean;
 }
 
 /** Adds an influencer who is not in the voter list. */
@@ -25,6 +26,7 @@ export const ExternalInfluencerForm: React.FC<ExternalInfluencerFormProps> = ({
   searchText,
   onCancel,
   onCreated,
+  hideTitle = false,
 }) => {
   const { t } = useLanguage();
   const { theme } = useAppTheme();
@@ -66,7 +68,9 @@ export const ExternalInfluencerForm: React.FC<ExternalInfluencerFormProps> = ({
 
   return (
     <View>
-      <Text style={[styles.title, { color: theme.colors.text }]}>{t('createExternalInfluencer')}</Text>
+      {!hideTitle && (
+        <Text style={[styles.title, { color: theme.colors.text }]}>{t('createExternalInfluencer')}</Text>
+      )}
       <AppTextInput label={`${t('influencerName')} *`} value={name} onChangeText={setName} />
       <AppTextInput
         maxLength={15}
